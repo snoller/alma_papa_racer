@@ -22,10 +22,72 @@ var spieler := [
 		"tasten": {"hoch": KEY_UP, "runter": KEY_DOWN, "links": KEY_LEFT, "rechts": KEY_RIGHT, "aktion": KEY_ENTER},
 	},
 ]
+var musik_lautstaerke := -10.0   # in Dezibel: 0 = laut, -20 = leise
+var effekt_lautstaerke := -2.0
 # ================================================================
 
 # Thots Buch: für jeden Spieler eine Liste mit Taten
 var buch := {}
+
+# ---------- Sound und Musik ----------
+# Alle Sounds liegen im Ordner sounds/. Man kann sie durch eigene .wav-Dateien
+# mit dem gleichen Namen ersetzen!
+
+var musik_an := true
+var musik_spieler: AudioStreamPlayer
+var effekt_spieler := []
+
+
+func _ready() -> void:
+	musik_spieler = AudioStreamPlayer.new()
+	add_child(musik_spieler)
+	musik_spieler.finished.connect(musik_spieler.play)  # Musik läuft in Schleife
+	for i in 6:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = effekt_lautstaerke
+		add_child(p)
+		effekt_spieler.append(p)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Taste M: Musik an/aus (in jeder Szene)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		musik_an = not musik_an
+		if musik_an:
+			musik_spieler.play()
+		else:
+			musik_spieler.stop()
+
+
+# Spielt einen kurzen Sound, z.B. Spiel.ton("gut")
+func ton(name: String) -> void:
+	var stream = load("res://sounds/%s.wav" % name)
+	if stream == null:
+		return
+	for p in effekt_spieler:
+		if not p.playing:
+			p.stream = stream
+			p.play()
+			return
+	effekt_spieler[0].stream = stream
+	effekt_spieler[0].play()
+
+
+# Startet eine Hintergrundmusik, z.B. Spiel.musik("musik_dorf")
+func musik(name: String) -> void:
+	var stream = load("res://sounds/%s.wav" % name)
+	if stream == null:
+		return
+	musik_spieler.stream = stream
+	musik_spieler.volume_db = musik_lautstaerke
+	if musik_an:
+		musik_spieler.play()
+
+
+func musik_ausblenden(dauer: float) -> void:
+	var blende := create_tween()
+	blende.tween_property(musik_spieler, "volume_db", -45.0, dauer)
+	blende.tween_callback(musik_spieler.stop)
 
 
 func neu_anfangen() -> void:

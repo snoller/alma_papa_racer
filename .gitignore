@@ -1,6 +1,5 @@
 # Godot-Cache: wird auf jedem Rechner neu erzeugt
 .godot/
-*.import
 # macOS / Windows
 .DS_Store
 Thumbs.db

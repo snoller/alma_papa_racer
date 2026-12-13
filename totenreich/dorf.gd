@@ -101,6 +101,8 @@ var am_haus := []          # pro Spieler: steht vor der Haustür?
 var schlaeft := []         # pro Spieler: liegt im Bett?
 var hinweis_labels := []
 var dialog_labels := []
+var zaehler_labels := []   # "Begegnungen 3 / 8" pro Spieler
+var zeit_label: Label
 var zeit := 0.0
 var phase := "intro"       # intro -> tag -> abend -> weiter
 var himmel: CanvasModulate
@@ -114,7 +116,9 @@ func _ready() -> void:
 	_baue_geteilten_bildschirm()
 	_setze_figuren()
 	_baue_anzeige()
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n[Leertaste] Los geht's"
+	_aktualisiere_zaehler()
+	Spiel.musik("musik_dorf")
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n[Leertaste] Los geht's      [M] Musik an/aus"
 
 
 func _process(delta: float) -> void:
@@ -125,6 +129,10 @@ func _process(delta: float) -> void:
 		zeit += delta
 		_faerbe_himmel()
 		sonne.queue_redraw()
+		var rest := int(ceilf(maxf(tag_dauer - zeit, 0.0)))
+		zeit_label.text = "Noch %d:%02d" % [rest / 60, rest % 60]
+		if rest <= 30:  # die letzten 30 Sekunden in Orange
+			zeit_label.add_theme_color_override("font_color", Color(1, 0.6, 0.2))
 		if zeit >= tag_dauer:
 			_abend(false)
 
@@ -217,7 +225,18 @@ func _alles_erledigt_von(spieler_name: String) -> bool:
 	return true
 
 
+func _aktualisiere_zaehler() -> void:
+	for i in figuren.size():
+		var name: String = figuren[i].spieler_name
+		var geschafft := 0
+		for b in begegnung_knoten:
+			if name in b.erledigt_von:
+				geschafft += 1
+		zaehler_labels[i].text = "Begegnungen: %d / %d" % [geschafft, begegnung_knoten.size()]
+
+
 func _schlafen(i: int) -> void:
+	Spiel.ton("schlafen")
 	schlaeft[i] = true
 	figuren[i].darf_laufen = false
 	figuren[i].visible = false
@@ -255,6 +274,9 @@ func _abend(eingeschlafen: bool) -> void:
 	for s in Spiel.spieler:
 		namen.append(s["name"])
 
+	zeit_label.text = ""
+	Spiel.musik_ausblenden(3.0)
+	Spiel.ton("gong")
 	var blende := create_tween()
 	blende.tween_property(schwarz, "color:a", 0.8, 4.0)
 	if eingeschlafen:
@@ -271,6 +293,7 @@ func _abend(eingeschlafen: bool) -> void:
 # ---------- Dialoge ----------
 
 func _oeffne_dialog(i: int, b) -> void:
+	Spiel.ton("sprechen")
 	figuren[i].darf_laufen = false
 	dialoge[i] = {"b": b, "phase": "frage"}
 	var t: Dictionary = Spiel.spieler[i]["tasten"]
@@ -292,6 +315,8 @@ func _waehle(i: int, nummer: int) -> void:
 	Spiel.eintragen(name, wahl["notiz"], b.daten["bekenntnis"], wahl["gut"])
 	b.erledigt_von.append(name)
 	b.queue_redraw()
+	_aktualisiere_zaehler()
+	Spiel.ton("gut" if wahl["gut"] else "boese")
 	var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
 	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], taste]
 	dialoge[i]["phase"] = "antwort"
@@ -396,6 +421,13 @@ func _baue_anzeige() -> void:
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		ebene.add_child(name_label)
 
+		var zaehler := _neues_label(19, Color(1, 0.95, 0.8))
+		zaehler.size = name_label.size
+		zaehler.position = name_label.position + Vector2(0, 38)
+		zaehler.horizontal_alignment = name_label.horizontal_alignment
+		ebene.add_child(zaehler)
+		zaehler_labels.append(zaehler)
+
 		var hinweis := _neues_label(24, Color(1, 0.92, 0.6))
 		hinweis.size = Vector2(halbe_breite, 40)
 		hinweis.position = Vector2(links, 668)
@@ -426,6 +458,13 @@ func _baue_anzeige() -> void:
 	sonne.position = Vector2((1280 - 160) / 2.0, 6)
 	sonne.draw.connect(_male_sonne)
 	ebene.add_child(sonne)
+
+	zeit_label = _neues_label(20, Color.WHITE)
+	zeit_label.size = Vector2(160, 30)
+	zeit_label.position = sonne.position + Vector2(0, 66)
+	zeit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zeit_label.text = "Noch %d:%02d" % [int(tag_dauer) / 60, int(tag_dauer) % 60]
+	ebene.add_child(zeit_label)
 
 	schwarz = ColorRect.new()
 	schwarz.color = Color(0, 0, 0, 0)

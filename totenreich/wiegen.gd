@@ -50,6 +50,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ablauf() -> void:
 	titel.text = "Die Halle der zwei Wahrheiten"
+	Spiel.musik("musik_gericht")
+	Spiel.ton("gong")
 	await _sag("Hier wird entschieden, wer ins ewige Leben darf.", 3.0)
 	await _sag("Auf der rechten Seite der Waage liegt die Feder der Maat.\nSie steht für Wahrheit und Gerechtigkeit.", 4.0)
 
@@ -70,15 +72,18 @@ func _ablauf() -> void:
 			await _sag("%s: „%s“" % [name, tat["bekenntnis"]], 2.2)
 			if tat["gut"]:
 				herz_gewicht -= gute_tat_gewicht
+				Spiel.ton("gut")
 				await _sag("Thot nickt: „Das stimmt. %s“" % tat["notiz"], 2.6)
 			else:
 				herz_gewicht += boese_tat_gewicht
+				Spiel.ton("boese")
 				await _sag("Thot: „GELOGEN! %s“" % tat["notiz"], 3.0)
 
 		await _sag("Die Waage schwankt …", 2.0)
 		if herz_gewicht <= 0.0:
 			var leuchten := create_tween()
 			leuchten.tween_property(self, "licht", 1.0, 1.5)
+			Spiel.ton("fanfare")
 			await _sag("Das Herz ist leicht wie die Feder!", 2.5)
 			await _sag("Horus führt %s zu Osiris.\nDas Tor zum Binsengefilde öffnet sich: das ewige, schöne Land!" % name, 4.5)
 			ergebnisse.append("%s lebt für immer im Binsengefilde." % name)
@@ -92,6 +97,7 @@ func _ablauf() -> void:
 		await zurueck.finished
 
 	titel.text = "Das Urteil"
+	Spiel.ton("gong")
 	text.text = "\n".join(ergebnisse) + "\n[Leertaste] Nochmal leben"
 	fertig = true
 
@@ -101,6 +107,7 @@ func _ammit_frisst() -> void:
 	hin.tween_property(self, "ammit_x", 400.0, 1.6)
 	await hin.finished
 	ammit_maul = 1.0
+	Spiel.ton("mampf")
 	await get_tree().create_timer(0.5).timeout
 	herz_sichtbar = false
 	herz_gewicht = 0.0

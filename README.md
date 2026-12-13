@@ -16,3 +16,12 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 |---|---|---|---|
 | Alma | W A S D | E | A / D |
 | Papa | Pfeiltasten | Enter | ← / → |
+
+**M** schaltet die Musik an und aus.
+
+## Sounds
+
+Alle Sounds und die Musik liegen in `totenreich/sounds/`. Sie werden von
+`totenreich/werkzeuge/sounds_erzeugen.py` mit Mathematik erzeugt (keine fremden Aufnahmen).
+Jede Datei kann durch eine eigene `.wav` mit gleichem Namen ersetzt werden,
+z.B. selbst mit dem Handy aufgenommen.
