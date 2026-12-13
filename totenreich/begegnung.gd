@@ -7,10 +7,39 @@ const Zeichnen := preload("res://zeichnen.gd")
 var daten := {}          # kommt aus der Liste in dorf.gd
 var erledigt_von := []   # Namen der Spieler, die hier schon waren
 var anzahl_spieler := 2
+var zeit := 0.0
+
+
+func _process(delta: float) -> void:
+	if daten["art"] == "mobbing":  # diese Szene bewegt sich
+		zeit += delta
+		queue_redraw()
 
 
 func _draw() -> void:
 	match daten["art"]:
+		"mobbing":
+			var wackeln := sin(zeit * 6.0) * 7.0
+			# Murmeln auf dem Boden
+			for k in 6:
+				var farbe := Color.from_hsv(k / 6.0, 0.7, 0.95)
+				draw_circle(Vector2(-55 + k * 22, 18 + (k % 2) * 8), 4, farbe)
+			# Großer Junge hinten
+			Zeichnen.person(self, Vector2(0, -38), 1.0, Color(0.55, 0.25, 0.2))
+			# Der Kleine in der Mitte, wird hin und her geschubst
+			Zeichnen.person(self, Vector2(wackeln, 0), 0.6, Color(0.6, 0.8, 0.95))
+			draw_circle(Vector2(wackeln - 6, -42), 2.2, Color(0.4, 0.7, 1.0))  # Tränen
+			draw_circle(Vector2(wackeln + 6, -40), 2.2, Color(0.4, 0.7, 1.0))
+			# Zwei große Jungs links und rechts, Arme zum Kleinen ausgestreckt
+			for seite in [-1, 1]:
+				var fuss := Vector2(seite * 44, 10)
+				Zeichnen.person(self, fuss, 1.0, Color(0.35, 0.3, 0.5) if seite < 0 else Color(0.3, 0.45, 0.3))
+				var arm_ende: float = wackeln - seite * 4.0
+				var schulter := fuss + Vector2(-seite * 10, -55)
+				draw_line(schulter, Vector2(arm_ende, -32), Zeichnen.HAUT, 5)
+			# Spott-Sprechblase
+			draw_string_outline(ThemeDB.fallback_font, Vector2(-80, -112), "Töpfer-Tölpel!", HORIZONTAL_ALIGNMENT_CENTER, 160, 15, 5, Color.WHITE)
+			draw_string(ThemeDB.fallback_font, Vector2(-80, -112), "Töpfer-Tölpel!", HORIZONTAL_ALIGNMENT_CENTER, 160, 15, Color(0.6, 0.1, 0.1))
 		"bettler":
 			Zeichnen.person(self, Vector2.ZERO, 0.9, Color(0.6, 0.58, 0.55))
 			Zeichnen.ellipse(self, Vector2(22, -4), Vector2(11, 5), Color(0.5, 0.32, 0.18))  # Schale

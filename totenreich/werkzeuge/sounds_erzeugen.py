@@ -222,6 +222,21 @@ def musik_gericht():
     return aus[: int(dauer * RATE)]
 
 
+def sound_schubs():
+    """Wusch + Plumps + 'Uff!'"""
+    aus = stille(0.7)
+    wusch = [random.uniform(-1, 1) * math.sin(math.pi * i / (0.18 * RATE)) for i in range(int(0.18 * RATE))]
+    mische(aus, tiefpass(wusch, 0.15), 0.0, 0.6)
+    mische(aus, doum(0.25), 0.12, 1.0)
+    uff, phase = [], 0.0
+    for i in range(int(0.25 * RATE)):
+        t = i / RATE
+        phase += 2 * math.pi * (420 - 600 * t) / RATE
+        uff.append(math.sin(phase) * math.sin(math.pi * t / 0.25))
+    mische(aus, tiefpass(uff, 0.3), 0.15, 0.5)
+    return aus
+
+
 if __name__ == "__main__":
     random.seed(42)  # gleiche Zahl = jedes Mal die gleichen Sounds
     os.makedirs(ORDNER, exist_ok=True)
@@ -234,3 +249,4 @@ if __name__ == "__main__":
     speichern("fanfare", sound_fanfare())
     speichern("musik_dorf", musik_dorf(), 0.7)
     speichern("musik_gericht", musik_gericht(), 0.7)
+    speichern("schubs", sound_schubs())

@@ -76,6 +76,16 @@ var begegnungen := [
 		],
 	},
 	{
+		"art": "mobbing", "titel": "Die großen Jungs", "ort": Vector2(1240, 1000),
+		"frage": "Drei große Jungs haben den kleinen Sohn des Töpfers umringt. Sie schubsen ihn herum, werfen seine Murmeln weg und rufen: „Töpfer-Tölpel!“ Einer grinst dich an: „Mach mit!“",
+		"bekenntnis": "Ich habe niemanden gequält oder im Stich gelassen.",
+		"optionen": [
+			{"text": "Mitmachen und mitlachen", "gut": false, "antwort": "Die Großen klopfen dir auf die Schulter. Der Kleine weint und rennt weg.", "notiz": "Du hast mitgemacht, als sie den kleinen Jungen gequält haben!"},
+			{"text": "Dazwischengehen", "gut": true, "antwort": "„Lasst ihn in Ruhe!“ Die Großen murren und ziehen ab. Der Kleine sammelt seine Murmeln ein und lächelt dich an.", "notiz": "Du hast dem kleinen Jungen gegen die Großen geholfen."},
+			{"text": "Wegschauen und weitergehen", "gut": false, "antwort": "Du tust so, als hättest du nichts gesehen. Hinter dir hörst du den Kleinen weinen …", "notiz": "Du hast weggeschaut, als der kleine Junge gequält wurde!"},
+		],
+	},
+	{
 		"art": "katze", "titel": "Tempelkatze", "ort": Vector2(1580, 570),
 		"frage": "Eine Katze liegt in der Sonne. Katzen sind in Ägypten heilig, sie gehören der Göttin Bastet.",
 		"bekenntnis": "Ich habe keine heilige Katze geärgert.",
@@ -90,6 +100,7 @@ var begegnungen := [
 const WeltSkript := preload("res://dorf_welt.gd")
 const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
+const ZaehlerSkript := preload("res://zaehler.gd")
 
 var welt
 var figuren := []
@@ -101,7 +112,7 @@ var am_haus := []          # pro Spieler: steht vor der Haustür?
 var schlaeft := []         # pro Spieler: liegt im Bett?
 var hinweis_labels := []
 var dialog_labels := []
-var zaehler_labels := []   # "Begegnungen 3 / 8" pro Spieler
+var zaehler := []          # das Begegnungs-Abzeichen pro Spieler
 var zeit_label: Label
 var zeit := 0.0
 var phase := "intro"       # intro -> tag -> abend -> weiter
@@ -118,7 +129,7 @@ func _ready() -> void:
 	_baue_anzeige()
 	_aktualisiere_zaehler()
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n[Leertaste] Los geht's      [M] Musik an/aus"
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: Alma [Q], Papa [Shift rechts]\n[Leertaste] Los geht's      [M] Musik an/aus"
 
 
 func _process(delta: float) -> void:
@@ -190,6 +201,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	for i in figuren.size():
 		var t: Dictionary = Spiel.spieler[i]["tasten"]
 		var d: Dictionary = dialoge[i]
+		if Spiel.ist_taste(taste, t["schubsen"], event.location):
+			_schubsen(i)
+			continue
 		if d.is_empty():
 			if not Spiel.ist_taste(taste, t["aktion"]):
 				continue
@@ -204,6 +218,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_waehle(i, 0)
 			elif taste == t["rechts"]:
 				_waehle(i, 1)
+			elif taste == t["runter"] and d["b"].daten["optionen"].size() > 2:
+				_waehle(i, 2)
 		elif d["phase"] == "antwort":
 			if Spiel.ist_taste(taste, t["aktion"]):
 				_schliesse_dialog(i)
@@ -232,7 +248,29 @@ func _aktualisiere_zaehler() -> void:
 		for b in begegnung_knoten:
 			if name in b.erledigt_von:
 				geschafft += 1
-		zaehler_labels[i].text = "Begegnungen: %d / %d" % [geschafft, begegnung_knoten.size()]
+		zaehler[i].setze(geschafft, begegnung_knoten.size())
+
+
+# Schubsen geht nur, wenn der andere nah genug ist.
+# Aber Achtung: Thot schreibt auch das auf!
+func _schubsen(i: int) -> void:
+	var wer = figuren[i]
+	if not dialoge[i].is_empty() or schlaeft[i] or wer.schubs_pause > 0.0 or wer.taumeln > 0.0:
+		return
+	for j in figuren.size():
+		var opfer = figuren[j]
+		if j == i or schlaeft[j] or not dialoge[j].is_empty():
+			continue
+		if wer.position.distance_to(opfer.position) < 75.0:
+			wer.stossen = 0.3
+			wer.schubs_pause = 0.6
+			var richtung: Vector2 = opfer.position - wer.position
+			if richtung.length() < 1.0:
+				richtung = Vector2.RIGHT
+			opfer.wird_geschubst(richtung)
+			Spiel.ton("schubs")
+			Spiel.schubsen_eintragen(wer.spieler_name, opfer.spieler_name)
+			return
 
 
 func _schlafen(i: int) -> void:
@@ -297,12 +335,12 @@ func _oeffne_dialog(i: int, b) -> void:
 	figuren[i].darf_laufen = false
 	dialoge[i] = {"b": b, "phase": "frage"}
 	var t: Dictionary = Spiel.spieler[i]["tasten"]
-	var o: Array = b.daten["optionen"]
-	dialog_labels[i].text = "%s\n\n[%s] %s        [%s] %s" % [
-		b.daten["frage"],
-		Spiel.taste_name(t["links"]), o[0]["text"],
-		Spiel.taste_name(t["rechts"]), o[1]["text"],
-	]
+	var tasten_fuer_wahl := [t["links"], t["rechts"], t["runter"]]
+	var text: String = b.daten["frage"] + "\n"
+	for n in b.daten["optionen"].size():
+		text += "\n[%s] %s" % [Spiel.taste_name(tasten_fuer_wahl[n]), b.daten["optionen"][n]["text"]]
+	dialog_labels[i].text = text
+	_platziere_dialog(i)
 	dialog_labels[i].visible = true
 	hinweis_labels[i].text = ""
 
@@ -319,7 +357,16 @@ func _waehle(i: int, nummer: int) -> void:
 	Spiel.ton("gut" if wahl["gut"] else "boese")
 	var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
 	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], taste]
+	_platziere_dialog(i)
 	dialoge[i]["phase"] = "antwort"
+
+
+# Der Dialogkasten wächst mit dem Text nach oben, damit nichts abgeschnitten wird.
+func _platziere_dialog(i: int) -> void:
+	var kasten: Label = dialog_labels[i]
+	kasten.size = Vector2(kasten.size.x, 0)
+	kasten.size.y = maxf(kasten.get_minimum_size().y, 150.0)
+	kasten.position.y = 708.0 - kasten.size.y
 
 
 func _schliesse_dialog(i: int) -> void:
@@ -421,12 +468,13 @@ func _baue_anzeige() -> void:
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		ebene.add_child(name_label)
 
-		var zaehler := _neues_label(19, Color(1, 0.95, 0.8))
-		zaehler.size = name_label.size
-		zaehler.position = name_label.position + Vector2(0, 38)
-		zaehler.horizontal_alignment = name_label.horizontal_alignment
-		ebene.add_child(zaehler)
-		zaehler_labels.append(zaehler)
+		var abzeichen = ZaehlerSkript.new()
+		abzeichen.farbe = Spiel.spieler[i]["farbe"]
+		ebene.add_child(abzeichen)
+		abzeichen.position = Vector2(links + 16, 44)
+		if i == 1:
+			abzeichen.position.x = links + halbe_breite - 16 - abzeichen.size.x
+		zaehler.append(abzeichen)
 
 		var hinweis := _neues_label(24, Color(1, 0.92, 0.6))
 		hinweis.size = Vector2(halbe_breite, 40)
@@ -446,8 +494,8 @@ func _baue_anzeige() -> void:
 		dialog.add_theme_color_override("font_color", Color(0.25, 0.15, 0.05))
 		dialog.add_theme_font_size_override("font_size", 20)
 		dialog.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dialog.size = Vector2(halbe_breite - 36, 190)
-		dialog.position = Vector2(links + 18, 512)
+		dialog.size = Vector2(halbe_breite - 36, 230)
+		dialog.position = Vector2(links + 18, 476)
 		dialog.visible = false
 		ebene.add_child(dialog)
 		dialog_labels.append(dialog)

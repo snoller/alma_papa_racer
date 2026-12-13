@@ -12,14 +12,15 @@ var spieler := [
 		"farbe": Color(0.95, 0.3, 0.6),
 		"groesse": 0.85,
 		"bart": false,
-		"tasten": {"hoch": KEY_W, "runter": KEY_S, "links": KEY_A, "rechts": KEY_D, "aktion": KEY_E},
+		"tasten": {"hoch": KEY_W, "runter": KEY_S, "links": KEY_A, "rechts": KEY_D, "aktion": KEY_E, "schubsen": KEY_Q},
 	},
 	{
 		"name": "Papa",
 		"farbe": Color(0.2, 0.55, 0.95),
 		"groesse": 1.0,
 		"bart": true,
-		"tasten": {"hoch": KEY_UP, "runter": KEY_DOWN, "links": KEY_LEFT, "rechts": KEY_RIGHT, "aktion": KEY_ENTER},
+		# Papa schubst mit der RECHTEN Shift-Taste
+		"tasten": {"hoch": KEY_UP, "runter": KEY_DOWN, "links": KEY_LEFT, "rechts": KEY_RIGHT, "aktion": KEY_ENTER, "schubsen": KEY_SHIFT},
 	},
 ]
 var musik_lautstaerke := -10.0   # in Dezibel: 0 = laut, -20 = leise
@@ -100,6 +101,20 @@ func eintragen(spieler_name: String, notiz: String, bekenntnis: String, gut: boo
 	buch[spieler_name].append({"notiz": notiz, "bekenntnis": bekenntnis, "gut": gut})
 
 
+# Schubsen zählt als EINE böse Tat, Thot zählt aber mit, wie oft.
+func schubsen_eintragen(wer: String, opfer: String) -> void:
+	for tat in buch[wer]:
+		if tat.get("art", "") == "schubsen":
+			tat["anzahl"] += 1
+			tat["notiz"] = "Du hast %s %d Mal geschubst!" % [opfer, tat["anzahl"]]
+			return
+	buch[wer].append({
+		"art": "schubsen", "anzahl": 1, "gut": false,
+		"notiz": "Du hast %s geschubst!" % opfer,
+		"bekenntnis": "Ich habe niemanden geschubst.",
+	})
+
+
 func taten_von(spieler_name: String) -> Array:
 	return buch.get(spieler_name, [])
 
@@ -117,10 +132,15 @@ func taste_name(taste: int) -> String:
 			return "↓"
 		KEY_ENTER:
 			return "Enter"
+		KEY_SHIFT:
+			return "Shift rechts"
 	return OS.get_keycode_string(taste)
 
 
-func ist_taste(gedrueckt: int, erwartet: int) -> bool:
+func ist_taste(gedrueckt: int, erwartet: int, ort := KEY_LOCATION_UNSPECIFIED) -> bool:
+	if gedrueckt == KEY_SHIFT and erwartet == KEY_SHIFT:
+		# Shift gibt es links und rechts. Links gehört zu Almas Seite der Tastatur.
+		return ort != KEY_LOCATION_LEFT
 	if gedrueckt == erwartet:
 		return true
 	# Die Enter-Taste am Ziffernblock zählt auch

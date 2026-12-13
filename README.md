@@ -12,10 +12,12 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 
 ## Steuerung (Totenreich)
 
-| | Laufen | Sprechen / Weiter | Entscheiden |
-|---|---|---|---|
-| Alma | W A S D | E | A / D |
-| Papa | Pfeiltasten | Enter | ← / → |
+| | Laufen | Sprechen / Weiter | Entscheiden | Schubsen |
+|---|---|---|---|---|
+| Alma | W A S D | E | A / D / S | Q |
+| Papa | Pfeiltasten | Enter | ← / → / ↓ | Shift rechts |
+
+Achtung: Thot sieht auch das Schubsen!
 
 **M** schaltet die Musik an und aus.
 
