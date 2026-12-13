@@ -97,6 +97,8 @@ var kameras := []
 var begegnung_knoten := []
 var dialoge := []          # pro Spieler: {} = kein Dialog offen
 var naechste := []         # pro Spieler: Begegnung in der Nähe (oder null)
+var am_haus := []          # pro Spieler: steht vor der Haustür?
+var schlaeft := []         # pro Spieler: liegt im Bett?
 var hinweis_labels := []
 var dialog_labels := []
 var zeit := 0.0
@@ -112,7 +114,7 @@ func _ready() -> void:
 	_baue_geteilten_bildschirm()
 	_setze_figuren()
 	_baue_anzeige()
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\n\n[Leertaste] Los geht's"
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n[Leertaste] Los geht's"
 
 
 func _process(delta: float) -> void:
@@ -123,8 +125,8 @@ func _process(delta: float) -> void:
 		zeit += delta
 		_faerbe_himmel()
 		sonne.queue_redraw()
-		if zeit >= tag_dauer or _alles_erledigt():
-			_abend()
+		if zeit >= tag_dauer:
+			_abend(false)
 
 
 func _physics_process(_delta: float) -> void:
@@ -133,8 +135,20 @@ func _physics_process(_delta: float) -> void:
 	# Ist eine Begegnung in der Nähe? Dann Hinweis zeigen.
 	for i in figuren.size():
 		naechste[i] = null
+		am_haus[i] = false
 		if not dialoge[i].is_empty():
 			continue
+		var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
+
+		if schlaeft[i]:
+			hinweis_labels[i].text = "Zzz … du schläfst.   [%s] Aufwachen" % taste
+			continue
+		# Vor der Haustür? Dann kann man schlafen gehen.
+		if figuren[i].position.distance_to(welt.haustuer()) < 60.0:
+			am_haus[i] = true
+			hinweis_labels[i].text = "[%s] Schlafen gehen" % taste
+			continue
+
 		var bester := 90.0
 		for b in begegnung_knoten:
 			if figuren[i].spieler_name in b.erledigt_von:
@@ -144,8 +158,9 @@ func _physics_process(_delta: float) -> void:
 				bester = abstand
 				naechste[i] = b
 		if naechste[i] != null:
-			var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
 			hinweis_labels[i].text = "[%s] %s" % [taste, naechste[i].daten["titel"]]
+		elif _alles_erledigt_von(figuren[i].spieler_name):
+			hinweis_labels[i].text = "Alles erledigt! Geh nach Hause schlafen."
 		else:
 			hinweis_labels[i].text = ""
 
@@ -168,7 +183,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var t: Dictionary = Spiel.spieler[i]["tasten"]
 		var d: Dictionary = dialoge[i]
 		if d.is_empty():
-			if Spiel.ist_taste(taste, t["aktion"]) and naechste[i] != null:
+			if not Spiel.ist_taste(taste, t["aktion"]):
+				continue
+			if schlaeft[i]:
+				_aufwachen(i)
+			elif am_haus[i]:
+				_schlafen(i)
+			elif naechste[i] != null:
 				_oeffne_dialog(i, naechste[i])
 		elif d["phase"] == "frage":
 			if taste == t["links"]:
@@ -189,11 +210,29 @@ func _starte_tag() -> void:
 		f.darf_laufen = true
 
 
-func _alles_erledigt() -> bool:
+func _alles_erledigt_von(spieler_name: String) -> bool:
 	for b in begegnung_knoten:
-		if b.erledigt_von.size() < figuren.size():
+		if not spieler_name in b.erledigt_von:
 			return false
 	return true
+
+
+func _schlafen(i: int) -> void:
+	schlaeft[i] = true
+	figuren[i].darf_laufen = false
+	figuren[i].visible = false
+	welt.setze_schlaefer(schlaeft.count(true))
+	# Schlafen alle? Dann ist der Tag vorbei.
+	if not schlaeft.has(false):
+		_abend(true)
+
+
+func _aufwachen(i: int) -> void:
+	schlaeft[i] = false
+	figuren[i].position = welt.haustuer()
+	figuren[i].visible = true
+	figuren[i].darf_laufen = true
+	welt.setze_schlaefer(schlaeft.count(true))
 
 
 func _faerbe_himmel() -> void:
@@ -206,7 +245,7 @@ func _faerbe_himmel() -> void:
 	himmel.color = farbe
 
 
-func _abend() -> void:
+func _abend(eingeschlafen: bool) -> void:
 	phase = "abend"
 	for i in figuren.size():
 		figuren[i].darf_laufen = false
@@ -218,7 +257,10 @@ func _abend() -> void:
 
 	var blende := create_tween()
 	blende.tween_property(schwarz, "color:a", 0.8, 4.0)
-	gross_text.text = "Die Sonne geht unter über dem Nil …"
+	if eingeschlafen:
+		gross_text.text = "Müde vom langen Tag legten sich\n%s schlafen …" % " und ".join(namen)
+	else:
+		gross_text.text = "Die Sonne geht unter über dem Nil …"
 	await get_tree().create_timer(3.0).timeout
 	gross_text.text = "In dieser Nacht schliefen %s ein\nund wachten nicht mehr auf." % " und ".join(namen)
 	await get_tree().create_timer(4.0).timeout
@@ -332,6 +374,8 @@ func _setze_figuren() -> void:
 		kameras[i].reset_smoothing()
 		dialoge.append({})
 		naechste.append(null)
+		am_haus.append(false)
+		schlaeft.append(false)
 
 
 # ---------- Aufbau: Anzeigen ----------

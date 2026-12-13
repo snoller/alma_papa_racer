@@ -20,6 +20,7 @@ var haeuser: Array[Rect2] = [
 	Rect2(1000, 1120, 180, 140),
 	Rect2(1330, 1080, 190, 150),
 ]
+var zuhause := 1  # welches Haus aus der Liste euer Zuhause ist (0 = das erste)
 var tempel := Rect2(1740, 100, 440, 270)
 # Pyramiden: [Mitte unten, halbe Breite]
 var pyramiden := [
@@ -34,6 +35,7 @@ var palmen: Array[Vector2] = [
 # ================================================================
 
 var hindernisse: Array[Rect2] = []
+var schlaefer := 0  # wie viele gerade im Haus schlafen (dann gibt es Zzz)
 var kronen: Node2D  # Palmenkronen werden ÜBER den Figuren gemalt
 
 
@@ -50,6 +52,17 @@ func _ready() -> void:
 	kronen.z_index = 5
 	add_child(kronen)
 	kronen.draw.connect(_male_kronen)
+	queue_redraw()
+
+
+# Der Punkt vor der Tür vom Zuhause
+func haustuer() -> Vector2:
+	var h := haeuser[zuhause]
+	return Vector2(h.position.x + h.size.x / 2.0, h.end.y + 22)
+
+
+func setze_schlaefer(anzahl: int) -> void:
+	schlaefer = anzahl
 	queue_redraw()
 
 
@@ -95,6 +108,7 @@ func _draw() -> void:
 	_male_felder()
 	for h in haeuser:
 		_male_haus(h)
+	_male_zuhause_schild()
 	_male_tempel()
 	for p in pyramiden:
 		_male_pyramide(p[0], p[1])
@@ -155,6 +169,26 @@ func _male_haus(h: Rect2) -> void:
 	draw_rect(tuer, Color(0.3, 0.2, 0.12))
 	draw_rect(Rect2(h.position.x + 22, h.position.y + 40, 22, 18), Color(0.25, 0.17, 0.1))
 	draw_rect(Rect2(h.end.x - 44, h.position.y + 40, 22, 18), Color(0.25, 0.17, 0.1))
+
+
+func _male_zuhause_schild() -> void:
+	var h := haeuser[zuhause]
+	var schrift := ThemeDB.fallback_font
+	# Holzschild über der Tür
+	var schild := Rect2(h.position.x + h.size.x / 2.0 - 52, h.end.y - 82, 104, 28)
+	draw_rect(schild, Color(0.5, 0.32, 0.15))
+	draw_rect(schild, Color(0.3, 0.18, 0.08), false, 3.0)
+	draw_string(schrift, schild.position + Vector2(0, 21), "Zuhause", HORIZONTAL_ALIGNMENT_CENTER, schild.size.x, 18, Color(1, 0.92, 0.7))
+	# Blumentöpfe neben der Tür
+	for x in [-34.0, 34.0]:
+		var topf := Vector2(h.position.x + h.size.x / 2.0 + x, h.end.y + 4)
+		draw_rect(Rect2(topf + Vector2(-7, -12), Vector2(14, 12)), Color(0.7, 0.35, 0.2))
+		draw_circle(topf + Vector2(0, -16), 7, Color(0.85, 0.3, 0.45))
+	# Zzz, wenn jemand schläft
+	if schlaefer > 0:
+		var ort := h.position + Vector2(h.size.x - 30, -6)
+		for k in schlaefer + 1:
+			draw_string(schrift, ort + Vector2(k * 16, -k * 18), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 22 + k * 6, Color(1, 1, 1))
 
 
 func _male_tempel() -> void:
