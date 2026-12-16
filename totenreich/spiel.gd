@@ -278,14 +278,47 @@ func sprich(text: String, wer := "erzaehler") -> void:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		return
 	if _stimme_id.is_empty():
-		var deutsch := DisplayServer.tts_get_voices_for_language("de")
-		if deutsch.is_empty():
+		_stimme_id = _beste_stimme()
+		if _stimme_id.is_empty():
 			return   # keine deutsche Stimme da: dann eben still
-		_stimme_id = deutsch[0]
 	var art: Dictionary = stimmen.get(wer, stimmen["erzaehler"])
 	var sauber := text.replace("[", "").replace("]", "").replace("„", "").replace("“", "").replace("\n", " ")
 	DisplayServer.tts_stop()
 	DisplayServer.tts_speak(sauber, _stimme_id, 80, art["tonhoehe"], art["tempo"])
+
+
+# Sucht die schönste deutsche Stimme, die es auf diesem Gerät gibt.
+# (Nicht einfach die erste: auf dem Mac sind das oft die künstlichen "Eloquence"-Stimmen
+# wie Sandy, Rocko oder Grandma, die albern klingen.)
+var gute_stimmen := ["Anna", "Helena", "Martin", "Petra", "Markus", "Yannick", "Viktor", "Katja", "Hedda", "Stefan", "Conrad", "Amala", "Google Deutsch"]
+var alberne_stimmen := ["Sandy", "Shelley", "Grandma", "Grandpa", "Eddy", "Reed", "Rocko", "Flo", "Albert", "Bad News",
+	"Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Good News", "Jester", "Organ", "Superstar", "Trinoids", "Whisper", "Wobble", "Zarvox"]
+
+
+func _beste_stimme() -> String:
+	var beste := ""
+	var beste_punkte := -1000
+	for stimme in DisplayServer.tts_get_voices():
+		if not str(stimme["language"]).to_lower().begins_with("de"):
+			continue
+		var name := str(stimme["name"])
+		var id := str(stimme["id"]).to_lower()
+		var punkte := 0
+		if "eloquence" in id or name in alberne_stimmen:
+			punkte -= 100
+		for gut in gute_stimmen:
+			if name.begins_with(gut):
+				punkte += 20
+		if "premium" in id:
+			punkte += 30
+		elif "enhanced" in id:
+			punkte += 20
+		elif "siri" in id:
+			punkte += 10
+		if punkte > beste_punkte:
+			beste_punkte = punkte
+			beste = stimme["id"]
+	return beste
 
 
 func setze_stimmen(an: bool) -> void:
