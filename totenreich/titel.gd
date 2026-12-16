@@ -47,6 +47,7 @@ var schwarz: ColorRect
 
 
 func _ready() -> void:
+	Touch.setze_modus("aus")
 	if Netz.modus != "lokal":  # online: gleich zum Wartebildschirm
 		get_tree().change_scene_to_file.call_deferred("res://warten.tscn")
 		return
@@ -85,7 +86,8 @@ func _process(delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	if phase == "intro":
-		if event.is_action_pressed("start") and not event.is_echo():
+		var getippt: bool = event is InputEventScreenTouch and event.pressed
+		if getippt or (event.is_action_pressed("start") and not event.is_echo()):
 			get_viewport().set_input_as_handled()
 			if zeit < ANIMATION_ENDE:
 				zeit = ANIMATION_ENDE  # Animation überspringen
@@ -225,7 +227,7 @@ func _male_titel() -> void:
 	# "Drücke Start" blinkt
 	if zeit > ANIMATION_ENDE and phase == "intro":
 		var blinken := 0.55 + 0.45 * sin(zeit * 4.0)
-		var text := "Drücke Start oder Leertaste"
+		var text := "Tippe auf den Bildschirm" if Touch.an else "Drücke Start oder Leertaste"
 		draw_string_outline(schrift, Vector2(0, 700), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 30, 8, Color(0, 0, 0, blinken))
 		draw_string(schrift, Vector2(0, 700), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 30, Color(1, 0.9, 0.4, blinken))
 

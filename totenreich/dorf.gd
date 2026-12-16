@@ -61,6 +61,7 @@ func _ready() -> void:
 	_aktualisiere_zaehler()
 	menu = MenuSkript.new()
 	add_child(menu)
+	Touch.setze_modus("spiel")
 	if online:
 		chat = ChatSkript.new()
 		add_child(chat)
@@ -102,6 +103,16 @@ func _richtung(satz: int) -> Vector2:
 
 # Name der Taste für Hinweise (online zeigen wir immer den ersten Tasten-Satz)
 func _knopf(platz: int, was: String) -> String:
+	if Touch.an and platz == _touch_platz():  # auf dem Touchscreen: A und nummerierte Antworten
+		match was:
+			"aktion":
+				return "A"
+			"links":
+				return "1"
+			"rechts":
+				return "2"
+			"runter":
+				return "3"
 	return Spiel.knopf_name(0 if online else platz, was)
 
 
@@ -191,7 +202,14 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			if meins:
 				Spiel.ton("sprechen")
 				_zeige_frage(daten["spieler"])
+			if daten["spieler"] == _touch_platz():  # Antworten zum Antippen
+				var texte := []
+				for option in zustand.begegnungen[daten["begegnung"]]["daten"]["optionen"]:
+					texte.append("%d  %s" % [texte.size() + 1, option["text"]])
+				Touch.zeige_wahl(texte)
 		"gewaehlt":
+			if daten["spieler"] == _touch_platz():
+				Touch.verstecke_wahl()
 			begegnung_knoten[daten["begegnung"]].queue_redraw()
 			_aktualisiere_zaehler()
 			if meins:
@@ -206,12 +224,18 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			if meins:
 				Spiel.ton("schlafen")
 		"abend":
+			Touch.verstecke_wahl()
 			_zeige_abend(daten["eingeschlafen"])
 		"weiter":
 			gross_text.text = _nacht_text() + "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
 		"zum_gericht":
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
 			get_tree().change_scene_to_file("res://wiegen.tscn")
+
+
+# Wen steuert die Touch-Steuerung? Online die eigene Figur, an einem Rechner Spieler 1.
+func _touch_platz() -> int:
+	return Netz.mein_platz if online else 0
 
 
 func _aktualisiere_hinweise() -> void:
@@ -315,6 +339,7 @@ func _bereich(v: int) -> Vector2:
 func _baue_bildschirm() -> void:
 	var reihe := HBoxContainer.new()
 	reihe.set_anchors_preset(Control.PRESET_FULL_RECT)
+	reihe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	reihe.add_theme_constant_override("separation", 0)
 	add_child(reihe)
 
@@ -328,6 +353,8 @@ func _baue_bildschirm() -> void:
 
 		var rahmen := SubViewportContainer.new()
 		rahmen.stretch = true
+		rahmen.focus_mode = Control.FOCUS_NONE           # die Spielansicht soll nie den Fokus holen
+		rahmen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rahmen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rahmen.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		reihe.add_child(rahmen)

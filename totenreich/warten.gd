@@ -24,14 +24,15 @@ func _ready() -> void:
 	text.add_theme_constant_override("outline_size", 10)
 	add_child(text)
 
-	var unten := Label.new()
-	unten.text = "[Esc] Zurück zum Menü"
-	unten.size = Vector2(1280, 40)
-	unten.position = Vector2(0, 660)
-	unten.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	unten.add_theme_font_size_override("font_size", 20)
-	unten.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	add_child(unten)
+	Touch.setze_modus("aus")
+	var zurueck := Button.new()   # zum Antippen (oder Esc / B)
+	zurueck.text = "Zurück zum Menü"
+	zurueck.size = Vector2(300, 56)
+	zurueck.position = Vector2((1280 - 300) / 2.0, 640)
+	zurueck.add_theme_font_size_override("font_size", 22)
+	zurueck.focus_mode = Control.FOCUS_NONE
+	zurueck.pressed.connect(_zurueck)
+	add_child(zurueck)
 
 	Netz.status_geaendert.connect(_neuer_text)
 	_neuer_text(Netz.status_text)
@@ -50,5 +51,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var zurueck: bool = event.is_action_pressed("ui_cancel") \
 		or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B)
 	if zurueck and Netz.modus != "server":
-		Netz.trennen()
-		get_tree().change_scene_to_file("res://titel.tscn")
+		_zurueck()
+
+
+func _zurueck() -> void:
+	Netz.trennen()
+	get_tree().change_scene_to_file("res://titel.tscn")

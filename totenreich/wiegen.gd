@@ -39,6 +39,7 @@ func _ready() -> void:
 	_baue_texte()
 	menu = MenuSkript.new()
 	add_child(menu)
+	Touch.setze_modus("gericht")
 	if Netz.ist_online():
 		chat = ChatSkript.new()
 		add_child(chat)

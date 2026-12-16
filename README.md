@@ -30,6 +30,9 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 
 Achtung: Thot sieht auch das Schubsen!
 
+**iPhone / iPad (Touch):** Daumen links aufsetzen = laufen, A = sprechen/weiter, X = schubsen,
+oben rechts Pause und Chat. Bei Begegnungen erscheinen die Antworten zum Antippen.
+
 **Für alle:** Esc (oder Menü-Knopf am Controller) öffnet das Spielmenü: Musik und Töne an/aus,
 zurück zum Hauptmenü, Spiel beenden. **Online:** T (oder Y am Controller) öffnet den Chat,
 1–6 schickt eine Schnellnachricht.
