@@ -45,7 +45,11 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if fertig and event.is_action_pressed("start") and not event.is_echo():
-		get_tree().change_scene_to_file("res://dorf.tscn")
+		if Netz.ist_online():
+			Netz.sende_befehl("start")   # der Server startet für beide neu
+			text.text = "Warte auf die anderen …"
+		else:
+			get_tree().change_scene_to_file("res://dorf.tscn")
 
 
 # ---------- Der Ablauf ----------
@@ -55,6 +59,8 @@ func _ablauf() -> void:
 	for s in Spiel.spieler:
 		namen.append(s["name"])
 	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen)
+	if Netz.ist_online():  # online schreibt der Server das Drehbuch
+		drehbuch = Netz.drehbuch
 	for schritt in drehbuch:
 		await _spiele_schritt(schritt)
 

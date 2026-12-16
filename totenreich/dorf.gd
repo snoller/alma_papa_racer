@@ -1,8 +1,10 @@
 extends Node
-# LEVEL 0: Ein Tag im alten Ägypten. Zu zweit, mit geteiltem Bildschirm.
+# LEVEL 0: Ein Tag im alten Ägypten. Zu zweit.
+# - An einem Rechner: geteilter Bildschirm, beide Spieler hier.
+# - Online: jeder sieht seine eigene Figur im Vollbild, der Server ist der Chef.
 #
 # Diese Datei ist nur für ANZEIGE und EINGABE zuständig:
-# - Tasten und Controller werden zu Befehlen an den Spielzustand.
+# - Tasten und Controller werden zu Befehlen (an den Spielzustand oder online an den Server).
 # - Wenn im Spielzustand etwas passiert (Ereignis), zeigen wir es an und spielen Töne.
 # Was im Dorf WIRKLICH passiert und alle Begegnungen stehen in dorf_zustand.gd.
 # Wo Häuser und Tempel stehen, steht in dorf_karte.gd.
@@ -19,16 +21,18 @@ const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
 
-var zustand          # der Spielzustand (dorf_zustand.gd)
-var ich_bin_chef := true   # an einem Rechner sind wir selbst der Chef
+var zustand                # der Spielzustand (dorf_zustand.gd)
+var online := false        # spielen wir übers Netz?
+var meine_plaetze := []    # welche Spieler auf DIESEM Bildschirm zu sehen sind
 
 var welt
 var figuren := []
-var kameras := []
 var begegnung_knoten := []
-var hinweis_labels := []
-var dialog_labels := []
-var zaehler := []          # das Begegnungs-Abzeichen pro Spieler
+# Diese Anzeigen gibt es nur für "meine" Spieler, darum nach Spieler-Platz sortiert:
+var kameras := {}
+var hinweis_labels := {}
+var dialog_labels := {}
+var zaehler := {}          # das Begegnungs-Abzeichen
 var zeit_label: Label
 var himmel: CanvasModulate
 var gross_text: Label
@@ -37,31 +41,71 @@ var sonne: Control
 
 
 func _ready() -> void:
+	online = Netz.ist_online()
 	zustand = ZustandSkript.new()
 	zustand.ereignis.connect(_bei_ereignis)
-	_baue_geteilten_bildschirm()
+	if online:
+		meine_plaetze = [Netz.mein_platz]
+		Netz.spiel_zustand = zustand
+		if not Netz.letzter_stand.is_empty():
+			Netz.wende_an(zustand, Netz.letzter_stand)
+	else:
+		meine_plaetze = range(Spiel.spieler.size())
+	_baue_bildschirm()
 	_setze_figuren()
 	_baue_anzeige()
 	_aktualisiere_zaehler()
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: %s [Q], %s [Shift rechts], Controller [X]\n[Leertaste / A] Los geht's      [M] Musik an/aus" % [
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n%s\n[Leertaste / A] Los geht's      [M] Musik an/aus" % _steuerung_text()
+
+
+func _steuerung_text() -> String:
+	if online:
+		return "Laufen: WASD / Pfeile / Stick   Sprechen: E / Enter / A   Schubsen: Q / X"
+	return "Schubsen: %s [Q], %s [Shift rechts], Controller [X]" % [
 		Spiel.spieler[0]["name"], Spiel.spieler[1]["name"]]
 
 
+# ---------- Eingabe -> Befehle ----------
+
+# Welche Tasten-Sätze steuern welchen Spieler? [Tasten-Satz, Spieler-Platz]
+# An einem Rechner: Satz 0 -> Spieler 0, Satz 1 -> Spieler 1.
+# Online: beide Sätze (und jeder Controller) steuern die eigene Figur.
+func _eingaben() -> Array:
+	if online:
+		return [[0, Netz.mein_platz], [1, Netz.mein_platz]]
+	return [[0, 0], [1, 1]]
+
+
+func _befehl(platz: int, was: String, wert = null) -> void:
+	if online:
+		Netz.sende_befehl(was, wert)
+	else:
+		zustand.befehl(platz, was, wert)
+
+
+func _richtung(satz: int) -> Vector2:
+	return Input.get_vector(
+		Spiel.aktion(satz, "links"), Spiel.aktion(satz, "rechts"),
+		Spiel.aktion(satz, "hoch"), Spiel.aktion(satz, "runter"))
+
+
+# Name der Taste für Hinweise (online zeigen wir immer den ersten Tasten-Satz)
+func _knopf(platz: int, was: String) -> String:
+	return Spiel.knopf_name(0 if online else platz, was)
+
+
 func _physics_process(delta: float) -> void:
-	# Laufen: Tastatur oder Stick werden zum Befehl "laufen"
-	for i in figuren.size():
-		var richtung := Input.get_vector(
-			Spiel.aktion(i, "links"), Spiel.aktion(i, "rechts"),
-			Spiel.aktion(i, "hoch"), Spiel.aktion(i, "runter"))
-		zustand.befehl(i, "laufen", richtung)
-	# Die Zeit läuft (das darf nur der Chef)
-	if ich_bin_chef:
-		zustand.schritt(delta)
+	if online:
+		Netz.sende_laufen((_richtung(0) + _richtung(1)).limit_length(1.0), delta)
+		return
+	for i in Spiel.spieler.size():
+		zustand.befehl(i, "laufen", _richtung(i))
+	zustand.schritt(delta)  # an einem Rechner sind wir selbst der Chef
 
 
 func _process(_delta: float) -> void:
-	for i in figuren.size():
+	for i in kameras:
 		kameras[i].position = figuren[i].position + Vector2(0, -40)
 	welt.setze_schlaefer(zustand.anzahl_schlaefer())
 
@@ -82,17 +126,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode == KEY_SHIFT and event.location == KEY_LOCATION_LEFT:
 		return
 	if event.is_action_pressed("start"):
-		zustand.befehl(-1, "start")
+		_befehl(-1, "start")
 	if zustand.phase != "tag":
 		return
 
-	for i in figuren.size():
-		if event.is_action_pressed(Spiel.aktion(i, "schubsen")):
-			zustand.befehl(i, "schubsen")
-			continue
-		if event.is_action_pressed(Spiel.aktion(i, "aktion")):
-			zustand.befehl(i, "aktion")
-			continue
+	for paar in _eingaben():
+		var satz: int = paar[0]
+		var i: int = paar[1]
+		if event.is_action_pressed(Spiel.aktion(satz, "schubsen")):
+			_befehl(i, "schubsen")
+			return
+		if event.is_action_pressed(Spiel.aktion(satz, "aktion")):
+			_befehl(i, "aktion")
+			return
 		var dialog: Dictionary = zustand.spieler[i]["dialog"]
 		if dialog.is_empty() or dialog["phase"] != "frage":
 			continue
@@ -100,34 +146,42 @@ func _unhandled_input(event: InputEvent) -> void:
 		# (sonst wählt man aus Versehen, weil man den Stick noch gedrückt hält)
 		if event is InputEventJoypadMotion:
 			continue
-		if event.is_action_pressed(Spiel.aktion(i, "links")):
-			zustand.befehl(i, "waehlen", 0)
-		elif event.is_action_pressed(Spiel.aktion(i, "rechts")):
-			zustand.befehl(i, "waehlen", 1)
-		elif event.is_action_pressed(Spiel.aktion(i, "runter")):
-			zustand.befehl(i, "waehlen", 2)
+		if event.is_action_pressed(Spiel.aktion(satz, "links")):
+			_befehl(i, "waehlen", 0)
+			return
+		elif event.is_action_pressed(Spiel.aktion(satz, "rechts")):
+			_befehl(i, "waehlen", 1)
+			return
+		elif event.is_action_pressed(Spiel.aktion(satz, "runter")):
+			_befehl(i, "waehlen", 2)
+			return
 
 
 # ---------- Ereignisse aus dem Spielzustand ----------
 
 func _bei_ereignis(art: String, daten: Dictionary) -> void:
+	var meins: bool = daten.has("spieler") and daten["spieler"] in meine_plaetze
 	match art:
 		"tag_beginnt":
 			gross_text.text = ""
 		"dialog_offen":
-			Spiel.ton("sprechen")
-			_zeige_frage(daten["spieler"])
+			if meins:
+				Spiel.ton("sprechen")
+				_zeige_frage(daten["spieler"])
 		"gewaehlt":
-			Spiel.ton("gut" if daten["gut"] else "boese")
-			_zeige_antwort(daten["spieler"])
 			begegnung_knoten[daten["begegnung"]].queue_redraw()
 			_aktualisiere_zaehler()
+			if meins:
+				Spiel.ton("gut" if daten["gut"] else "boese")
+				_zeige_antwort(daten["spieler"])
 		"dialog_zu":
-			dialog_labels[daten["spieler"]].visible = false
+			if meins:
+				dialog_labels[daten["spieler"]].visible = false
 		"geschubst":
 			Spiel.ton("schubs")
 		"schlaeft":
-			Spiel.ton("schlafen")
+			if meins:
+				Spiel.ton("schlafen")
 		"abend":
 			_zeige_abend(daten["eingeschlafen"])
 		"weiter":
@@ -137,9 +191,9 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 
 
 func _aktualisiere_hinweise() -> void:
-	for i in figuren.size():
+	for i in meine_plaetze:
 		var s: Dictionary = zustand.spieler[i]
-		var taste := Spiel.knopf_name(i, "aktion")
+		var taste := _knopf(i, "aktion")
 		if not s["dialog"].is_empty():
 			hinweis_labels[i].text = ""
 		elif s["schlaeft"]:
@@ -155,7 +209,7 @@ func _aktualisiere_hinweise() -> void:
 
 
 func _aktualisiere_zaehler() -> void:
-	for i in figuren.size():
+	for i in meine_plaetze:
 		zaehler[i].setze(zustand.anzahl_erledigt(i), zustand.begegnungen.size())
 
 
@@ -170,7 +224,7 @@ func _faerbe_himmel() -> void:
 
 
 func _zeige_abend(eingeschlafen: bool) -> void:
-	for i in figuren.size():
+	for i in meine_plaetze:
 		dialog_labels[i].visible = false
 		hinweis_labels[i].text = ""
 	var namen := PackedStringArray()
@@ -204,7 +258,7 @@ func _zeige_frage(i: int) -> void:
 	var tasten_fuer_wahl := ["links", "rechts", "runter"]
 	var text: String = b["frage"] + "\n"
 	for n in b["optionen"].size():
-		text += "\n[%s] %s" % [Spiel.knopf_name(i, tasten_fuer_wahl[n]), b["optionen"][n]["text"]]
+		text += "\n[%s] %s" % [_knopf(i, tasten_fuer_wahl[n]), b["optionen"][n]["text"]]
 	dialog_labels[i].text = text
 	_platziere_dialog(i)
 	dialog_labels[i].visible = true
@@ -213,7 +267,7 @@ func _zeige_frage(i: int) -> void:
 func _zeige_antwort(i: int) -> void:
 	var dialog: Dictionary = zustand.spieler[i]["dialog"]
 	var wahl: Dictionary = zustand.begegnungen[dialog["begegnung"]]["daten"]["optionen"][dialog["wahl"]]
-	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], Spiel.knopf_name(i, "aktion")]
+	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], _knopf(i, "aktion")]
 	_platziere_dialog(i)
 
 
@@ -225,17 +279,24 @@ func _platziere_dialog(i: int) -> void:
 	kasten.position.y = 708.0 - kasten.size.y
 
 
-# ---------- Aufbau: geteilter Bildschirm ----------
+# ---------- Aufbau: Bildschirm (geteilt oder Vollbild) ----------
 
-func _baue_geteilten_bildschirm() -> void:
+# Wo auf dem Bildschirm ist die Ansicht Nummer v? (links, Breite)
+func _bereich(v: int) -> Vector2:
+	var anzahl := meine_plaetze.size()
+	var breite := (1280.0 - 6.0 * (anzahl - 1)) / anzahl
+	return Vector2(v * (breite + 6.0), breite)
+
+
+func _baue_bildschirm() -> void:
 	var reihe := HBoxContainer.new()
 	reihe.set_anchors_preset(Control.PRESET_FULL_RECT)
 	reihe.add_theme_constant_override("separation", 0)
 	add_child(reihe)
 
 	var erste_welt: World2D = null
-	for i in Spiel.spieler.size():
-		if i > 0:
+	for v in meine_plaetze.size():
+		if v > 0:
 			var trennlinie := ColorRect.new()
 			trennlinie.color = Color(0.25, 0.15, 0.05)
 			trennlinie.custom_minimum_size = Vector2(6, 0)
@@ -250,7 +311,7 @@ func _baue_geteilten_bildschirm() -> void:
 		var fenster := SubViewport.new()
 		rahmen.add_child(fenster)
 
-		if i == 0:
+		if v == 0:
 			welt = WeltSkript.new()
 			welt.karte = zustand.karte
 			fenster.add_child(welt)
@@ -275,7 +336,7 @@ func _baue_geteilten_bildschirm() -> void:
 		kamera.limit_right = int(zustand.karte.groesse.x)
 		kamera.limit_bottom = int(zustand.karte.groesse.y)
 		fenster.add_child(kamera)
-		kameras.append(kamera)
+		kameras[meine_plaetze[v]] = kamera
 
 
 func _setze_figuren() -> void:
@@ -287,10 +348,12 @@ func _setze_figuren() -> void:
 		f.farbe = info["farbe"]
 		f.groesse = info["groesse"]
 		f.bart = info["bart"]
+		f.weich = online   # online gleitet die Figur zwischen den Nachrichten vom Server
 		welt.add_child(f)
 		figuren.append(f)
-		kameras[i].position = f.position
-		kameras[i].reset_smoothing()
+		if kameras.has(i):
+			kameras[i].position = f.position
+			kameras[i].reset_smoothing()
 
 
 # ---------- Aufbau: Anzeigen ----------
@@ -298,16 +361,19 @@ func _setze_figuren() -> void:
 func _baue_anzeige() -> void:
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
-	var halbe_breite := 637.0
 
-	for i in Spiel.spieler.size():
-		var links := 0.0 if i == 0 else 643.0
+	for v in meine_plaetze.size():
+		var i: int = meine_plaetze[v]
+		var bereich := _bereich(v)
+		var links := bereich.x
+		var breite := bereich.y
+		var rechts_buendig := v == 1   # die zweite Ansicht hat ihre Anzeigen rechts
 
 		var name_label := _neues_label(26, Spiel.spieler[i]["farbe"])
 		name_label.text = Spiel.spieler[i]["name"]
-		name_label.size = Vector2(halbe_breite - 32, 40)
+		name_label.size = Vector2(breite - 32, 40)
 		name_label.position = Vector2(links + 16, 8)
-		if i == 1:  # zweiter Spieler: Name ganz rechts, damit die Sonnenuhr frei bleibt
+		if rechts_buendig:  # Name ganz rechts, damit die Sonnenuhr frei bleibt
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		ebene.add_child(name_label)
 
@@ -315,16 +381,16 @@ func _baue_anzeige() -> void:
 		abzeichen.farbe = Spiel.spieler[i]["farbe"]
 		ebene.add_child(abzeichen)
 		abzeichen.position = Vector2(links + 16, 44)
-		if i == 1:
-			abzeichen.position.x = links + halbe_breite - 16 - abzeichen.size.x
-		zaehler.append(abzeichen)
+		if rechts_buendig:
+			abzeichen.position.x = links + breite - 16 - abzeichen.size.x
+		zaehler[i] = abzeichen
 
 		var hinweis := _neues_label(24, Color(1, 0.92, 0.6))
-		hinweis.size = Vector2(halbe_breite, 40)
+		hinweis.size = Vector2(breite, 40)
 		hinweis.position = Vector2(links, 668)
 		hinweis.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ebene.add_child(hinweis)
-		hinweis_labels.append(hinweis)
+		hinweis_labels[i] = hinweis
 
 		var dialog := Label.new()
 		var papyrus := StyleBoxFlat.new()
@@ -337,11 +403,11 @@ func _baue_anzeige() -> void:
 		dialog.add_theme_color_override("font_color", Color(0.25, 0.15, 0.05))
 		dialog.add_theme_font_size_override("font_size", 20)
 		dialog.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dialog.size = Vector2(halbe_breite - 36, 230)
-		dialog.position = Vector2(links + 18, 476)
+		dialog.size = Vector2(minf(breite - 36, 700), 230)
+		dialog.position = Vector2(links + (breite - dialog.size.x) / 2.0, 476)
 		dialog.visible = false
 		ebene.add_child(dialog)
-		dialog_labels.append(dialog)
+		dialog_labels[i] = dialog
 
 	# Sonnenuhr oben in der Mitte: die Sonne wandert von links nach rechts
 	sonne = Control.new()
@@ -368,6 +434,7 @@ func _baue_anzeige() -> void:
 	gross_text.size = Vector2(1280, 720)
 	gross_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gross_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	gross_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ebene.add_child(gross_text)
 
 

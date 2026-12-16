@@ -11,6 +11,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 [autoload]
 
 Spiel="*res://spiel.gd"
+Netz="*res://netz.gd"
 
 [display]
 

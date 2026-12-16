@@ -53,3 +53,8 @@ Godot braucht dafür einmalig die Export-Vorlagen (Editor → Export-Vorlagen ve
 Online unter https://totenreich.no-net.de (mit Passwort). Der Server schaut alle 3 Minuten
 auf GitHub nach und baut bei jedem neuen Stand auf `main` automatisch neu
 (`web/server-aktualisieren.sh`, Log auf dem Server: `~/godot/totenreich-deploy.log`).
+
+## Online spielen (in Arbeit)
+
+Zum Ausprobieren auf einem Mac: `./online_testen.sh` startet einen Server und zwei Spiel-Fenster.
+Mehr dazu in `docs/netzwerk-plan.md`.

@@ -43,7 +43,19 @@ Damit neue Szenen (Mumifizierung, Duat, …) später ohne großen Umbau online f
    - `dorf_karte.gd`: wo Häuser und Hindernisse sind (ohne Grafik, auch für den Server nutzbar).
    - `gericht_ablauf.gd`: schreibt aus Thots Buch das Drehbuch fürs Totengericht; `wiegen.gd` spielt es nur ab.
    - `dorf.gd`, `figur.gd`, `begegnung.gd`, `dorf_welt.gd`: nur noch Anzeige und Eingabe.
-2. **Netzwerk lokal:** Server und zwei Spieler auf einem Rechner testen.
+2. ✅ **Netzwerk lokal** (erledigt 16.12.2026):
+   - `netz.gd` (Autoload „Netz“): Modi `lokal`, `server`, `client`. Der Server hat den echten
+     `dorf_zustand`, ruft `schritt()` auf und schickt 20 Mal pro Sekunde den Stand. Ereignisse gehen
+     mit aktuellem Stand an beide. Fürs Totengericht schickt der Server das Drehbuch.
+     Thots Buch liegt nur auf dem Server.
+   - Clients schicken nur Befehle (`befehl`, `laufen`). Online sieht jeder seine Figur im Vollbild,
+     die andere Figur gleitet weich zwischen den Nachrichten.
+   - `warten.tscn`: „Verbinde …“ / „Warte auf Mitspieler …“. Verlässt jemand das Spiel,
+     geht der andere zurück zum Warten.
+   - Ausprobieren: `./online_testen.sh` (Server + zwei Fenster auf einem Mac).
+   - Start per Parameter: Server `-- --server --port 9080`,
+     Spieler `-- --verbinden ws://host:9080 --name Alma`.
+   - Offen für Schritt 3: Figur/Platz wählen (bisher: wer zuerst kommt, ist Platz 1).
 3. **Startbildschirm:** Auswahl „An einem Rechner“ / „Online spielen“, Raum erstellen oder beitreten.
 4. **Auf den Server:** Godot-Server als Dienst, nginx-WebSocket-Weiterleitung, Passwortschutz beachten.
 5. **Feinschliff:** Bewegung der anderen Figur glätten, Verbindungsabbruch und Wiederverbinden.

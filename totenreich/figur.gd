@@ -10,6 +10,7 @@ var nummer := 0   # Spieler 0 oder 1
 var farbe := Color.WHITE
 var groesse := 1.0
 var bart := false
+var weich := false  # online: sanft zur neuen Position gleiten (der Server meldet sich nur 20 Mal pro Sekunde)
 
 var schritt_zeit := 0.0   # nur für die Laufanimation
 
@@ -26,7 +27,10 @@ func _process(delta: float) -> void:
 		schritt_zeit += delta
 	else:
 		schritt_zeit = 0.0
-	position = neu
+	if weich and neu.distance_to(position) < 200.0:
+		position = position.lerp(neu, 1.0 - exp(-18.0 * delta))
+	else:
+		position = neu
 	visible = not s["schlaeft"]
 	queue_redraw()
 

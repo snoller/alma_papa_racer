@@ -37,6 +37,9 @@ var schwarz: ColorRect
 
 
 func _ready() -> void:
+	if Netz.modus != "lokal":  # online: gleich zum Wartebildschirm
+		get_tree().change_scene_to_file.call_deferred("res://warten.tscn")
+		return
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 3
 	for i in 140:
