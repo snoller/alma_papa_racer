@@ -3,3 +3,5 @@
 # macOS / Windows
 .DS_Store
 Thumbs.db
+build/
+.deploy.env

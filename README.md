@@ -27,3 +27,14 @@ Alle Sounds und die Musik liegen in `totenreich/sounds/`. Sie werden von
 `totenreich/werkzeuge/sounds_erzeugen.py` mit Mathematik erzeugt (keine fremden Aufnahmen).
 Jede Datei kann durch eine eigene `.wav` mit gleichem Namen ersetzt werden,
 z.B. selbst mit dem Handy aufgenommen.
+
+## Browser-Version
+
+```
+./web_export.sh            # baut nach build/web/
+./web_export.sh testen     # baut und startet http://localhost:8060
+./web_export.sh hochladen  # baut und lädt per rsync hoch (Ziel steht in .deploy.env)
+```
+
+Die nginx-Konfiguration liegt in `web/nginx-totenreich.conf`.
+Godot braucht dafür einmalig die Export-Vorlagen (Editor → Export-Vorlagen verwalten).
