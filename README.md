@@ -38,3 +38,7 @@ z.B. selbst mit dem Handy aufgenommen.
 
 Die nginx-Konfiguration liegt in `web/nginx-totenreich.conf`.
 Godot braucht dafür einmalig die Export-Vorlagen (Editor → Export-Vorlagen verwalten).
+
+Online unter https://totenreich.no-net.de (mit Passwort). Der Server schaut alle 3 Minuten
+auf GitHub nach und baut bei jedem neuen Stand auf `main` automatisch neu
+(`web/server-aktualisieren.sh`, Log auf dem Server: `~/godot/totenreich-deploy.log`).
