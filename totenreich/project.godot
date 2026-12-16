@@ -5,7 +5,7 @@ config_version=5
 [application]
 
 config/name="Die Reise ins Totenreich"
-run/main_scene="res://dorf.tscn"
+run/main_scene="res://titel.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]

@@ -61,8 +61,8 @@ func _ablauf() -> void:
 		herz_gewicht = 0.0
 		herz_sichtbar = true
 		licht = 0.0
-		titel.text = name + "s Herz"
-		await _sag("Anubis legt %ss Herz auf die Waage.\nThot, der Schreiber der Götter, schlägt sein Buch auf." % name, 3.5)
+		titel.text = Spiel.genitiv(name) + " Herz"
+		await _sag("Anubis legt %s Herz auf die Waage.\nThot, der Schreiber der Götter, schlägt sein Buch auf." % Spiel.genitiv(name), 3.5)
 
 		var taten: Array = Spiel.taten_von(name)
 		if taten.is_empty():
@@ -90,7 +90,7 @@ func _ablauf() -> void:
 		else:
 			await _sag("Oh oh … das Herz ist schwerer als die Feder!", 2.5)
 			await _ammit_frisst()
-			await _sag("MAMPF! Ammit hat %ss Herz verschluckt.\n%s ist für immer verschwunden." % [name, name], 4.0)
+			await _sag("MAMPF! Ammit hat %s Herz verschluckt.\n%s ist für immer verschwunden." % [Spiel.genitiv(name), name], 4.0)
 			ergebnisse.append("%s wurde von Ammit gefressen." % name)
 		var zurueck := create_tween()
 		zurueck.tween_property(self, "licht", 0.0, 0.8)

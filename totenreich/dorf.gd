@@ -129,7 +129,8 @@ func _ready() -> void:
 	_baue_anzeige()
 	_aktualisiere_zaehler()
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: Alma [Q], Papa [Shift rechts], Controller [X]\n[Leertaste / A] Los geht's      [M] Musik an/aus"
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: %s [Q], %s [Shift rechts], Controller [X]\n[Leertaste / A] Los geht's      [M] Musik an/aus" % [
+		Spiel.spieler[0]["name"], Spiel.spieler[1]["name"]]
 
 
 func _process(delta: float) -> void:

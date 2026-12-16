@@ -54,6 +54,7 @@ var effekt_spieler := []
 
 func _ready() -> void:
 	_baue_steuerung()
+	namen_laden()
 
 	musik_spieler = AudioStreamPlayer.new()
 	add_child(musik_spieler)
@@ -216,6 +217,36 @@ func musik_ausblenden(dauer: float) -> void:
 	var blende := create_tween()
 	blende.tween_property(musik_spieler, "volume_db", -45.0, dauer)
 	blende.tween_callback(musik_spieler.stop)
+
+
+# ---------- Namen merken ----------
+# Die Namen aus dem Startbildschirm werden gespeichert (auch im Browser)
+# und sind beim nächsten Spielen schon eingetragen.
+
+const NAMEN_DATEI := "user://spieler.cfg"
+
+
+func namen_laden() -> void:
+	var datei := ConfigFile.new()
+	if datei.load(NAMEN_DATEI) != OK:
+		return
+	for i in spieler.size():
+		spieler[i]["name"] = datei.get_value("namen", str(i), spieler[i]["name"])
+
+
+func namen_speichern() -> void:
+	var datei := ConfigFile.new()
+	for i in spieler.size():
+		datei.set_value("namen", str(i), spieler[i]["name"])
+	datei.save(NAMEN_DATEI)
+
+
+# "Almas Herz", aber "Ramses' Herz"
+func genitiv(name: String) -> String:
+	var letzter := name.right(1).to_lower()
+	if letzter in ["s", "ß", "x", "z"]:
+		return name + "'"
+	return name + "s"
 
 
 # ---------- Thots Buch ----------
