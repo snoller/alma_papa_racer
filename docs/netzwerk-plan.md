@@ -36,8 +36,13 @@ Damit neue Szenen (Mumifizierung, Duat, …) später ohne großen Umbau online f
 
 ## Schritte
 
-1. **Aufräumen ohne Netzwerk:** Spielzustand und Befehle aus `dorf.gd` und `wiegen.gd` herauslösen.
-   Danach funktioniert das Spiel genau wie vorher, ist aber vorbereitet.
+1. ✅ **Aufräumen ohne Netzwerk** (erledigt 16.12.2026):
+   - `dorf_zustand.gd`: Spielzustand vom Dorf. Befehle (`laufen`, `aktion`, `waehlen`, `schubsen`, `start`)
+     rein, Ereignisse (`dialog_offen`, `gewaehlt`, `geschubst`, `schlaeft`, `abend`, …) raus.
+     `schritt(delta)` lässt die Zeit laufen und wird nur vom Chef aufgerufen.
+   - `dorf_karte.gd`: wo Häuser und Hindernisse sind (ohne Grafik, auch für den Server nutzbar).
+   - `gericht_ablauf.gd`: schreibt aus Thots Buch das Drehbuch fürs Totengericht; `wiegen.gd` spielt es nur ab.
+   - `dorf.gd`, `figur.gd`, `begegnung.gd`, `dorf_welt.gd`: nur noch Anzeige und Eingabe.
 2. **Netzwerk lokal:** Server und zwei Spieler auf einem Rechner testen.
 3. **Startbildschirm:** Auswahl „An einem Rechner“ / „Online spielen“, Raum erstellen oder beitreten.
 4. **Auf den Server:** Godot-Server als Dienst, nginx-WebSocket-Weiterleitung, Passwortschutz beachten.

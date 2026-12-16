@@ -3,15 +3,17 @@ extends Node2D
 # In der Halle der zwei Wahrheiten wird jedes Herz gegen die Feder der Maat gewogen.
 # Anubis bedient die Waage, Thot liest aus seinem Buch vor, Osiris schaut zu.
 # Und Ammit, die Herzfresserin, wartet hungrig ...
+#
+# Diese Datei spielt nur das "Drehbuch" ab, das gericht_ablauf.gd aus Thots Buch schreibt.
 
 const Zeichnen := preload("res://zeichnen.gd")
+const AblaufSkript := preload("res://gericht_ablauf.gd")
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
 # ================================================================
-var boese_tat_gewicht := 1.0   # so viel schwerer macht eine böse Tat das Herz
-var gute_tat_gewicht := 0.5    # so viel leichter macht eine gute Tat das Herz
 var lese_tempo := 1.0          # größer = Texte bleiben länger stehen
+# (Wie schwer gute und böse Taten wiegen, steht in gericht_ablauf.gd)
 # ================================================================
 
 var herz_gewicht := 0.0
@@ -49,57 +51,35 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------- Der Ablauf ----------
 
 func _ablauf() -> void:
-	titel.text = "Die Halle der zwei Wahrheiten"
-	Spiel.musik("musik_gericht")
-	Spiel.ton("gong")
-	await _sag("Hier wird entschieden, wer ins ewige Leben darf.", 3.0)
-	await _sag("Auf der rechten Seite der Waage liegt die Feder der Maat.\nSie steht für Wahrheit und Gerechtigkeit.", 4.0)
-
-	var ergebnisse := PackedStringArray()
+	var namen := []
 	for s in Spiel.spieler:
-		var name: String = s["name"]
-		herz_gewicht = 0.0
+		namen.append(s["name"])
+	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen)
+	for schritt in drehbuch:
+		await _spiele_schritt(schritt)
+
+
+func _spiele_schritt(schritt: Dictionary) -> void:
+	if schritt.has("titel"):
+		titel.text = schritt["titel"]
+	if schritt.has("musik"):
+		Spiel.musik(schritt["musik"])
+	if schritt.has("ton"):
+		Spiel.ton(schritt["ton"])
+	if schritt.get("neues_herz", false):
 		herz_sichtbar = true
-		licht = 0.0
-		titel.text = Spiel.genitiv(name) + " Herz"
-		await _sag("Anubis legt %s Herz auf die Waage.\nThot, der Schreiber der Götter, schlägt sein Buch auf." % Spiel.genitiv(name), 3.5)
-
-		var taten: Array = Spiel.taten_von(name)
-		if taten.is_empty():
-			await _sag("%s hat den ganzen Tag nichts getan …\nThot findet keine einzige Zeile." % name, 3.5)
-
-		for tat in taten:
-			await _sag("%s: „%s“" % [name, tat["bekenntnis"]], 2.2)
-			if tat["gut"]:
-				herz_gewicht -= gute_tat_gewicht
-				Spiel.ton("gut")
-				await _sag("Thot nickt: „Das stimmt. %s“" % tat["notiz"], 2.6)
-			else:
-				herz_gewicht += boese_tat_gewicht
-				Spiel.ton("boese")
-				await _sag("Thot: „GELOGEN! %s“" % tat["notiz"], 3.0)
-
-		await _sag("Die Waage schwankt …", 2.0)
-		if herz_gewicht <= 0.0:
-			var leuchten := create_tween()
-			leuchten.tween_property(self, "licht", 1.0, 1.5)
-			Spiel.ton("fanfare")
-			await _sag("Das Herz ist leicht wie die Feder!", 2.5)
-			await _sag("Horus führt %s zu Osiris.\nDas Tor zum Binsengefilde öffnet sich: das ewige, schöne Land!" % name, 4.5)
-			ergebnisse.append("%s lebt für immer im Binsengefilde." % name)
-		else:
-			await _sag("Oh oh … das Herz ist schwerer als die Feder!", 2.5)
-			await _ammit_frisst()
-			await _sag("MAMPF! Ammit hat %s Herz verschluckt.\n%s ist für immer verschwunden." % [Spiel.genitiv(name), name], 4.0)
-			ergebnisse.append("%s wurde von Ammit gefressen." % name)
-		var zurueck := create_tween()
-		zurueck.tween_property(self, "licht", 0.0, 0.8)
-		await zurueck.finished
-
-	titel.text = "Das Urteil"
-	Spiel.ton("gong")
-	text.text = "\n".join(ergebnisse) + "\n[Leertaste / A] Nochmal leben"
-	fertig = true
+	if schritt.has("herz"):
+		herz_gewicht = schritt["herz"]
+	if schritt.has("licht"):
+		create_tween().tween_property(self, "licht", 1.0 if schritt["licht"] else 0.0, 1.5 if schritt["licht"] else 0.8)
+	if schritt.get("ammit", false):
+		_ammit_frisst()
+	if schritt.has("text"):
+		text.text = schritt["text"]
+	if schritt.get("ende", false):
+		fertig = true
+	if schritt["dauer"] > 0.0:
+		await get_tree().create_timer(schritt["dauer"] * lese_tempo).timeout
 
 
 func _ammit_frisst() -> void:
@@ -115,11 +95,6 @@ func _ammit_frisst() -> void:
 	await get_tree().create_timer(0.4).timeout
 	var weg := create_tween()
 	weg.tween_property(self, "ammit_x", 120.0, 1.2)
-
-
-func _sag(satz: String, dauer: float) -> void:
-	text.text = satz
-	await get_tree().create_timer(dauer * lese_tempo).timeout
 
 
 # ---------- Malen ----------

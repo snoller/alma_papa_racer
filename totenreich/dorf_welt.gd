@@ -2,51 +2,33 @@ extends Node2D
 # Das Dorf am Nil: Fluss, Felder, Häuser, Tempel, Pyramiden und Palmen.
 
 # ================================================================
-#  HIER DARFST DU AUSPROBIEREN!
+#  HIER DARFST DU AUSPROBIEREN! (Farben. WO etwas steht, steht in dorf_karte.gd)
 # ================================================================
-var groesse := Vector2(2400, 1600)
 var sand := Color(0.93, 0.83, 0.6)
 var weg_farbe := Color(0.97, 0.9, 0.72)
 var nil_farbe := Color(0.2, 0.5, 0.8)
 var feld_farbe := Color(0.45, 0.68, 0.3)
 var lehm := Color(0.76, 0.58, 0.4)
-
-# Häuser: Rect2(x, y, breite, höhe)
-var haeuser: Array[Rect2] = [
-	Rect2(680, 260, 190, 140),
-	Rect2(940, 230, 170, 150),
-	Rect2(1240, 240, 160, 130),
-	Rect2(680, 980, 200, 140),
-	Rect2(1000, 1120, 180, 140),
-	Rect2(1330, 1080, 190, 150),
-]
-var zuhause := 1  # welches Haus aus der Liste euer Zuhause ist (0 = das erste)
-var tempel := Rect2(1740, 100, 440, 270)
-# Pyramiden: [Mitte unten, halbe Breite]
-var pyramiden := [
-	[Vector2(1930, 1520), 170.0],
-	[Vector2(2180, 1460), 250.0],
-]
-var palmen: Array[Vector2] = [
-	Vector2(300, 220), Vector2(330, 700), Vector2(295, 1120), Vector2(560, 1480),
-	Vector2(1460, 470), Vector2(1180, 1420), Vector2(2080, 760), Vector2(1700, 700),
-	Vector2(620, 520), Vector2(1600, 1380),
-]
 # ================================================================
 
-var hindernisse: Array[Rect2] = []
+var karte  # dorf_karte.gd, wird von dorf.gd gesetzt
+var groesse := Vector2.ZERO
+var haeuser: Array[Rect2] = []
+var zuhause := 0
+var tempel := Rect2()
+var pyramiden := []
+var palmen: Array[Vector2] = []
 var schlaefer := 0  # wie viele gerade im Haus schlafen (dann gibt es Zzz)
 var kronen: Node2D  # Palmenkronen werden ÜBER den Figuren gemalt
 
 
 func _ready() -> void:
-	hindernisse.append(Rect2(0, 0, 250, groesse.y))  # in den Nil fällt man nicht
-	hindernisse.append_array(haeuser)
-	hindernisse.append(tempel)
-	for p in pyramiden:
-		var mitte: Vector2 = p[0]
-		var b: float = p[1]
-		hindernisse.append(Rect2(mitte.x - b * 0.7, mitte.y - b * 0.6, b * 1.4, b * 0.6))
+	groesse = karte.groesse
+	haeuser = karte.haeuser
+	zuhause = karte.zuhause
+	tempel = karte.tempel
+	pyramiden = karte.pyramiden
+	palmen = karte.palmen
 
 	kronen = Node2D.new()
 	kronen.z_index = 5
@@ -55,37 +37,10 @@ func _ready() -> void:
 	queue_redraw()
 
 
-# Der Punkt vor der Tür vom Zuhause
-func haustuer() -> Vector2:
-	var h := haeuser[zuhause]
-	return Vector2(h.position.x + h.size.x / 2.0, h.end.y + 22)
-
-
 func setze_schlaefer(anzahl: int) -> void:
-	schlaefer = anzahl
-	queue_redraw()
-
-
-# Schiebt einen Punkt aus allen Hindernissen heraus (damit man nicht durch Wände läuft).
-func schiebe_raus(p: Vector2, radius: float) -> Vector2:
-	p = p.clamp(Vector2(radius, radius + 60), groesse - Vector2(radius, radius))
-	for h in hindernisse:
-		var g := h.grow(radius)
-		if g.has_point(p):
-			var links := p.x - g.position.x
-			var rechts := g.end.x - p.x
-			var oben := p.y - g.position.y
-			var unten := g.end.y - p.y
-			var kleinster := minf(minf(links, rechts), minf(oben, unten))
-			if kleinster == links:
-				p.x = g.position.x
-			elif kleinster == rechts:
-				p.x = g.end.x
-			elif kleinster == oben:
-				p.y = g.position.y
-			else:
-				p.y = g.end.y
-	return p
+	if anzahl != schlaefer:
+		schlaefer = anzahl
+		queue_redraw()
 
 
 func _draw() -> void:

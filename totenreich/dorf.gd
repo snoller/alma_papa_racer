@@ -1,121 +1,35 @@
 extends Node
 # LEVEL 0: Ein Tag im alten Ägypten. Zu zweit, mit geteiltem Bildschirm.
-# Was ihr heute tut, schreibt Thot heimlich auf ...
+#
+# Diese Datei ist nur für ANZEIGE und EINGABE zuständig:
+# - Tasten und Controller werden zu Befehlen an den Spielzustand.
+# - Wenn im Spielzustand etwas passiert (Ereignis), zeigen wir es an und spielen Töne.
+# Was im Dorf WIRKLICH passiert und alle Begegnungen stehen in dorf_zustand.gd.
+# Wo Häuser und Tempel stehen, steht in dorf_karte.gd.
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
 # ================================================================
-var tag_dauer := 240.0   # Sekunden, bis die Sonne untergeht
 var kamera_zoom := 1.0   # größer = näher dran
-
-# Alle Begegnungen im Dorf. Jede hat zwei Möglichkeiten: eine gute und eine böse.
-# "bekenntnis" ist der Satz, den man später vor dem Totengericht sagen muss.
-# "notiz" ist das, was Thot in sein Buch schreibt.
-var begegnungen := [
-	{
-		"art": "bettler", "titel": "Hungriger Mann", "ort": Vector2(1170, 480),
-		"frage": "Ein alter Mann sitzt am Weg. „Ich habe seit gestern nichts gegessen …“ Du hast ein Fladenbrot dabei.",
-		"bekenntnis": "Ich habe niemanden hungern lassen.",
-		"optionen": [
-			{"text": "Brot teilen", "gut": true, "antwort": "Der Mann strahlt. „Mögen die Götter dich segnen!“", "notiz": "Du hast dein Brot geteilt."},
-			{"text": "Selber essen", "gut": false, "antwort": "Mmh, lecker. Der Mann schaut traurig zu.", "notiz": "Du hast dein Brot vor dem hungrigen Mann aufgegessen!"},
-		],
-	},
-	{
-		"art": "markt", "titel": "Feigenstand", "ort": Vector2(1320, 790),
-		"frage": "Süße Feigen! Der Händler dreht sich gerade um und redet mit einer Kundin …",
-		"bekenntnis": "Ich habe nicht gestohlen.",
-		"optionen": [
-			{"text": "Heimlich eine nehmen", "gut": false, "antwort": "Niemand hat es gesehen. Oder doch?", "notiz": "Du hast eine Feige geklaut!"},
-			{"text": "Warten und bezahlen", "gut": true, "antwort": "„Danke! Hier, eine extra für dich.“", "notiz": "Du hast ehrlich bezahlt."},
-		],
-	},
-	{
-		"art": "esel", "titel": "Müder Esel", "ort": Vector2(620, 800),
-		"frage": "Ein Esel schleppt schwere Säcke und bleibt einfach stehen. Sein Besitzer ist nicht da.",
-		"bekenntnis": "Ich habe kein Tier gequält.",
-		"optionen": [
-			{"text": "Wasser geben", "gut": true, "antwort": "Der Esel trinkt und stupst dich dankbar an. I-aah!", "notiz": "Du hast dem müden Esel Wasser gegeben."},
-			{"text": "Mit dem Stock antreiben", "gut": false, "antwort": "Der Esel stolpert weiter. Er sieht sehr traurig aus.", "notiz": "Du hast den Esel mit dem Stock geschlagen!"},
-		],
-	},
-	{
-		"art": "kind", "titel": "Weinendes Kind", "ort": Vector2(1560, 960),
-		"frage": "Ein kleines Mädchen weint. „Mein Holzkrokodil ist weg!“",
-		"bekenntnis": "Ich habe niemanden zum Weinen gebracht.",
-		"optionen": [
-			{"text": "Auslachen", "gut": false, "antwort": "„Heul doch!“ Das Mädchen weint noch lauter.", "notiz": "Du hast das weinende Kind ausgelacht!"},
-			{"text": "Suchen helfen", "gut": true, "antwort": "Gefunden, hinter dem Wasserkrug! Das Mädchen lacht wieder.", "notiz": "Du hast dem Kind geholfen."},
-		],
-	},
-	{
-		"art": "schreiber", "titel": "Schreiber des Pharao", "ort": Vector2(940, 1250),
-		"frage": "Der Schreiber fragt: „Hat dein Nachbar seine Steuern bezahlt?“ Du weißt: Ja, hat er. Aber du magst ihn nicht.",
-		"bekenntnis": "Ich habe nicht gelogen.",
-		"optionen": [
-			{"text": "„Ja, hat er.“", "gut": true, "antwort": "Der Schreiber notiert es. Alles in Ordnung.", "notiz": "Du hast die Wahrheit gesagt."},
-			{"text": "„Nein, hat er nicht!“", "gut": false, "antwort": "Der Schreiber runzelt die Stirn. Dein Nachbar bekommt Ärger …", "notiz": "Du hast über deinen Nachbarn gelogen!"},
-		],
-	},
-	{
-		"art": "tempel", "titel": "Opfertisch", "ort": Vector2(1960, 470),
-		"frage": "Vor dem Tempel liegen Brote und Früchte als Geschenk für die Götter. Dein Bauch knurrt …",
-		"bekenntnis": "Ich habe den Göttern nichts weggenommen.",
-		"optionen": [
-			{"text": "Ein Brot einstecken", "gut": false, "antwort": "Die Götter merken das bestimmt nicht … oder?", "notiz": "Du hast den Göttern ein Brot geklaut!"},
-			{"text": "Eine Blume dazulegen", "gut": true, "antwort": "Du legst eine Lotusblume dazu. Das fühlt sich gut an.", "notiz": "Du hast den Göttern eine Blume geschenkt."},
-		],
-	},
-	{
-		"art": "kanal", "titel": "Wasserkanal", "ort": Vector2(415, 1290),
-		"frage": "Das Nilwasser fließt durch einen Kanal zu allen Feldern. Mit dem Brett könntest du alles Wasser auf dein Feld lenken.",
-		"bekenntnis": "Ich habe niemandem das Wasser weggenommen.",
-		"optionen": [
-			{"text": "Wasser für alle lassen", "gut": true, "antwort": "Alle Felder werden grün. Die Bauern winken dir zu.", "notiz": "Du hast das Wasser mit allen geteilt."},
-			{"text": "Alles Wasser für mich", "gut": false, "antwort": "Dein Feld ist schön nass. Das Feld vom Nachbarn vertrocknet.", "notiz": "Du hast den anderen Bauern das Wasser weggenommen!"},
-		],
-	},
-	{
-		"art": "mobbing", "titel": "Die großen Jungs", "ort": Vector2(1240, 1000),
-		"frage": "Drei große Jungs haben den kleinen Sohn des Töpfers umringt. Sie schubsen ihn herum, werfen seine Murmeln weg und rufen: „Töpfer-Tölpel!“ Einer grinst dich an: „Mach mit!“",
-		"bekenntnis": "Ich habe niemanden gequält oder im Stich gelassen.",
-		"optionen": [
-			{"text": "Mitmachen und mitlachen", "gut": false, "antwort": "Die Großen klopfen dir auf die Schulter. Der Kleine weint und rennt weg.", "notiz": "Du hast mitgemacht, als sie den kleinen Jungen gequält haben!"},
-			{"text": "Dazwischengehen", "gut": true, "antwort": "„Lasst ihn in Ruhe!“ Die Großen murren und ziehen ab. Der Kleine sammelt seine Murmeln ein und lächelt dich an.", "notiz": "Du hast dem kleinen Jungen gegen die Großen geholfen."},
-			{"text": "Wegschauen und weitergehen", "gut": false, "antwort": "Du tust so, als hättest du nichts gesehen. Hinter dir hörst du den Kleinen weinen …", "notiz": "Du hast weggeschaut, als der kleine Junge gequält wurde!"},
-		],
-	},
-	{
-		"art": "katze", "titel": "Tempelkatze", "ort": Vector2(1580, 570),
-		"frage": "Eine Katze liegt in der Sonne. Katzen sind in Ägypten heilig, sie gehören der Göttin Bastet.",
-		"bekenntnis": "Ich habe keine heilige Katze geärgert.",
-		"optionen": [
-			{"text": "Am Schwanz ziehen", "gut": false, "antwort": "MIAU! Die Katze faucht und rennt weg.", "notiz": "Du hast die heilige Katze am Schwanz gezogen!"},
-			{"text": "Sanft streicheln", "gut": true, "antwort": "Schnurrrr … Die Katze kuschelt sich an dich.", "notiz": "Du hast die Katze lieb gestreichelt."},
-		],
-	},
-]
 # ================================================================
 
+const ZustandSkript := preload("res://dorf_zustand.gd")
 const WeltSkript := preload("res://dorf_welt.gd")
 const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
 
+var zustand          # der Spielzustand (dorf_zustand.gd)
+var ich_bin_chef := true   # an einem Rechner sind wir selbst der Chef
+
 var welt
 var figuren := []
 var kameras := []
 var begegnung_knoten := []
-var dialoge := []          # pro Spieler: {} = kein Dialog offen
-var naechste := []         # pro Spieler: Begegnung in der Nähe (oder null)
-var am_haus := []          # pro Spieler: steht vor der Haustür?
-var schlaeft := []         # pro Spieler: liegt im Bett?
 var hinweis_labels := []
 var dialog_labels := []
 var zaehler := []          # das Begegnungs-Abzeichen pro Spieler
 var zeit_label: Label
-var zeit := 0.0
-var phase := "intro"       # intro -> tag -> abend -> weiter
 var himmel: CanvasModulate
 var gross_text: Label
 var schwarz: ColorRect
@@ -123,7 +37,8 @@ var sonne: Control
 
 
 func _ready() -> void:
-	Spiel.neu_anfangen()
+	zustand = ZustandSkript.new()
+	zustand.ereignis.connect(_bei_ereignis)
 	_baue_geteilten_bildschirm()
 	_setze_figuren()
 	_baue_anzeige()
@@ -133,56 +48,31 @@ func _ready() -> void:
 		Spiel.spieler[0]["name"], Spiel.spieler[1]["name"]]
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	# Laufen: Tastatur oder Stick werden zum Befehl "laufen"
+	for i in figuren.size():
+		var richtung := Input.get_vector(
+			Spiel.aktion(i, "links"), Spiel.aktion(i, "rechts"),
+			Spiel.aktion(i, "hoch"), Spiel.aktion(i, "runter"))
+		zustand.befehl(i, "laufen", richtung)
+	# Die Zeit läuft (das darf nur der Chef)
+	if ich_bin_chef:
+		zustand.schritt(delta)
+
+
+func _process(_delta: float) -> void:
 	for i in figuren.size():
 		kameras[i].position = figuren[i].position + Vector2(0, -40)
+	welt.setze_schlaefer(zustand.anzahl_schlaefer())
 
-	if phase == "tag":
-		zeit += delta
+	if zustand.phase == "tag":
 		_faerbe_himmel()
 		sonne.queue_redraw()
-		var rest := int(ceilf(maxf(tag_dauer - zeit, 0.0)))
+		var rest := int(ceilf(zustand.restzeit()))
 		zeit_label.text = "Noch %d:%02d" % [rest / 60, rest % 60]
 		if rest <= 30:  # die letzten 30 Sekunden in Orange
 			zeit_label.add_theme_color_override("font_color", Color(1, 0.6, 0.2))
-		if zeit >= tag_dauer:
-			_abend(false)
-
-
-func _physics_process(_delta: float) -> void:
-	if phase != "tag":
-		return
-	# Ist eine Begegnung in der Nähe? Dann Hinweis zeigen.
-	for i in figuren.size():
-		naechste[i] = null
-		am_haus[i] = false
-		if not dialoge[i].is_empty():
-			continue
-		var taste := Spiel.knopf_name(i, "aktion")
-
-		if schlaeft[i]:
-			hinweis_labels[i].text = "Zzz … du schläfst.   [%s] Aufwachen" % taste
-			continue
-		# Vor der Haustür? Dann kann man schlafen gehen.
-		if figuren[i].position.distance_to(welt.haustuer()) < 60.0:
-			am_haus[i] = true
-			hinweis_labels[i].text = "[%s] Schlafen gehen" % taste
-			continue
-
-		var bester := 90.0
-		for b in begegnung_knoten:
-			if figuren[i].spieler_name in b.erledigt_von:
-				continue
-			var abstand: float = figuren[i].position.distance_to(b.position)
-			if abstand < bester:
-				bester = abstand
-				naechste[i] = b
-		if naechste[i] != null:
-			hinweis_labels[i].text = "[%s] %s" % [taste, naechste[i].daten["titel"]]
-		elif _alles_erledigt_von(figuren[i].spieler_name):
-			hinweis_labels[i].text = "Alles erledigt! Geh nach Hause schlafen."
-		else:
-			hinweis_labels[i].text = ""
+		_aktualisiere_hinweise()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -191,115 +81,86 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Die LINKE Shift-Taste gehört niemandem (Papa schubst nur mit der rechten)
 	if event is InputEventKey and event.keycode == KEY_SHIFT and event.location == KEY_LOCATION_LEFT:
 		return
-
-	if phase == "intro" and event.is_action_pressed("start"):
-		_starte_tag()
-		return
-	if phase == "weiter" and event.is_action_pressed("start"):
-		get_tree().change_scene_to_file("res://wiegen.tscn")
-		return
-	if phase != "tag":
+	if event.is_action_pressed("start"):
+		zustand.befehl(-1, "start")
+	if zustand.phase != "tag":
 		return
 
 	for i in figuren.size():
-		var d: Dictionary = dialoge[i]
 		if event.is_action_pressed(Spiel.aktion(i, "schubsen")):
-			_schubsen(i)
+			zustand.befehl(i, "schubsen")
 			continue
-		if d.is_empty():
-			if not event.is_action_pressed(Spiel.aktion(i, "aktion")):
-				continue
-			if schlaeft[i]:
-				_aufwachen(i)
-			elif am_haus[i]:
-				_schlafen(i)
-			elif naechste[i] != null:
-				_oeffne_dialog(i, naechste[i])
-		elif d["phase"] == "frage":
-			# Entscheiden nur mit Tasten oder Steuerkreuz, nicht mit dem Stick
-			# (sonst wählt man aus Versehen, weil man den Stick noch gedrückt hält)
-			if event is InputEventJoypadMotion:
-				continue
-			if event.is_action_pressed(Spiel.aktion(i, "links")):
-				_waehle(i, 0)
-			elif event.is_action_pressed(Spiel.aktion(i, "rechts")):
-				_waehle(i, 1)
-			elif event.is_action_pressed(Spiel.aktion(i, "runter")) and d["b"].daten["optionen"].size() > 2:
-				_waehle(i, 2)
-		elif d["phase"] == "antwort":
-			if event.is_action_pressed(Spiel.aktion(i, "aktion")):
-				_schliesse_dialog(i)
+		if event.is_action_pressed(Spiel.aktion(i, "aktion")):
+			zustand.befehl(i, "aktion")
+			continue
+		var dialog: Dictionary = zustand.spieler[i]["dialog"]
+		if dialog.is_empty() or dialog["phase"] != "frage":
+			continue
+		# Entscheiden nur mit Tasten oder Steuerkreuz, nicht mit dem Stick
+		# (sonst wählt man aus Versehen, weil man den Stick noch gedrückt hält)
+		if event is InputEventJoypadMotion:
+			continue
+		if event.is_action_pressed(Spiel.aktion(i, "links")):
+			zustand.befehl(i, "waehlen", 0)
+		elif event.is_action_pressed(Spiel.aktion(i, "rechts")):
+			zustand.befehl(i, "waehlen", 1)
+		elif event.is_action_pressed(Spiel.aktion(i, "runter")):
+			zustand.befehl(i, "waehlen", 2)
 
 
-# ---------- Ablauf des Tages ----------
+# ---------- Ereignisse aus dem Spielzustand ----------
 
-func _starte_tag() -> void:
-	phase = "tag"
-	gross_text.text = ""
-	for f in figuren:
-		f.darf_laufen = true
+func _bei_ereignis(art: String, daten: Dictionary) -> void:
+	match art:
+		"tag_beginnt":
+			gross_text.text = ""
+		"dialog_offen":
+			Spiel.ton("sprechen")
+			_zeige_frage(daten["spieler"])
+		"gewaehlt":
+			Spiel.ton("gut" if daten["gut"] else "boese")
+			_zeige_antwort(daten["spieler"])
+			begegnung_knoten[daten["begegnung"]].queue_redraw()
+			_aktualisiere_zaehler()
+		"dialog_zu":
+			dialog_labels[daten["spieler"]].visible = false
+		"geschubst":
+			Spiel.ton("schubs")
+		"schlaeft":
+			Spiel.ton("schlafen")
+		"abend":
+			_zeige_abend(daten["eingeschlafen"])
+		"weiter":
+			gross_text.text = _nacht_text() + "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
+		"zum_gericht":
+			get_tree().change_scene_to_file("res://wiegen.tscn")
 
 
-func _alles_erledigt_von(spieler_name: String) -> bool:
-	for b in begegnung_knoten:
-		if not spieler_name in b.erledigt_von:
-			return false
-	return true
+func _aktualisiere_hinweise() -> void:
+	for i in figuren.size():
+		var s: Dictionary = zustand.spieler[i]
+		var taste := Spiel.knopf_name(i, "aktion")
+		if not s["dialog"].is_empty():
+			hinweis_labels[i].text = ""
+		elif s["schlaeft"]:
+			hinweis_labels[i].text = "Zzz … du schläfst.   [%s] Aufwachen" % taste
+		elif s["am_haus"]:
+			hinweis_labels[i].text = "[%s] Schlafen gehen" % taste
+		elif s["naechste"] >= 0:
+			hinweis_labels[i].text = "[%s] %s" % [taste, zustand.begegnungen[s["naechste"]]["daten"]["titel"]]
+		elif zustand.alles_erledigt(i):
+			hinweis_labels[i].text = "Alles erledigt! Geh nach Hause schlafen."
+		else:
+			hinweis_labels[i].text = ""
 
 
 func _aktualisiere_zaehler() -> void:
 	for i in figuren.size():
-		var name: String = figuren[i].spieler_name
-		var geschafft := 0
-		for b in begegnung_knoten:
-			if name in b.erledigt_von:
-				geschafft += 1
-		zaehler[i].setze(geschafft, begegnung_knoten.size())
-
-
-# Schubsen geht nur, wenn der andere nah genug ist.
-# Aber Achtung: Thot schreibt auch das auf!
-func _schubsen(i: int) -> void:
-	var wer = figuren[i]
-	if not dialoge[i].is_empty() or schlaeft[i] or wer.schubs_pause > 0.0 or wer.taumeln > 0.0:
-		return
-	for j in figuren.size():
-		var opfer = figuren[j]
-		if j == i or schlaeft[j] or not dialoge[j].is_empty():
-			continue
-		if wer.position.distance_to(opfer.position) < 75.0:
-			wer.stossen = 0.3
-			wer.schubs_pause = 0.6
-			var richtung: Vector2 = opfer.position - wer.position
-			if richtung.length() < 1.0:
-				richtung = Vector2.RIGHT
-			opfer.wird_geschubst(richtung)
-			Spiel.ton("schubs")
-			Spiel.schubsen_eintragen(wer.spieler_name, opfer.spieler_name)
-			return
-
-
-func _schlafen(i: int) -> void:
-	Spiel.ton("schlafen")
-	schlaeft[i] = true
-	figuren[i].darf_laufen = false
-	figuren[i].visible = false
-	welt.setze_schlaefer(schlaeft.count(true))
-	# Schlafen alle? Dann ist der Tag vorbei.
-	if not schlaeft.has(false):
-		_abend(true)
-
-
-func _aufwachen(i: int) -> void:
-	schlaeft[i] = false
-	figuren[i].position = welt.haustuer()
-	figuren[i].visible = true
-	figuren[i].darf_laufen = true
-	welt.setze_schlaefer(schlaeft.count(true))
+		zaehler[i].setze(zustand.anzahl_erledigt(i), zustand.begegnungen.size())
 
 
 func _faerbe_himmel() -> void:
-	var t := zeit / tag_dauer
+	var t: float = zustand.zeit / zustand.tag_dauer
 	var farbe := Color.WHITE
 	if t > 0.65:
 		farbe = Color.WHITE.lerp(Color(1.0, 0.72, 0.5), clampf((t - 0.65) / 0.25, 0.0, 1.0))
@@ -308,16 +169,13 @@ func _faerbe_himmel() -> void:
 	himmel.color = farbe
 
 
-func _abend(eingeschlafen: bool) -> void:
-	phase = "abend"
+func _zeige_abend(eingeschlafen: bool) -> void:
 	for i in figuren.size():
-		figuren[i].darf_laufen = false
 		dialog_labels[i].visible = false
 		hinweis_labels[i].text = ""
 	var namen := PackedStringArray()
-	for s in Spiel.spieler:
+	for s in zustand.spieler:
 		namen.append(s["name"])
-
 	zeit_label.text = ""
 	Spiel.musik_ausblenden(3.0)
 	Spiel.ton("gong")
@@ -328,42 +186,35 @@ func _abend(eingeschlafen: bool) -> void:
 	else:
 		gross_text.text = "Die Sonne geht unter über dem Nil …"
 	await get_tree().create_timer(3.0).timeout
-	gross_text.text = "In dieser Nacht schliefen %s ein\nund wachten nicht mehr auf." % " und ".join(namen)
-	await get_tree().create_timer(4.0).timeout
-	gross_text.text += "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
-	phase = "weiter"
+	if zustand.phase == "abend":  # (falls es nicht schon weitergeht)
+		gross_text.text = _nacht_text()
 
 
-# ---------- Dialoge ----------
+func _nacht_text() -> String:
+	var namen := PackedStringArray()
+	for s in zustand.spieler:
+		namen.append(s["name"])
+	return "In dieser Nacht schliefen %s ein\nund wachten nicht mehr auf." % " und ".join(namen)
 
-func _oeffne_dialog(i: int, b) -> void:
-	Spiel.ton("sprechen")
-	figuren[i].darf_laufen = false
-	dialoge[i] = {"b": b, "phase": "frage"}
+
+# ---------- Dialoge anzeigen ----------
+
+func _zeige_frage(i: int) -> void:
+	var b: Dictionary = zustand.begegnungen[zustand.spieler[i]["dialog"]["begegnung"]]["daten"]
 	var tasten_fuer_wahl := ["links", "rechts", "runter"]
-	var text: String = b.daten["frage"] + "\n"
-	for n in b.daten["optionen"].size():
-		text += "\n[%s] %s" % [Spiel.knopf_name(i, tasten_fuer_wahl[n]), b.daten["optionen"][n]["text"]]
+	var text: String = b["frage"] + "\n"
+	for n in b["optionen"].size():
+		text += "\n[%s] %s" % [Spiel.knopf_name(i, tasten_fuer_wahl[n]), b["optionen"][n]["text"]]
 	dialog_labels[i].text = text
 	_platziere_dialog(i)
 	dialog_labels[i].visible = true
-	hinweis_labels[i].text = ""
 
 
-func _waehle(i: int, nummer: int) -> void:
-	var b = dialoge[i]["b"]
-	var wahl: Dictionary = b.daten["optionen"][nummer]
-	var name: String = figuren[i].spieler_name
-	# Thot schreibt heimlich mit ...
-	Spiel.eintragen(name, wahl["notiz"], b.daten["bekenntnis"], wahl["gut"])
-	b.erledigt_von.append(name)
-	b.queue_redraw()
-	_aktualisiere_zaehler()
-	Spiel.ton("gut" if wahl["gut"] else "boese")
-	var taste := Spiel.knopf_name(i, "aktion")
-	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], taste]
+func _zeige_antwort(i: int) -> void:
+	var dialog: Dictionary = zustand.spieler[i]["dialog"]
+	var wahl: Dictionary = zustand.begegnungen[dialog["begegnung"]]["daten"]["optionen"][dialog["wahl"]]
+	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], Spiel.knopf_name(i, "aktion")]
 	_platziere_dialog(i)
-	dialoge[i]["phase"] = "antwort"
 
 
 # Der Dialogkasten wächst mit dem Text nach oben, damit nichts abgeschnitten wird.
@@ -372,12 +223,6 @@ func _platziere_dialog(i: int) -> void:
 	kasten.size = Vector2(kasten.size.x, 0)
 	kasten.size.y = maxf(kasten.get_minimum_size().y, 150.0)
 	kasten.position.y = 708.0 - kasten.size.y
-
-
-func _schliesse_dialog(i: int) -> void:
-	dialoge[i] = {}
-	dialog_labels[i].visible = false
-	figuren[i].darf_laufen = true
 
 
 # ---------- Aufbau: geteilter Bildschirm ----------
@@ -407,15 +252,15 @@ func _baue_geteilten_bildschirm() -> void:
 
 		if i == 0:
 			welt = WeltSkript.new()
+			welt.karte = zustand.karte
 			fenster.add_child(welt)
 			erste_welt = fenster.world_2d
 			himmel = CanvasModulate.new()
 			welt.add_child(himmel)
-			for d in begegnungen:
+			for k in zustand.begegnungen.size():
 				var b = BegegnungSkript.new()
-				b.daten = d
-				b.position = d["ort"]
-				b.anzahl_spieler = Spiel.spieler.size()
+				b.zustand = zustand
+				b.nummer = k
 				welt.add_child(b)
 				begegnung_knoten.append(b)
 		else:
@@ -427,8 +272,8 @@ func _baue_geteilten_bildschirm() -> void:
 		kamera.position_smoothing_speed = 6.0
 		kamera.limit_left = 0
 		kamera.limit_top = 0
-		kamera.limit_right = int(welt.groesse.x)
-		kamera.limit_bottom = int(welt.groesse.y)
+		kamera.limit_right = int(zustand.karte.groesse.x)
+		kamera.limit_bottom = int(zustand.karte.groesse.y)
 		fenster.add_child(kamera)
 		kameras.append(kamera)
 
@@ -437,22 +282,15 @@ func _setze_figuren() -> void:
 	for i in Spiel.spieler.size():
 		var info: Dictionary = Spiel.spieler[i]
 		var f = FigurSkript.new()
-		f.spieler_name = info["name"]
+		f.zustand = zustand
+		f.nummer = i
 		f.farbe = info["farbe"]
 		f.groesse = info["groesse"]
 		f.bart = info["bart"]
-		f.nummer = i
-		f.welt = welt
-		f.position = Vector2(960 + i * 80, 640)
-		f.darf_laufen = false
 		welt.add_child(f)
 		figuren.append(f)
 		kameras[i].position = f.position
 		kameras[i].reset_smoothing()
-		dialoge.append({})
-		naechste.append(null)
-		am_haus.append(false)
-		schlaeft.append(false)
 
 
 # ---------- Aufbau: Anzeigen ----------
@@ -516,7 +354,8 @@ func _baue_anzeige() -> void:
 	zeit_label.size = Vector2(160, 30)
 	zeit_label.position = sonne.position + Vector2(0, 66)
 	zeit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	zeit_label.text = "Noch %d:%02d" % [int(tag_dauer) / 60, int(tag_dauer) % 60]
+	var dauer := int(zustand.tag_dauer)
+	zeit_label.text = "Noch %d:%02d" % [dauer / 60, dauer % 60]
 	ebene.add_child(zeit_label)
 
 	schwarz = ColorRect.new()
@@ -533,7 +372,7 @@ func _baue_anzeige() -> void:
 
 
 func _male_sonne() -> void:
-	var t := clampf(zeit / tag_dauer, 0.0, 1.0)
+	var t := clampf(zustand.zeit / zustand.tag_dauer, 0.0, 1.0)
 	var mitte := Vector2(80, 60)
 	sonne.draw_rect(Rect2(Vector2.ZERO, sonne.size), Color(0, 0, 0, 0.35))
 	sonne.draw_arc(mitte, 50, PI, TAU, 32, Color(1, 1, 1, 0.5), 2.0)

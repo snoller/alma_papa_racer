@@ -1,13 +1,22 @@
 extends Node2D
 # Eine Begegnung im Dorf: eine Person, ein Tier oder ein Ort,
 # bei dem man sich entscheiden muss. Gut oder böse?
+# Diese Datei malt die Begegnung nur. Die Texte und wer schon da war,
+# stehen im Spielzustand (dorf_zustand.gd).
 
 const Zeichnen := preload("res://zeichnen.gd")
 
-var daten := {}          # kommt aus der Liste in dorf.gd
-var erledigt_von := []   # Namen der Spieler, die hier schon waren
-var anzahl_spieler := 2
+# Wird von dorf.gd gesetzt:
+var zustand
+var nummer := 0
+
+var daten := {}
 var zeit := 0.0
+
+
+func _ready() -> void:
+	daten = zustand.begegnungen[nummer]["daten"]
+	position = daten["ort"]
 
 
 func _process(delta: float) -> void:
@@ -92,7 +101,7 @@ func _draw() -> void:
 			draw_circle(Vector2(10, -22), 1.5, Color(0.95, 0.75, 0.2))  # Ohrring
 
 	# Gelbes Ausrufezeichen, solange noch nicht alle hier waren
-	if erledigt_von.size() < anzahl_spieler:
+	if zustand.begegnungen[nummer]["erledigt_von"].size() < zustand.spieler.size():
 		draw_circle(Vector2(0, -140), 14, Color(1, 0.85, 0.2))
 		draw_circle(Vector2(0, -140), 14, Color(0.4, 0.25, 0.05), false, 2.0)
 		draw_string(ThemeDB.fallback_font, Vector2(-20, -132), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(0.3, 0.2, 0.05))
