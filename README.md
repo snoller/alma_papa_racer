@@ -30,6 +30,10 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 
 Achtung: Thot sieht auch das Schubsen!
 
+**Für alle:** Esc (oder Menü-Knopf am Controller) öffnet das Spielmenü: Musik und Töne an/aus,
+zurück zum Hauptmenü, Spiel beenden. **Online:** T (oder Y am Controller) öffnet den Chat,
+1–6 schickt eine Schnellnachricht.
+
 **M** schaltet die Musik an und aus.
 
 ## Sounds
@@ -54,7 +58,9 @@ Online unter https://totenreich.no-net.de (mit Passwort). Der Server schaut alle
 auf GitHub nach und baut bei jedem neuen Stand auf `main` automatisch neu
 (`web/server-aktualisieren.sh`, Log auf dem Server: `~/godot/totenreich-deploy.log`).
 
-## Online spielen (in Arbeit)
+## Online spielen
 
+Im Spiel: „Online spielen“ → Raum erstellen, den Code dem Mitspieler sagen, der tritt mit dem Code bei.
+Im Browser läuft der Server unter `wss://<Seite>/netz` (siehe `web/setup-spielserver.sh`).
 Zum Ausprobieren auf einem Mac: `./online_testen.sh` startet einen Server und zwei Spiel-Fenster.
 Mehr dazu in `docs/netzwerk-plan.md`.

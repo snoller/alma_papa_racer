@@ -20,6 +20,8 @@ const WeltSkript := preload("res://dorf_welt.gd")
 const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
+const MenuSkript := preload("res://spielmenu.gd")
+const ChatSkript := preload("res://chat.gd")
 
 var zustand                # der Spielzustand (dorf_zustand.gd)
 var online := false        # spielen wir übers Netz?
@@ -38,6 +40,8 @@ var himmel: CanvasModulate
 var gross_text: Label
 var schwarz: ColorRect
 var sonne: Control
+var menu         # das Spielmenü (Esc)
+var chat = null  # der Chat (nur online)
 
 
 func _ready() -> void:
@@ -55,13 +59,19 @@ func _ready() -> void:
 	_setze_figuren()
 	_baue_anzeige()
 	_aktualisiere_zaehler()
+	menu = MenuSkript.new()
+	add_child(menu)
+	if online:
+		chat = ChatSkript.new()
+		add_child(chat)
+		chat.nachricht.connect(func(platz, text): figuren[platz].sage(text))
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n%s\n[Leertaste / A] Los geht's      [M] Musik an/aus" % _steuerung_text()
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n%s\n[Leertaste / A] Los geht's      [Esc] Menü" % _steuerung_text()
 
 
 func _steuerung_text() -> String:
 	if online:
-		return "Laufen: WASD / Pfeile / Stick   Sprechen: E / Enter / A   Schubsen: Q / X"
+		return "Laufen: WASD / Pfeile / Stick   Sprechen: E / Enter / A\nSchubsen: Q / X   Chat: T / Y"
 	return "Schubsen: %s [Q], %s [Shift rechts], Controller [X]" % [
 		Spiel.spieler[0]["name"], Spiel.spieler[1]["name"]]
 
@@ -96,8 +106,12 @@ func _knopf(platz: int, was: String) -> String:
 
 
 func _physics_process(delta: float) -> void:
-	if online:
-		Netz.sende_laufen((_richtung(0) + _richtung(1)).limit_length(1.0), delta)
+	var gesperrt: bool = menu.offen or (chat != null and chat.offen)
+	if online:  # online läuft das Spiel weiter, nur die eigene Figur bleibt stehen
+		var richtung := Vector2.ZERO if gesperrt else (_richtung(0) + _richtung(1)).limit_length(1.0)
+		Netz.sende_laufen(richtung, delta)
+		return
+	if gesperrt:  # an einem Rechner: Pause
 		return
 	for i in Spiel.spieler.size():
 		zustand.befehl(i, "laufen", _richtung(i))
@@ -120,7 +134,16 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_echo():
+	if event.is_echo() or menu.offen or (chat != null and chat.offen):
+		return
+	# Spielmenü: Esc jederzeit, Menü-Knopf am Controller während des Tages
+	if event.is_action_pressed("menu") and (zustand.phase == "tag" or event is InputEventKey):
+		get_viewport().set_input_as_handled()
+		menu.oeffnen()
+		return
+	if chat != null and event.is_action_pressed("chat"):
+		get_viewport().set_input_as_handled()
+		chat.oeffnen(event is InputEventKey)
 		return
 	# Die LINKE Shift-Taste gehört niemandem (Papa schubst nur mit der rechten)
 	if event is InputEventKey and event.keycode == KEY_SHIFT and event.location == KEY_LOCATION_LEFT:

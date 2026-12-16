@@ -8,6 +8,8 @@ extends Node2D
 
 const Zeichnen := preload("res://zeichnen.gd")
 const AblaufSkript := preload("res://gericht_ablauf.gd")
+const MenuSkript := preload("res://spielmenu.gd")
+const ChatSkript := preload("res://chat.gd")
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
@@ -25,6 +27,8 @@ var licht := 0.0          # goldenes Leuchten, wenn jemand bestanden hat
 var titel: Label
 var text: Label
 var fertig := false
+var menu
+var chat = null
 
 const DREHPUNKT := Vector2(640, 250)
 const ARM := 170.0
@@ -33,6 +37,11 @@ const BODEN := 600.0
 
 func _ready() -> void:
 	_baue_texte()
+	menu = MenuSkript.new()
+	add_child(menu)
+	if Netz.ist_online():
+		chat = ChatSkript.new()
+		add_child(chat)
 	_ablauf()
 
 
@@ -44,6 +53,16 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo() or menu.offen or (chat != null and chat.offen):
+		return
+	# Esc öffnet immer das Menü. Der Start-Knopf am Controller nur, solange das Urteil noch nicht da ist
+	# (danach heißt Start "Nochmal leben").
+	if event.is_action_pressed("menu") and (event is InputEventKey or not fertig):
+		menu.oeffnen()
+		return
+	if chat != null and event.is_action_pressed("chat"):
+		chat.oeffnen(event is InputEventKey)
+		return
 	if fertig and event.is_action_pressed("start") and not event.is_echo():
 		if Netz.ist_online():
 			Netz.sende_befehl("start")   # der Server startet für beide neu

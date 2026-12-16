@@ -49,6 +49,7 @@ var intro_gesehen := false   # Start-Animation nur beim ersten Mal ganz zeigen
 var nutzt_controller := []
 
 var musik_an := true
+var toene_an := true   # Soundeffekte
 var musik_spieler: AudioStreamPlayer
 var effekt_spieler := []
 
@@ -56,6 +57,8 @@ var effekt_spieler := []
 func _ready() -> void:
 	_baue_steuerung()
 	namen_laden()
+	musik_an = einstellung("musik_an", true)
+	toene_an = einstellung("toene_an", true)
 
 	musik_spieler = AudioStreamPlayer.new()
 	add_child(musik_spieler)
@@ -104,6 +107,13 @@ func _baue_steuerung() -> void:
 	InputMap.add_action("musik")
 	_taste_dazu("musik", KEY_M)
 	_knopf_fuer_alle("musik", JOY_BUTTON_BACK)
+	# Spielmenü (Esc oder Menü-Knopf) und Chat (T oder Y)
+	InputMap.add_action("menu")
+	_taste_dazu("menu", KEY_ESCAPE)
+	_knopf_fuer_alle("menu", JOY_BUTTON_START)
+	InputMap.add_action("chat")
+	_taste_dazu("chat", KEY_T)
+	_knopf_fuer_alle("chat", JOY_BUTTON_Y)
 
 
 func _taste_dazu(name: String, taste: int) -> void:
@@ -144,11 +154,22 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Musik an/aus (in jeder Szene)
 	if event.is_action_pressed("musik"):
-		musik_an = not musik_an
-		if musik_an:
-			musik_spieler.play()
-		else:
-			musik_spieler.stop()
+		setze_musik(not musik_an)
+
+
+func setze_musik(an: bool) -> void:
+	musik_an = an
+	setze_einstellung("musik_an", an)
+	if musik_an:
+		musik_spieler.volume_db = musik_lautstaerke
+		musik_spieler.play()
+	else:
+		musik_spieler.stop()
+
+
+func setze_toene(an: bool) -> void:
+	toene_an = an
+	setze_einstellung("toene_an", an)
 
 
 # Name der Taste oder des Knopfs für Hinweise wie "[E] Sprechen" oder "[A] Sprechen".
@@ -191,6 +212,8 @@ func knopf_name(nummer: int, was: String) -> String:
 
 # Spielt einen kurzen Sound, z.B. Spiel.ton("gut")
 func ton(name: String) -> void:
+	if not toene_an:
+		return
 	var stream = load("res://sounds/%s.wav" % name)
 	if stream == null:
 		return

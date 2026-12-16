@@ -24,6 +24,7 @@ const SENDE_TAKT := 0.05           # so oft schickt der Server den Stand (20 Mal
 const CODE_WOERTER := ["NIL", "RA", "IBIS", "KATZE", "ANKH", "SPHINX", "LOTUS", "HORUS", "MUMIE", "OASE", "TEMPEL", "FALKE"]
 
 signal status_geaendert(text: String)
+signal chat_empfangen(platz: int, text: String)
 
 var modus := "lokal"
 var status_text := ""
@@ -290,6 +291,24 @@ func laufen(richtung: Vector2) -> void:
 	raum["zustand"].befehl(raum["plaetze"][multiplayer.get_remote_sender_id()], "laufen", richtung)
 
 
+# Chat: nur an den Mitspieler im eigenen Raum, höchstens 80 Zeichen
+@rpc("any_peer", "reliable")
+func chat(text: String) -> void:
+	if modus != "server":
+		return
+	var raum := _raum_des_absenders()
+	if raum.is_empty():
+		return
+	var sauber := ""
+	for zeichen in text.strip_edges().left(80):
+		if zeichen.unicode_at(0) >= 32:  # keine Steuerzeichen
+			sauber += zeichen
+	if sauber.is_empty():
+		return
+	var platz: int = raum["plaetze"][multiplayer.get_remote_sender_id()]
+	_an_raum(raum, func(id): chat_nachricht.rpc_id(id, platz, sauber))
+
+
 # =================================================================
 #  CLIENT
 # =================================================================
@@ -335,6 +354,11 @@ func _client_getrennt() -> void:
 		_zurueck("Die Verbindung zum Server ist weg.\n\n[Esc] Zurück")
 
 
+func sende_chat(text: String) -> void:
+	if modus == "client":
+		chat.rpc_id(1, text)
+
+
 func sende_befehl(was: String, wert = null) -> void:
 	befehl.rpc_id(1, was, wert)
 
@@ -369,6 +393,11 @@ func _zurueck(text: String) -> void:
 @rpc("authority", "reliable")
 func status(text: String) -> void:
 	_setze_status(text)
+
+
+@rpc("authority", "reliable")
+func chat_nachricht(platz: int, text: String) -> void:
+	chat_empfangen.emit(platz, text)
 
 
 @rpc("authority", "reliable")
