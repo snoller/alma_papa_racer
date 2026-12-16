@@ -54,6 +54,15 @@ func _ready() -> void:
 	# Zum Ausprobieren direkt in ein Level springen: Godot ... -- --level mumie  (oder duat, dorf, wiegen)
 	var args := OS.get_cmdline_user_args()
 	if "--level" in args and args.find("--level") + 1 < args.size():
+		if Spiel.buch.is_empty():   # zum Ausprobieren vom Totengericht: ein paar Probe-Taten
+			Spiel.buch = {
+				Spiel.spieler[0]["name"]: [
+					{"notiz": "Du hast dein Brot geteilt.", "bekenntnis": "Ich habe niemanden hungern lassen.", "gut": true},
+					{"notiz": "Du hast die Katze lieb gestreichelt.", "bekenntnis": "Ich habe keine heilige Katze geärgert.", "gut": true}],
+				Spiel.spieler[1]["name"]: [
+					{"notiz": "Du hast eine Feige geklaut!", "bekenntnis": "Ich habe nicht gestohlen.", "gut": false},
+					{"notiz": "Du hast Alma 3 Mal geschubst!", "bekenntnis": "Ich habe niemanden geschubst.", "gut": false}],
+			}
 		get_tree().change_scene_to_file.call_deferred("res://%s.tscn" % args[args.find("--level") + 1])
 		return
 	var zufall := RandomNumberGenerator.new()

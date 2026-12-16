@@ -241,7 +241,7 @@ func _male_tisch(k: int) -> void:
 		Dinge.male(self, "totenbuch", m + Vector2(72, 60), 0.8)
 
 	# Glitzern, wenn gerade ein Schritt geschafft wurde
-	if funkeln[k] > 0.0:
+	if funkeln[k] > 0.05:   # (ganz kleine Sterne kann Godot nicht malen)
 		for n in 8:
 			var w := TAU * n / 8.0 + uhr * 2.0
 			var p: Vector2 = m + Vector2.from_angle(w) * (60 + 60 * (1.2 - funkeln[k]))

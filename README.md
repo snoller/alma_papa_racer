@@ -72,3 +72,9 @@ Im Spiel: „Online spielen“ → Raum erstellen, den Code dem Mitspieler sagen
 Im Browser läuft der Server unter `wss://<Seite>/netz` (siehe `web/setup-spielserver.sh`).
 Zum Ausprobieren auf einem Mac: `./online_testen.sh` startet einen Server und zwei Spiel-Fenster.
 Mehr dazu in `docs/netzwerk-plan.md`.
+
+### Bilder im Totenreich (`totenreich/bilder/`)
+
+- Pixel-Grafiken (Sphinx, Pyramiden, Palmen, Vasen, Obelisk): Pixel-Paket „Pixel Ancient Egypt“
+- Götter im Totengericht (Ammit, Anubis, Thot, Osiris) und Figuren aus dem Wandfries (Isis, Nephthys):
+  heruntergeladene Zeichnungen. **Herkunft und Lizenz bitte noch eintragen** (Zeichner, Quelle, Lizenz).

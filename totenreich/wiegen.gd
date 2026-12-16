@@ -7,6 +7,7 @@ extends Node2D
 # Diese Datei spielt nur das "Drehbuch" ab, das gericht_ablauf.gd aus Thots Buch schreibt.
 
 const Zeichnen := preload("res://zeichnen.gd")
+const Bilder := preload("res://bilder.gd")
 const AblaufSkript := preload("res://gericht_ablauf.gd")
 const MenuSkript := preload("res://spielmenu.gd")
 const ChatSkript := preload("res://chat.gd")
@@ -21,7 +22,7 @@ var lese_tempo := 1.0          # größer = Texte bleiben länger stehen
 var herz_gewicht := 0.0
 var winkel := 0.0         # Neigung der Waage
 var herz_sichtbar := true
-var ammit_x := -220.0     # Ammit wartet erst draußen links
+var ammit_x := 480.0      # Ammit sitzt unter der Herz-Schale und lauert
 var uhr := 0.0
 var spieler_nr := -1      # wer gerade gewogen wird
 var stimmung := ""        # "", "froh" oder "traurig"
@@ -140,19 +141,17 @@ func _spiele_schritt(schritt: Dictionary) -> void:
 
 
 func _ammit_frisst() -> void:
-	var hin := create_tween()
-	hin.tween_property(self, "ammit_x", 400.0, 1.8)
-	await hin.finished
-	ammit_maul = 1.0
+	# Ammit sitzt die ganze Zeit unter der Herz-Schale. Jetzt richtet sie sich auf ...
+	var hoch := create_tween()
+	hoch.tween_property(self, "ammit_maul", 1.0, 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await hoch.finished
 	Spiel.ton("mampf")
 	await get_tree().create_timer(0.5).timeout
 	herz_sichtbar = false
 	herz_gewicht = 0.0
-	ammit_maul = 0.0
-	await get_tree().create_timer(0.4).timeout
-	var weg := create_tween()
-	weg.tween_property(self, "ammit_x", -220.0, 1.6)
-
+	await get_tree().create_timer(0.6).timeout
+	var runter := create_tween()   # ... und setzt sich zufrieden wieder hin
+	runter.tween_property(self, "ammit_maul", 0.0, 1.0)
 
 # ---------- Malen ----------
 
@@ -429,239 +428,82 @@ func _male_spieler(fuss: Vector2) -> void:
 	draw_string(schrift, f + Vector2(-80, -100 * s), info["name"], HORIZONTAL_ALIGNMENT_CENTER, 160, 22, info["farbe"])
 
 
-# ---------- Anubis und Thot, gemalt wie auf ägyptischen Wandbildern ----------
-# Kopf und Beine im Profil, Schultern von vorne, ein Fuß vor dem anderen, dunkle Umrisslinien.
-# r = Blickrichtung: +1 schaut nach rechts, -1 nach links.
 
-const UMRISS := Color(0.06, 0.04, 0.03, 0.85)
-const HAUT_GOTT := Color(0.55, 0.3, 0.17)   # rotbraune Haut, wie auf den Wandbildern
-
-
-# Punkt in "Figuren-Einheiten" (ähnlich wie Zeichnen.person) in Bildschirm-Koordinaten umrechnen
-func _gp(fuss: Vector2, s: float, r: float, x: float, y: float) -> Vector2:
-	return fuss + Vector2(x * r, y) * s
-
-
-func _gpoly(fuss: Vector2, s: float, r: float, punkte: Array, farbe: Color, umriss := true) -> void:
-	var p := PackedVector2Array()
-	for xy in punkte:
-		p.append(_gp(fuss, s, r, xy[0], xy[1]))
-	draw_colored_polygon(p, farbe)
-	if umriss:
-		p.append(p[0])
-		draw_polyline(p, UMRISS, maxf(1.2, 0.45 * s), true)
-
-
-func _garm(fuss: Vector2, s: float, r: float, punkte: Array) -> void:
-	var p := PackedVector2Array()
-	for xy in punkte:
-		p.append(_gp(fuss, s, r, xy[0], xy[1]))
-	draw_polyline(p, UMRISS, 5.6 * s, true)
-	draw_polyline(p, HAUT_GOTT, 4.4 * s, true)
-
-
-# Schreitender Götterkörper mit Faltenschurz, Gürtel und breitem Perlenkragen
-func _goetter_profil(fuss: Vector2, s: float, r: float) -> void:
-	_gpoly(fuss, s, r, [[-7, -25], [-1, -25], [-3, -2], [-7, -2]], HAUT_GOTT.darkened(0.15))   # hinteres Bein
-	_gpoly(fuss, s, r, [[-11, -2.5], [-2, -2.5], [-1, 0], [-11, 0]], HAUT_GOTT.darkened(0.15))  # hinterer Fuß
-	_gpoly(fuss, s, r, [[-1, -25], [5, -25], [10, -2], [5, -2]], HAUT_GOTT)                     # vorderes Bein
-	_gpoly(fuss, s, r, [[4, -2.5], [14, -2.5], [15, 0], [4, 0]], HAUT_GOTT)                     # vorderer Fuß
-	_gpoly(fuss, s, r, [[-9, -46], [8, -46], [11, -23], [-10, -21]], LEINEN)                     # Schurz
-	_gpoly(fuss, s, r, [[2, -45], [9, -45], [13, -19], [6, -19]], Color(0.92, 0.89, 0.8))       # vordere Schurzfalte
-	for k in 4:
-		draw_line(_gp(fuss, s, r, 3.5 + k * 2, -44), _gp(fuss, s, r, 6.5 + k * 2, -20), Color(0.75, 0.72, 0.62), 0.5 * s)
-	_gpoly(fuss, s, r, [[-9, -46], [8, -46], [10, -63], [-10, -63]], HAUT_GOTT)                  # Oberkörper
-	draw_arc(_gp(fuss, s, r, 2, -52), 3.5 * s, 0.3, PI - 0.3, 8, HAUT_GOTT.darkened(0.3), 0.5 * s)  # Brust
-	_gpoly(fuss, s, r, [[-9.5, -47.5], [8.5, -47.5], [8.5, -44.5], [-9.5, -44.5]], GOLD)         # Gürtel
-	# Breiter Kragen (Usech) aus Perlenreihen
-	var hals := _gp(fuss, s, r, 0, -64)
-	var reihen := [Color(0.15, 0.35, 0.7), GOLD, Color(0.7, 0.18, 0.12), Color(0.2, 0.55, 0.4), GOLD]
-	for k in reihen.size():
-		draw_arc(hals, (3.5 + k * 1.5) * s, 0.15, PI - 0.15, 20, reihen[k], 1.6 * s)
-	for k in 9:   # Tropfen am Kragenrand
-		var winkel := 0.25 + k * (PI - 0.5) / 8.0
-		draw_circle(hals + Vector2.from_angle(winkel) * 11.2 * s, 0.9 * s, GOLD)
-	_gpoly(fuss, s, r, [[-2.5, -68], [2.5, -68], [2.5, -63.5], [-2.5, -63.5]], HAUT_GOTT, false)  # Hals
-
-
-# Gestreifte Perücke (blau-gold), hängt hinter dem Kopf auf die Schulter
-func _perucke(fuss: Vector2, s: float, r: float, oben := -80.0, breite := 9.0) -> void:
-	_gpoly(fuss, s, r, [[-7, oben], [-7 + breite, oben - 1], [-6 + breite, -60], [-8, -60]], Color(0.12, 0.25, 0.55))
-	var streifen := int((-60.0 - oben) / 3.2)
-	for k in streifen:
-		var y := oben + 2.0 + k * 3.2
-		draw_line(_gp(fuss, s, r, -7.5, y), _gp(fuss, s, r, -7.5 + breite, y - 0.3), GOLD, 0.9 * s)
+# Malt einen Gott als Bild (aus bilder/) und lässt ihn ganz leicht atmen.
+func _male_gott(name: String, fuss: Vector2, hoehe: float, spiegeln: bool, takt: float) -> void:
+	Zeichnen.ellipse(self, fuss + Vector2(0, -2), Vector2(hoehe * 0.2, 10), Color(0, 0, 0, 0.3))
+	var atmen := 1.0 + sin(uhr * 1.6 + takt) * 0.008
+	draw_set_transform(fuss, 0.0, Vector2(1.0, atmen))
+	Bilder.male(self, name, Vector2.ZERO, hoehe, spiegeln)
+	draw_set_transform(Vector2.ZERO, 0.0)
 
 
 func _male_anubis(fuss: Vector2) -> void:
-	var s := 2.7
-	var r := 1.0   # schaut nach rechts zur Waage
-	var schwarz := Color(0.05, 0.05, 0.07)
-	# Was-Zepter in der hinteren Hand: langer Stab mit Tierkopf oben und Gabel unten
-	var oben := _gp(fuss, s, r, -13, -96)
-	var unten := _gp(fuss, s, r, -13, 0)
-	draw_line(oben, unten, UMRISS, 2.6 * s)
-	draw_line(oben, unten, GOLD, 1.6 * s)
-	_gpoly(fuss, s, r, [[-13.5, -96], [-8, -99], [-7, -97], [-12.5, -94]], GOLD)    # Tierkopf
-	_gpoly(fuss, s, r, [[-13.5, 0], [-16, 3], [-13, 1.5], [-10, 3], [-12.5, 0]], GOLD)  # Gabel
-	_garm(fuss, s, r, [[-8, -61], [-12, -50], [-13, -40]])   # hinterer Arm hält das Zepter
-	draw_circle(_gp(fuss, s, r, -13, -40), 2.3 * s, HAUT_GOTT)
-
-	_goetter_profil(fuss, s, r)
-	_perucke(fuss, s, r)
-	# Schakalkopf
-	_gpoly(fuss, s, r, [[-6, -84], [-7.5, -101], [-1, -85]], schwarz)               # hinteres Ohr
-	_gpoly(fuss, s, r, [[-6, -76], [-4, -82], [2, -83], [6, -80], [18, -74.5], [19, -72], [17, -70.5],
-		[9, -70], [4, -67], [-3, -67], [-6, -71]], schwarz)                           # Kopf mit langer Schnauze
-	_gpoly(fuss, s, r, [[-2, -82], [1, -102], [5, -81]], schwarz)                    # vorderes Ohr
-	_gpoly(fuss, s, r, [[0, -84], [1.3, -97], [3.2, -83.5]], Color(0.45, 0.18, 0.12), false)   # Ohr innen
-	draw_line(_gp(fuss, s, r, 17, -70.8), _gp(fuss, s, r, 9, -71), Color(0.35, 0.3, 0.3), 0.5 * s)   # Maul
-	draw_circle(_gp(fuss, s, r, 18.6, -72.8), 1.0 * s, Color(0.3, 0.28, 0.3))       # Nase
-	# Auge mit goldener Iris und Kajal-Strich nach hinten
-	_gpoly(fuss, s, r, [[4, -76.5], [6.5, -78], [9, -76.5], [6.5, -75.5]], GOLD, false)
-	draw_circle(_gp(fuss, s, r, 6.8, -76.8), 0.7 * s, Color.BLACK)
-	draw_line(_gp(fuss, s, r, 4, -76.5), _gp(fuss, s, r, -1, -76), GOLD.darkened(0.2), 0.6 * s)
-	# Goldener Kopfreif und Halsband
-	draw_line(_gp(fuss, s, r, -6, -80.5), _gp(fuss, s, r, 3, -82), GOLD, 1.0 * s)
-	# Vorderer Arm greift zur Waage
-	_garm(fuss, s, r, [[8, -61], [15, -53], [24, -62]])
-	draw_circle(_gp(fuss, s, r, 24.5, -62.5), 2.3 * s, HAUT_GOTT)
-	for punkt in [[13.5, -55], [-11.5, -48]]:   # Armreifen
-		draw_circle(_gp(fuss, s, r, punkt[0], punkt[1]), 2.0 * s, GOLD)
+	# Anubis passt an der Waage auf. Das Bild schaut nach links, er soll aber zur Waage schauen.
+	_male_gott("anubis", fuss, 285.0, true, 0.0)
 
 
 func _male_thot(fuss: Vector2) -> void:
-	var s := 2.7
-	var r := -1.0   # schaut nach links zur Waage
-	var kopf_farbe := Color(0.07, 0.08, 0.12)
-	_garm(fuss, s, r, [[-8, -61], [-6, -51], [4, -50]])   # hinterer Arm hält die Schreibpalette
-	_goetter_profil(fuss, s, r)
-	# Schreibpalette mit zwei Tintennäpfchen (rot und schwarz)
-	_gpoly(fuss, s, r, [[2, -53], [19, -56], [19.5, -53.5], [2.5, -50.5]], Color(0.93, 0.85, 0.62))
-	draw_circle(_gp(fuss, s, r, 15.5, -54.2), 0.9 * s, Color(0.75, 0.1, 0.08))
-	draw_circle(_gp(fuss, s, r, 17.8, -54.6), 0.9 * s, Color.BLACK)
-	draw_circle(_gp(fuss, s, r, 4, -50.5), 2.3 * s, HAUT_GOTT)
-	_perucke(fuss, s, r, -75.0, 6.5)   # schmaler, damit der kleine Ibiskopf zur Geltung kommt
-	# Ibiskopf: kleiner Kopf, langer gebogener Schnabel
-	_gpoly(fuss, s, r, [[-5, -72], [-4, -79], [1, -82], [5, -79], [6, -74], [3, -69], [-3, -67]], kopf_farbe)
-	var oben_kante := []
-	var unten_kante := []
-	for i in 13:   # Schnabel: Oberkante und Unterkante, nach vorne dünner werdend
-		var t := i / 12.0
-		var x := 5.0 + t * 22.0
-		var y := -77.0 + t * t * 15.0
-		var dicke := 2.4 * (1.0 - t) + 0.4
-		oben_kante.append([x, y - dicke * 0.5])
-		unten_kante.push_front([x, y + dicke * 0.5])
-	_gpoly(fuss, s, r, oben_kante + unten_kante, Color(0.12, 0.11, 0.1))
-	draw_circle(_gp(fuss, s, r, 2.5, -77.5), 1.4 * s, Color(0.95, 0.9, 0.7))   # Auge
-	draw_circle(_gp(fuss, s, r, 2.7, -77.5), 0.6 * s, Color.BLACK)
-	draw_line(_gp(fuss, s, r, -4, -76), _gp(fuss, s, r, 1, -77.5), GOLD.darkened(0.2), 0.5 * s)
-	# Mondsichel und Mondscheibe über dem Kopf
-	var mond := _gp(fuss, s, r, 0, -91)
-	draw_arc(mond + Vector2(0, 2.5) * s, 7.0 * s, 0.15, PI - 0.15, 16, UMRISS, 2.8 * s)
-	draw_arc(mond + Vector2(0, 2.5) * s, 7.0 * s, 0.15, PI - 0.15, 16, Color(0.95, 0.95, 0.85), 1.8 * s)
-	draw_circle(mond, 5.0 * s, UMRISS)
-	draw_circle(mond, 4.4 * s, Color(0.98, 0.88, 0.45))
-	# Vorderer Arm schreibt mit der Binse (bewegt sich ein bisschen)
-	var schreiben := sin(uhr * 9.0) * 1.5
-	_garm(fuss, s, r, [[8, -61], [13, -53], [14 + schreiben, -57]])
-	var hand := _gp(fuss, s, r, 14 + schreiben, -57)
-	draw_line(hand, hand + Vector2(-2 * r, 9) * s, Color(0.5, 0.35, 0.15), 0.9 * s)   # Schreibbinse
-	draw_circle(hand, 2.3 * s, HAUT_GOTT)
-	for punkt in [[12.5, -55], [-6.5, -53]]:   # Armreifen
-		draw_circle(_gp(fuss, s, r, punkt[0], punkt[1]), 2.0 * s, GOLD)
+	# Thot schreibt das Ergebnis auf (schaut schon nach links zur Waage).
+	_male_gott("thot", fuss, 300.0, false, 2.0)
 
 
 func _male_osiris(fuss: Vector2) -> void:
-	var s := 2.3
-	# Isis und Nephthys stehen hinter dem Thron
-	_male_goettin(fuss + Vector2(-70, -10), 1.6, Color(0.75, 0.15, 0.15), "isis")
-	_male_goettin(fuss + Vector2(75, -10), 1.6, Color(0.2, 0.45, 0.35), "nephthys")
+	# Isis und Nephthys stehen hinter Osiris
+	_male_goettin(fuss + Vector2(-88, -10), "isis")
+	_male_goettin(fuss + Vector2(92, -10), "nephthys")
 	# Baldachin
 	for x in [-62.0, 62.0]:
 		draw_rect(Rect2(fuss + Vector2(x - 5, -265), Vector2(10, 265)), GOLD.darkened(0.2))
 	draw_rect(Rect2(fuss + Vector2(-75, -280), Vector2(150, 20)), BLAU)
 	for k in 10:  # Kobra-Fries auf dem Dach
 		draw_circle(fuss + Vector2(-68 + k * 15, -286), 5, GOLD)
-	# Thron
-	draw_rect(Rect2(fuss + Vector2(-22, -45) * s, Vector2(44, 45) * s), BLAU)
-	draw_rect(Rect2(fuss + Vector2(10, -75) * s, Vector2(12, 75) * s), BLAU.darkened(0.2))
-	for k in 4:
-		draw_rect(Rect2(fuss + Vector2(-22, -40 + k * 10) * s, Vector2(44, 3) * s), GOLD)
-	# Körper in weißen Tüchern, grüne Haut (Farbe der Wiedergeburt)
-	var gruen := Color(0.3, 0.62, 0.38)
-	draw_rect(Rect2(fuss + Vector2(-12, -62) * s, Vector2(22, 62) * s), LEINEN)
-	for k in 3:
-		draw_rect(Rect2(fuss + Vector2(-13 + k, -64 + k * 2.5) * s, Vector2(24 - k * 2, 2.5) * s), [BLAU, GOLD, ROT][k])
-	var kopf := fuss + Vector2(-1, -72) * s
-	draw_circle(kopf, 9 * s, gruen)
-	# Atef-Krone mit zwei Federn
-	draw_colored_polygon(PackedVector2Array([
-		kopf + Vector2(-7, -6) * s, kopf + Vector2(7, -6) * s, kopf + Vector2(3, -34) * s, kopf + Vector2(-3, -34) * s,
-	]), LEINEN)
-	for seite in [-1, 1]:
-		draw_colored_polygon(PackedVector2Array([kopf + Vector2(seite * 6, -6) * s, kopf + Vector2(seite * 12, -32) * s, kopf + Vector2(seite * 4, -30) * s]), Color(0.95, 0.92, 0.8))
-	draw_circle(kopf + Vector2(0, -35) * s, 3 * s, GOLD)
-	draw_rect(Rect2(kopf + Vector2(-1.5, 5) * s, Vector2(3, 9) * s), Color(0.15, 0.25, 0.5))  # Götterbart
-	# Krummstab und Geißel über Kreuz
-	draw_line(fuss + Vector2(-10, -30) * s, fuss + Vector2(6, -56) * s, GOLD, 2.5 * s)
-	draw_arc(fuss + Vector2(9, -58) * s, 3 * s, PI, TAU, 8, GOLD, 2 * s)
-	draw_line(fuss + Vector2(6, -30) * s, fuss + Vector2(-10, -56) * s, BLAU, 2.5 * s)
-	for k in 3:
-		draw_line(fuss + Vector2(-10, -56) * s, fuss + Vector2(-16 + k * 2, -46) * s, BLAU, 1.5 * s)
-	draw_circle(kopf + Vector2(-3, -1) * s, 1.4 * s, Color.BLACK)
-	draw_circle(kopf + Vector2(3, -1) * s, 1.4 * s, Color.BLACK)
+	# Osiris, König der Toten, mit grüner Haut, Krummstab und Geißel
+	_male_gott("osiris", fuss, 240.0, false, 4.0)
 
 
-func _male_goettin(fuss: Vector2, s: float, kleid: Color, wer: String) -> void:
-	Zeichnen.person(self, fuss, s, kleid)
-	draw_rect(Rect2(fuss + Vector2(-9, -62) * s, Vector2(18, 40) * s), kleid)   # langes Kleid
-	var kopf := fuss + Vector2(0, -76) * s
-	if wer == "isis":   # Thron-Zeichen auf dem Kopf
-		draw_rect(Rect2(kopf + Vector2(-6, -24) * s, Vector2(12, 10) * s), GOLD)
-		draw_rect(Rect2(kopf + Vector2(-6, -30) * s, Vector2(5, 8) * s), GOLD)
+const UMRISS_GOETTIN := Color(0.1, 0.07, 0.05)
+const HAUT_GOTT := Color(0.55, 0.3, 0.17)   # rotbraune Haut, wie auf den Wandbildern (z. B. Horus am Tor)
+
+
+func _male_goettin(fuss: Vector2, wer: String) -> void:
+	# Isis (rotes Kleid) steht links und schaut zu Osiris, Nephthys (rosa) rechts, gespiegelt.
+	var bild := "frau_rot" if wer == "isis" else "frau_rosa"
+	var spiegeln := wer != "isis"
+	var hoehe := 190.0
+	_male_gott(bild, fuss, hoehe, spiegeln, 1.0 if spiegeln else 3.0)
+	# Ihr Zeichen auf dem Kopf, damit man sie erkennt
+	var b := Bilder.breite(bild, hoehe)
+	var kopf := fuss + Vector2(b * (0.12 if spiegeln else -0.12), -hoehe - 4)
+	if wer == "isis":   # Thron-Zeichen
+		draw_rect(Rect2(kopf + Vector2(-10, -16), Vector2(20, 14)), GOLD)
+		draw_rect(Rect2(kopf + Vector2(-10, -26), Vector2(8, 12)), GOLD)
+		draw_rect(Rect2(kopf + Vector2(-10, -26), Vector2(20, 24)), UMRISS_GOETTIN, false, 1.5)
 	else:   # Haus-Zeichen mit Korb
-		draw_rect(Rect2(kopf + Vector2(-7, -22) * s, Vector2(14, 8) * s), GOLD)
-		draw_colored_polygon(PackedVector2Array([kopf + Vector2(-8, -22) * s, kopf + Vector2(8, -22) * s, kopf + Vector2(5, -28) * s, kopf + Vector2(-5, -28) * s]), GOLD.darkened(0.2))
+		draw_rect(Rect2(kopf + Vector2(-11, -14), Vector2(22, 12)), GOLD)
+		draw_colored_polygon(PackedVector2Array([kopf + Vector2(-12, -14), kopf + Vector2(12, -14), kopf + Vector2(8, -24), kopf + Vector2(-8, -24)]), GOLD.darkened(0.2))
 
 
 func _male_ammit(fuss: Vector2) -> void:
-	if ammit_x < -150:
-		return
-	# Ammit ist halb Krokodil, halb Löwe, halb Nilpferd. Und immer hungrig.
-	var nilpferd := Color(0.55, 0.45, 0.42)
-	var loewe := Color(0.88, 0.66, 0.3)
-	var krokodil := Color(0.3, 0.52, 0.25)
-	var lauf := sin(uhr * 10.0) * 5.0
-	Zeichnen.ellipse(self, fuss + Vector2(0, -2), Vector2(80, 12), Color(0, 0, 0, 0.3))
-	for x in [-50, -30, 25, 45]:
-		var dx := lauf if x % 2 == 0 else -lauf
-		draw_rect(Rect2(fuss + Vector2(x - 8 + dx, -42), Vector2(16, 42)), loewe.darkened(0.15) if x > 0 else nilpferd.darkened(0.15))
-	Zeichnen.ellipse(self, fuss + Vector2(-38, -58), Vector2(46, 32), nilpferd)  # Hinterteil (Nilpferd)
-	for k in 5:
-		draw_circle(fuss + Vector2(-60 + k * 10, -66 + (k % 2) * 8), 3, nilpferd.darkened(0.2))
-	Zeichnen.ellipse(self, fuss + Vector2(20, -62), Vector2(40, 30), loewe)        # Vorderteil (Löwe)
-	for k in 9:  # Mähne
-		var w := -PI * 0.9 + k * 0.25
-		draw_line(fuss + Vector2(48, -82), fuss + Vector2(48, -82) + Vector2.from_angle(w) * 38, loewe.darkened(0.35), 6)
-	draw_circle(fuss + Vector2(48, -82), 26, loewe.darkened(0.25))
-	var maul_auf := ammit_maul * 0.5
-	var kopf := fuss + Vector2(60, -84)
-	draw_set_transform(kopf, -maul_auf)  # Oberkiefer (Krokodil)
-	draw_colored_polygon(PackedVector2Array([Vector2(0, -14), Vector2(74, -4), Vector2(76, 2), Vector2(0, 4)]), krokodil)
-	for k in 6:
-		draw_colored_polygon(PackedVector2Array([Vector2(12 + k * 11, 2), Vector2(18 + k * 11, 2), Vector2(15 + k * 11, 9)]), Color.WHITE)
-	for k in 4:
-		draw_circle(Vector2(20 + k * 13, -6), 2.5, krokodil.darkened(0.3))
-	draw_circle(Vector2(12, -9), 5, Color(0.95, 0.85, 0.2))
-	draw_circle(Vector2(13, -9), 2, Color.BLACK)
-	draw_set_transform(kopf, maul_auf * 0.6)  # Unterkiefer
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 4), Vector2(70, 4), Vector2(70, 10), Vector2(0, 15)]), krokodil.darkened(0.15))
-	for k in 5:
-		draw_colored_polygon(PackedVector2Array([Vector2(16 + k * 11, 5), Vector2(22 + k * 11, 5), Vector2(19 + k * 11, -1)]), Color.WHITE)
+	# Ammit, die Herzfresserin: halb Krokodil, halb Löwe, halb Nilpferd (Bild aus bilder/ammit.webp).
+	# Sie sitzt die ganze Zeit unter der Herz-Schale. Das Bild schaut nach links, darum gespiegelt.
+	var hoehe := 185.0
+	var atmen := sin(uhr * 2.0) * 0.015   # sie atmet langsam ... und wartet
+	Zeichnen.ellipse(self, fuss + Vector2(0, -2), Vector2(80, 11), Color(0, 0, 0, 0.3))
+	# Beim Zuschnappen richtet sie sich auf, kippt nach vorne und wird größer
+	var kippen := -ammit_maul * 0.35   # nach links oben, zur Herz-Schale
+	var gross := 1.0 + atmen + ammit_maul * 0.15
+	draw_set_transform(fuss + Vector2(0, -ammit_maul * 25.0), kippen, Vector2(gross, gross))
+	Bilder.male(self, "ammit", Vector2.ZERO, hoehe, true)
 	draw_set_transform(Vector2.ZERO, 0.0)
+	if ammit_maul > 0.9:
+		var schrift := ThemeDB.fallback_font
+		var ort := fuss + Vector2(-60, -hoehe - 70)
+		draw_string_outline(schrift, ort, "MAMPF!", HORIZONTAL_ALIGNMENT_CENTER, 200, 44, 10, Color.BLACK)
+		draw_string(schrift, ort, "MAMPF!", HORIZONTAL_ALIGNMENT_CENTER, 200, 44, Color(1, 0.35, 0.25))
 
+
+# ---------- Texte ----------
 
 func _baue_texte() -> void:
 	var ebene := CanvasLayer.new()

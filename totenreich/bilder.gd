@@ -9,6 +9,15 @@ extends RefCounted
 # Name -> [Datei, Ausschnitt]. Ausschnitt Rect2() = das ganze Bild.
 const BILDER := {
 	"sphinx": ["res://bilder/sphinx.png", Rect2()],
+	"ammit": ["res://bilder/ammit.webp", Rect2()],   # schaut nach links
+	"anubis": ["res://bilder/anubis.png", Rect2()],   # schaut nach links
+	"thot": ["res://bilder/thot.png", Rect2()],       # schaut nach links
+	"osiris": ["res://bilder/osiris.png", Rect2()],   # schaut nach links
+	# Figuren aus dem Wandfries (schauen alle nach rechts)
+	"frau_rosa": ["res://bilder/frau_rosa.png", Rect2()],
+	"frau_rot": ["res://bilder/frau_rot.png", Rect2()],
+	"pharao": ["res://bilder/pharao.png", Rect2()],
+	"opfertraeger": ["res://bilder/opfertraeger.png", Rect2()],
 	"obelisk": ["res://bilder/obelisk.png", Rect2()],
 	"pyramide": ["res://bilder/pyramide.png", Rect2()],
 	"pyramide_tuer": ["res://bilder/pyramide_tuer.png", Rect2()],
@@ -49,7 +58,7 @@ static func male(ci: CanvasItem, name: String, fuss: Vector2, hoehe: float, spie
 	var breite := ausschnitt.size.x * hoehe / ausschnitt.size.y
 	var ziel := Rect2(fuss - Vector2(breite / 2.0, hoehe), Vector2(breite, hoehe))
 	if spiegeln:
-		ziel = Rect2(ziel.position + Vector2(breite, 0), Vector2(-breite, hoehe))
+		ziel = Rect2(ziel.position, Vector2(-breite, hoehe))   # (negative Breite = gespiegelt, Godot malt trotzdem ab position nach rechts)
 	ci.draw_texture_rect_region(t[0], ziel, ausschnitt, farbe)
 
 
