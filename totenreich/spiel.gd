@@ -120,16 +120,17 @@ func taten_von(spieler_name: String) -> Array:
 
 
 # Schöner Name für eine Taste, z.B. für "[E] Sprechen"
+# (Keine Pfeil-Zeichen wie ←, die kann die Schrift im Browser nicht anzeigen.)
 func taste_name(taste: int) -> String:
 	match taste:
 		KEY_LEFT:
-			return "←"
+			return "Pfeil links"
 		KEY_RIGHT:
-			return "→"
+			return "Pfeil rechts"
 		KEY_UP:
-			return "↑"
+			return "Pfeil hoch"
 		KEY_DOWN:
-			return "↓"
+			return "Pfeil runter"
 		KEY_ENTER:
 			return "Enter"
 		KEY_SHIFT:
