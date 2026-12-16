@@ -207,7 +207,8 @@ func _server_starte_gericht(raum: Dictionary) -> void:
 	var dauer := 0.0
 	for schritt in neues_drehbuch:
 		dauer += float(schritt["dauer"])
-	raum["gericht_ende"] = Time.get_ticks_msec() / 1000.0 + dauer
+	# etwas Puffer, weil die Spieler zusätzlich warten, bis die Stimme fertig vorgelesen hat
+	raum["gericht_ende"] = Time.get_ticks_msec() / 1000.0 + dauer * 1.15 + 3.0
 	_setze_status("Raum %s: Totengericht (%d Sekunden)" % [raum["code"], int(dauer)])
 	_an_raum(raum, func(id): starte_gericht.rpc_id(id, neues_drehbuch))
 

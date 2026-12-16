@@ -130,6 +130,13 @@ func _spiele_schritt(schritt: Dictionary) -> void:
 		fertig = true
 	if schritt["dauer"] > 0.0:
 		await get_tree().create_timer(schritt["dauer"] * lese_tempo).timeout
+		# Erst weiter, wenn die Stimme fertig ist (höchstens 10 Sekunden extra), dann kurz Luft holen
+		if Spiel.spricht():
+			var extra := 0.0
+			while Spiel.spricht() and extra < 10.0:
+				await get_tree().create_timer(0.1).timeout
+				extra += 0.1
+			await get_tree().create_timer(0.4).timeout
 
 
 func _ammit_frisst() -> void:

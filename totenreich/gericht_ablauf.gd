@@ -11,6 +11,7 @@ extends RefCounted
 # ================================================================
 var boese_tat_gewicht := 1.0   # so viel schwerer macht eine böse Tat das Herz
 var gute_tat_gewicht := 0.5    # so viel leichter macht eine gute Tat das Herz
+var sekunden_pro_zeichen := 0.075   # so lange braucht die Stimme ungefähr pro Buchstabe
 # ================================================================
 
 # Mögliche Angaben in einem Schritt:
@@ -63,4 +64,16 @@ func erstelle(buch: Dictionary, namen: Array) -> Array:
 
 	schritte.append({"titel": "Das Urteil", "ton": "gong", "ende": true, "dauer": 0.0,
 		"text": "\n".join(ergebnisse) + "\n[Leertaste / A] Nochmal leben"})
+	_genug_zeit_zum_vorlesen(schritte)
 	return schritte
+
+
+# Jeder Text bleibt mindestens so lange stehen, wie man zum Vorlesen braucht.
+# (wiegen.gd wartet zusätzlich, bis die Stimme wirklich fertig ist)
+func _genug_zeit_zum_vorlesen(schritte: Array) -> void:
+	for schritt in schritte:
+		if not schritt.has("text") or schritt.get("ende", false):
+			continue
+		var gesprochen: String = schritt["text"].get_slice("[", 0)
+		var mindestens := 1.2 + gesprochen.length() * sekunden_pro_zeichen
+		schritt["dauer"] = maxf(float(schritt["dauer"]), mindestens)

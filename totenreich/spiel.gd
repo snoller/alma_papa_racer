@@ -286,6 +286,12 @@ func setze_stimmen(an: bool) -> void:
 		still()
 
 
+# Liest die Stimme gerade noch vor?
+func spricht() -> bool:
+	return stimmen_an and toene_an and DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH) \
+		and DisplayServer.tts_is_speaking()
+
+
 func still() -> void:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
 		DisplayServer.tts_stop()
