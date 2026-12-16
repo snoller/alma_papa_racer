@@ -49,7 +49,10 @@ func erstelle(buch: Dictionary, namen: Array) -> Array:
 		schritte.append({"text": "Die Waage schwankt …", "dauer": 2.0})
 		if herz <= 0.0:
 			schritte.append({"licht": true, "ton": "fanfare", "text": "Das Herz ist leicht wie die Feder!", "dauer": 2.5})
-			schritte.append({"text": "Horus führt %s zu Osiris.\nDas Tor zum Binsengefilde öffnet sich: das ewige, schöne Land!" % name, "dauer": 4.5})
+			schritte.append({"text": "Horus nimmt %s an die Hand. Gemeinsam gehen die beiden zu Osiris …" % name, "dauer": 3.0})
+			# Das große Tor zum Binsengefilde öffnet sich (Animation in wiegen.gd)
+			schritte.append({"tor": nummer, "titel": "Das Binsengefilde", "ton": "tor",
+				"text": "Das Tor zum Binsengefilde öffnet sich:\ndas ewige, schöne Land!", "dauer": 10.0})
 			ergebnisse.append("%s lebt für immer im Binsengefilde." % name)
 		else:
 			schritte.append({"text": "Oh oh … das Herz ist schwerer als die Feder!", "dauer": 2.5})

@@ -40,6 +40,7 @@ const BODEN := 600.0
 
 func _ready() -> void:
 	_baue_texte()
+	_bereite_tor_vor()
 	menu = MenuSkript.new()
 	add_child(menu)
 	Touch.setze_modus("gericht")
@@ -54,6 +55,10 @@ func _process(delta: float) -> void:
 	# Schweres Herz = linke Seite geht runter
 	var ziel := clampf(-herz_gewicht * 0.12, -0.38, 0.38)
 	winkel = lerpf(winkel, ziel, delta * 3.0)
+	if tor_t >= 0.0:
+		tor_t += delta
+		if tor_t > tor_dauer:
+			tor_t = -1.0
 	queue_redraw()
 
 
@@ -106,6 +111,10 @@ func _spiele_schritt(schritt: Dictionary) -> void:
 		stimmung = "froh"
 	if schritt.has("licht"):
 		create_tween().tween_property(self, "licht", 1.0 if schritt["licht"] else 0.0, 1.5 if schritt["licht"] else 0.8)
+	if schritt.has("tor"):   # das Tor zum Binsengefilde öffnet sich
+		tor_t = 0.0
+		tor_dauer = float(schritt["dauer"]) * lese_tempo
+		tor_nummer = int(schritt["tor"])
 	if schritt.get("ammit", false):
 		stimmung = "traurig"
 		_ammit_frisst()
@@ -164,6 +173,8 @@ func _draw() -> void:
 	_male_anubis(Vector2(330, BODEN))
 	_male_ammit(Vector2(ammit_x, BODEN + 15))
 	_male_staub()
+	if tor_t >= 0.0:
+		_male_tor_animation()
 
 
 func _verlauf(r: Rect2, oben: Color, unten: Color) -> void:
@@ -411,62 +422,148 @@ func _male_spieler(fuss: Vector2) -> void:
 	draw_string(schrift, f + Vector2(-80, -100 * s), info["name"], HORIZONTAL_ALIGNMENT_CENTER, 160, 22, info["farbe"])
 
 
-# Körper eines Gottes von vorne, mit Faltenrock, Kragen und Armreifen
-func _goetter_koerper(fuss: Vector2, s: float, haut: Color, kragen: Color) -> void:
-	Zeichnen.person(self, fuss, s, LEINEN, haut, false)
-	for k in 5:  # Falten im Rock
-		draw_line(fuss + Vector2(-8 + k * 4, -44) * s, fuss + Vector2(-11 + k * 5.5, -21) * s, Color(0.8, 0.78, 0.7), 1.2)
-	draw_rect(Rect2(fuss + Vector2(-9, -47) * s, Vector2(18, 3) * s), GOLD)   # Gürtel
-	for k in 3:  # breiter Halskragen in Streifen
-		draw_rect(Rect2(fuss + Vector2(-12 + k, -64 + k * 2.5) * s, Vector2(24 - k * 2, 2.5) * s), [kragen, GOLD, kragen.darkened(0.3)][k])
-	for seite in [-1, 1]:  # Armreifen
-		draw_rect(Rect2(fuss + Vector2(seite * 11.5 - 3, -50) * s, Vector2(6, 3) * s), GOLD)
+# ---------- Anubis und Thot, gemalt wie auf ägyptischen Wandbildern ----------
+# Kopf und Beine im Profil, Schultern von vorne, ein Fuß vor dem anderen, dunkle Umrisslinien.
+# r = Blickrichtung: +1 schaut nach rechts, -1 nach links.
+
+const UMRISS := Color(0.06, 0.04, 0.03, 0.85)
+const HAUT_GOTT := Color(0.55, 0.3, 0.17)   # rotbraune Haut, wie auf den Wandbildern
+
+
+# Punkt in "Figuren-Einheiten" (ähnlich wie Zeichnen.person) in Bildschirm-Koordinaten umrechnen
+func _gp(fuss: Vector2, s: float, r: float, x: float, y: float) -> Vector2:
+	return fuss + Vector2(x * r, y) * s
+
+
+func _gpoly(fuss: Vector2, s: float, r: float, punkte: Array, farbe: Color, umriss := true) -> void:
+	var p := PackedVector2Array()
+	for xy in punkte:
+		p.append(_gp(fuss, s, r, xy[0], xy[1]))
+	draw_colored_polygon(p, farbe)
+	if umriss:
+		p.append(p[0])
+		draw_polyline(p, UMRISS, maxf(1.2, 0.45 * s), true)
+
+
+func _garm(fuss: Vector2, s: float, r: float, punkte: Array) -> void:
+	var p := PackedVector2Array()
+	for xy in punkte:
+		p.append(_gp(fuss, s, r, xy[0], xy[1]))
+	draw_polyline(p, UMRISS, 5.6 * s, true)
+	draw_polyline(p, HAUT_GOTT, 4.4 * s, true)
+
+
+# Schreitender Götterkörper mit Faltenschurz, Gürtel und breitem Perlenkragen
+func _goetter_profil(fuss: Vector2, s: float, r: float) -> void:
+	_gpoly(fuss, s, r, [[-7, -25], [-1, -25], [-3, -2], [-7, -2]], HAUT_GOTT.darkened(0.15))   # hinteres Bein
+	_gpoly(fuss, s, r, [[-11, -2.5], [-2, -2.5], [-1, 0], [-11, 0]], HAUT_GOTT.darkened(0.15))  # hinterer Fuß
+	_gpoly(fuss, s, r, [[-1, -25], [5, -25], [10, -2], [5, -2]], HAUT_GOTT)                     # vorderes Bein
+	_gpoly(fuss, s, r, [[4, -2.5], [14, -2.5], [15, 0], [4, 0]], HAUT_GOTT)                     # vorderer Fuß
+	_gpoly(fuss, s, r, [[-9, -46], [8, -46], [11, -23], [-10, -21]], LEINEN)                     # Schurz
+	_gpoly(fuss, s, r, [[2, -45], [9, -45], [13, -19], [6, -19]], Color(0.92, 0.89, 0.8))       # vordere Schurzfalte
+	for k in 4:
+		draw_line(_gp(fuss, s, r, 3.5 + k * 2, -44), _gp(fuss, s, r, 6.5 + k * 2, -20), Color(0.75, 0.72, 0.62), 0.5 * s)
+	_gpoly(fuss, s, r, [[-9, -46], [8, -46], [10, -63], [-10, -63]], HAUT_GOTT)                  # Oberkörper
+	draw_arc(_gp(fuss, s, r, 2, -52), 3.5 * s, 0.3, PI - 0.3, 8, HAUT_GOTT.darkened(0.3), 0.5 * s)  # Brust
+	_gpoly(fuss, s, r, [[-9.5, -47.5], [8.5, -47.5], [8.5, -44.5], [-9.5, -44.5]], GOLD)         # Gürtel
+	# Breiter Kragen (Usech) aus Perlenreihen
+	var hals := _gp(fuss, s, r, 0, -64)
+	var reihen := [Color(0.15, 0.35, 0.7), GOLD, Color(0.7, 0.18, 0.12), Color(0.2, 0.55, 0.4), GOLD]
+	for k in reihen.size():
+		draw_arc(hals, (3.5 + k * 1.5) * s, 0.15, PI - 0.15, 20, reihen[k], 1.6 * s)
+	for k in 9:   # Tropfen am Kragenrand
+		var winkel := 0.25 + k * (PI - 0.5) / 8.0
+		draw_circle(hals + Vector2.from_angle(winkel) * 11.2 * s, 0.9 * s, GOLD)
+	_gpoly(fuss, s, r, [[-2.5, -68], [2.5, -68], [2.5, -63.5], [-2.5, -63.5]], HAUT_GOTT, false)  # Hals
+
+
+# Gestreifte Perücke (blau-gold), hängt hinter dem Kopf auf die Schulter
+func _perucke(fuss: Vector2, s: float, r: float, oben := -80.0, breite := 9.0) -> void:
+	_gpoly(fuss, s, r, [[-7, oben], [-7 + breite, oben - 1], [-6 + breite, -60], [-8, -60]], Color(0.12, 0.25, 0.55))
+	var streifen := int((-60.0 - oben) / 3.2)
+	for k in streifen:
+		var y := oben + 2.0 + k * 3.2
+		draw_line(_gp(fuss, s, r, -7.5, y), _gp(fuss, s, r, -7.5 + breite, y - 0.3), GOLD, 0.9 * s)
 
 
 func _male_anubis(fuss: Vector2) -> void:
 	var s := 2.7
-	var schwarz := Color(0.07, 0.07, 0.09)
-	_goetter_koerper(fuss, s, Color(0.35, 0.22, 0.14), BLAU)
-	var kopf := fuss + Vector2(0, -75) * s
-	draw_circle(kopf, 10 * s, schwarz)
-	draw_colored_polygon(PackedVector2Array([  # lange Schnauze nach rechts zur Waage
-		kopf + Vector2(4, -7) * s, kopf + Vector2(24, -1) * s, kopf + Vector2(25, 2) * s, kopf + Vector2(4, 6) * s,
-	]), schwarz)
-	draw_circle(kopf + Vector2(24, 0) * s, 1.6 * s, Color(0.25, 0.25, 0.3))   # Nase
-	for seite in [-1, 1]:  # Ohren mit goldenem Innenrand
-		var basis: Vector2 = kopf + Vector2(seite * 3 - 2, -7) * s
-		draw_colored_polygon(PackedVector2Array([basis + Vector2(-5, 0) * s, basis + Vector2(0, -22) * s, basis + Vector2(5, 0) * s]), schwarz)
-		draw_colored_polygon(PackedVector2Array([basis + Vector2(-2, -2) * s, basis + Vector2(0, -15) * s, basis + Vector2(2, -2) * s]), GOLD.darkened(0.3))
-	draw_circle(kopf + Vector2(5, -2) * s, 2 * s, GOLD)  # Auge
-	draw_line(kopf + Vector2(3, -2) * s, kopf + Vector2(11, -1) * s, GOLD.darkened(0.4), 1.5)
-	# Kopftuch-Streifen
-	for k in 3:
-		draw_line(kopf + Vector2(-9, -2 + k * 4) * s, kopf + Vector2(-4, 8 + k * 3) * s, BLAU, 2)
-	# Hand an der Waage
-	draw_line(fuss + Vector2(12, -56) * s, fuss + Vector2(30, -66) * s, Color(0.35, 0.22, 0.14), 5 * s)
+	var r := 1.0   # schaut nach rechts zur Waage
+	var schwarz := Color(0.05, 0.05, 0.07)
+	# Was-Zepter in der hinteren Hand: langer Stab mit Tierkopf oben und Gabel unten
+	var oben := _gp(fuss, s, r, -13, -96)
+	var unten := _gp(fuss, s, r, -13, 0)
+	draw_line(oben, unten, UMRISS, 2.6 * s)
+	draw_line(oben, unten, GOLD, 1.6 * s)
+	_gpoly(fuss, s, r, [[-13.5, -96], [-8, -99], [-7, -97], [-12.5, -94]], GOLD)    # Tierkopf
+	_gpoly(fuss, s, r, [[-13.5, 0], [-16, 3], [-13, 1.5], [-10, 3], [-12.5, 0]], GOLD)  # Gabel
+	_garm(fuss, s, r, [[-8, -61], [-12, -50], [-13, -40]])   # hinterer Arm hält das Zepter
+	draw_circle(_gp(fuss, s, r, -13, -40), 2.3 * s, HAUT_GOTT)
+
+	_goetter_profil(fuss, s, r)
+	_perucke(fuss, s, r)
+	# Schakalkopf
+	_gpoly(fuss, s, r, [[-6, -84], [-7.5, -101], [-1, -85]], schwarz)               # hinteres Ohr
+	_gpoly(fuss, s, r, [[-6, -76], [-4, -82], [2, -83], [6, -80], [18, -74.5], [19, -72], [17, -70.5],
+		[9, -70], [4, -67], [-3, -67], [-6, -71]], schwarz)                           # Kopf mit langer Schnauze
+	_gpoly(fuss, s, r, [[-2, -82], [1, -102], [5, -81]], schwarz)                    # vorderes Ohr
+	_gpoly(fuss, s, r, [[0, -84], [1.3, -97], [3.2, -83.5]], Color(0.45, 0.18, 0.12), false)   # Ohr innen
+	draw_line(_gp(fuss, s, r, 17, -70.8), _gp(fuss, s, r, 9, -71), Color(0.35, 0.3, 0.3), 0.5 * s)   # Maul
+	draw_circle(_gp(fuss, s, r, 18.6, -72.8), 1.0 * s, Color(0.3, 0.28, 0.3))       # Nase
+	# Auge mit goldener Iris und Kajal-Strich nach hinten
+	_gpoly(fuss, s, r, [[4, -76.5], [6.5, -78], [9, -76.5], [6.5, -75.5]], GOLD, false)
+	draw_circle(_gp(fuss, s, r, 6.8, -76.8), 0.7 * s, Color.BLACK)
+	draw_line(_gp(fuss, s, r, 4, -76.5), _gp(fuss, s, r, -1, -76), GOLD.darkened(0.2), 0.6 * s)
+	# Goldener Kopfreif und Halsband
+	draw_line(_gp(fuss, s, r, -6, -80.5), _gp(fuss, s, r, 3, -82), GOLD, 1.0 * s)
+	# Vorderer Arm greift zur Waage
+	_garm(fuss, s, r, [[8, -61], [15, -53], [24, -62]])
+	draw_circle(_gp(fuss, s, r, 24.5, -62.5), 2.3 * s, HAUT_GOTT)
+	for punkt in [[13.5, -55], [-11.5, -48]]:   # Armreifen
+		draw_circle(_gp(fuss, s, r, punkt[0], punkt[1]), 2.0 * s, GOLD)
 
 
 func _male_thot(fuss: Vector2) -> void:
 	var s := 2.7
-	_goetter_koerper(fuss, s, Color(0.45, 0.3, 0.18), Color(0.2, 0.55, 0.4))
-	# Papyrusrolle und Schreibbinse (schreibt mit!)
-	draw_rect(Rect2(fuss + Vector2(-30, -58) * s, Vector2(18, 22) * s), Color(0.95, 0.88, 0.65))
-	for k in 4:
-		draw_line(fuss + Vector2(-27, -53 + k * 4) * s, fuss + Vector2(-15, -53 + k * 4) * s, Color(0.3, 0.2, 0.1), 1.2)
-	var stift := fuss + Vector2(-18 + sin(uhr * 9) * 2, -44) * s
-	draw_line(stift, stift + Vector2(10, -18) * s, Color(0.5, 0.35, 0.15), 1.5 * s)
-	var kopf := fuss + Vector2(0, -75) * s
-	draw_circle(kopf, 10 * s, Color(0.96, 0.96, 0.93))
-	draw_circle(kopf + Vector2(0, 7) * s, 6 * s, Color(0.1, 0.1, 0.1))
-	var schnabel := PackedVector2Array()
-	for i in 11:
-		var t := i / 10.0
-		schnabel.append(kopf + Vector2(-6 - t * 28, -1 + t * t * 18) * s)
-	draw_polyline(schnabel, Color(0.12, 0.12, 0.12), 2.8 * s)
-	draw_circle(kopf + Vector2(-4, -3) * s, 1.8 * s, Color.BLACK)
-	# Mondscheibe auf dem Kopf
-	draw_circle(kopf + Vector2(0, -16) * s, 6 * s, GOLD)
-	draw_arc(kopf + Vector2(0, -14) * s, 8 * s, 0.1, PI - 0.1, 12, GOLD.darkened(0.25), 2 * s)
+	var r := -1.0   # schaut nach links zur Waage
+	var kopf_farbe := Color(0.07, 0.08, 0.12)
+	_garm(fuss, s, r, [[-8, -61], [-6, -51], [4, -50]])   # hinterer Arm hält die Schreibpalette
+	_goetter_profil(fuss, s, r)
+	# Schreibpalette mit zwei Tintennäpfchen (rot und schwarz)
+	_gpoly(fuss, s, r, [[2, -53], [19, -56], [19.5, -53.5], [2.5, -50.5]], Color(0.93, 0.85, 0.62))
+	draw_circle(_gp(fuss, s, r, 15.5, -54.2), 0.9 * s, Color(0.75, 0.1, 0.08))
+	draw_circle(_gp(fuss, s, r, 17.8, -54.6), 0.9 * s, Color.BLACK)
+	draw_circle(_gp(fuss, s, r, 4, -50.5), 2.3 * s, HAUT_GOTT)
+	_perucke(fuss, s, r, -75.0, 6.5)   # schmaler, damit der kleine Ibiskopf zur Geltung kommt
+	# Ibiskopf: kleiner Kopf, langer gebogener Schnabel
+	_gpoly(fuss, s, r, [[-5, -72], [-4, -79], [1, -82], [5, -79], [6, -74], [3, -69], [-3, -67]], kopf_farbe)
+	var oben_kante := []
+	var unten_kante := []
+	for i in 13:   # Schnabel: Oberkante und Unterkante, nach vorne dünner werdend
+		var t := i / 12.0
+		var x := 5.0 + t * 22.0
+		var y := -77.0 + t * t * 15.0
+		var dicke := 2.4 * (1.0 - t) + 0.4
+		oben_kante.append([x, y - dicke * 0.5])
+		unten_kante.push_front([x, y + dicke * 0.5])
+	_gpoly(fuss, s, r, oben_kante + unten_kante, Color(0.12, 0.11, 0.1))
+	draw_circle(_gp(fuss, s, r, 2.5, -77.5), 1.4 * s, Color(0.95, 0.9, 0.7))   # Auge
+	draw_circle(_gp(fuss, s, r, 2.7, -77.5), 0.6 * s, Color.BLACK)
+	draw_line(_gp(fuss, s, r, -4, -76), _gp(fuss, s, r, 1, -77.5), GOLD.darkened(0.2), 0.5 * s)
+	# Mondsichel und Mondscheibe über dem Kopf
+	var mond := _gp(fuss, s, r, 0, -91)
+	draw_arc(mond + Vector2(0, 2.5) * s, 7.0 * s, 0.15, PI - 0.15, 16, UMRISS, 2.8 * s)
+	draw_arc(mond + Vector2(0, 2.5) * s, 7.0 * s, 0.15, PI - 0.15, 16, Color(0.95, 0.95, 0.85), 1.8 * s)
+	draw_circle(mond, 5.0 * s, UMRISS)
+	draw_circle(mond, 4.4 * s, Color(0.98, 0.88, 0.45))
+	# Vorderer Arm schreibt mit der Binse (bewegt sich ein bisschen)
+	var schreiben := sin(uhr * 9.0) * 1.5
+	_garm(fuss, s, r, [[8, -61], [13, -53], [14 + schreiben, -57]])
+	var hand := _gp(fuss, s, r, 14 + schreiben, -57)
+	draw_line(hand, hand + Vector2(-2 * r, 9) * s, Color(0.5, 0.35, 0.15), 0.9 * s)   # Schreibbinse
+	draw_circle(hand, 2.3 * s, HAUT_GOTT)
+	for punkt in [[12.5, -55], [-6.5, -53]]:   # Armreifen
+		draw_circle(_gp(fuss, s, r, punkt[0], punkt[1]), 2.0 * s, GOLD)
 
 
 func _male_osiris(fuss: Vector2) -> void:
@@ -589,3 +686,266 @@ func _baue_texte() -> void:
 	text.size = Vector2(1100, 100)
 	text.position = Vector2(90, 612)
 	ebene.add_child(text)
+
+
+# =================================================================
+#  DAS TOR ZUM BINSENGEFILDE
+#  Eine große Animation über dem ganzen Bild (etwa 10 Sekunden):
+#  dunkel werden -> Tempeltor -> Licht durch den Spalt -> Torflügel öffnen sich ->
+#  Flug durchs Tor -> das Binsengefilde, der Spieler geht mit Horus hinein -> zurück in die Halle
+# =================================================================
+
+var tor_t := -1.0         # Zeit seit Beginn (-1 = keine Animation)
+var tor_dauer := 10.0
+var tor_nummer := 0       # welcher Spieler ins Binsengefilde geht
+var aaru_voegel := []
+var aaru_funken := []
+var aaru_palmen := []
+
+
+func _bereite_tor_vor() -> void:
+	var zufall := RandomNumberGenerator.new()
+	zufall.seed = 11
+	for i in 9:
+		aaru_voegel.append([Vector2(zufall.randf_range(-200, 1280), zufall.randf_range(80, 300)), zufall.randf_range(30, 70), zufall.randf_range(0, TAU)])
+	for i in 70:
+		aaru_funken.append([Vector2(zufall.randf_range(420, 860), zufall.randf_range(250, 720)), zufall.randf_range(20, 80), zufall.randf_range(0, TAU)])
+	for seite: float in [-1.0, 1.0]:
+		for k in 4:   # Palmen links und rechts, nach hinten kleiner
+			var tiefe := k / 3.0
+			aaru_palmen.append([Vector2(640 + seite * lerpf(560, 170, tiefe), lerpf(700, 395, tiefe)), lerpf(1.6, 0.35, tiefe)])
+
+
+func _weich(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+func _male_tor_animation() -> void:
+	var t := tor_t
+	var ende := tor_dauer
+	# Schwarzblende: rein (0–0.6 s), am Ende raus (letzte 1.2 s)
+	var schwarz := 0.0
+	if t < 0.6:
+		schwarz = t / 0.6
+	elif t < 1.2:
+		schwarz = 1.0 - (t - 0.6) / 0.6
+	elif t > ende - 1.2 and t < ende - 0.6:
+		schwarz = (t - (ende - 1.2)) / 0.6
+	elif t >= ende - 0.6:
+		schwarz = 1.0 - (t - (ende - 0.6)) / 0.6
+
+	var tor_zu_sehen := t >= 0.6 and t < ende - 0.6
+	if tor_zu_sehen:
+		var oeffnen := _weich((t - 1.9) / 2.7)
+		var flug := _weich((t - 4.6) / 1.8)
+		var gehen := clampf((t - 6.3) / (ende - 1.2 - 6.3), 0.0, 1.0)
+		_male_aaru(gehen)
+		if flug < 1.0:
+			# Durch das Tor fliegen: alles um die Tormitte herum vergrößern
+			var skala := 1.0 + flug * flug * 3.5
+			var mitte := Vector2(640, 430)
+			draw_set_transform(mitte * (1.0 - skala), 0.0, Vector2(skala, skala))
+			_male_tor_bau(oeffnen, t)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Helles Licht aus der Öffnung, wird beim Durchfliegen schwächer
+		var hell := oeffnen * (1.0 - flug) + flug * (1.0 - flug) * 2.0
+		if hell > 0.01:
+			_leuchten(Vector2(640, 420), 420, Color(1, 0.95, 0.75, 0.8 * hell))
+			for k in 14:   # Lichtstrahlen
+				var winkel := -PI / 2.0 + (k - 6.5) * 0.2 + sin(uhr * 0.7 + k) * 0.03
+				var spitze := Vector2(640, 430) + Vector2.from_angle(winkel) * 900
+				var seite := Vector2.from_angle(winkel).orthogonal() * 40
+				draw_colored_polygon(PackedVector2Array([Vector2(640, 430), spitze + seite, spitze - seite]), Color(1, 0.95, 0.7, 0.07 * hell))
+		# Goldene Funken steigen auf
+		for f: Array in aaru_funken:
+			var hoehe := fmod(t * float(f[1]), 520.0)
+			var ort: Vector2 = f[0] - Vector2(sin(t * 2.0 + f[2]) * 8.0, hoehe)
+			draw_circle(ort, 2.2, Color(1, 0.9, 0.45, 0.8 * maxf(oeffnen, 0.15) * (1.0 - hoehe / 520.0)))
+	if schwarz > 0.0:
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, clampf(schwarz, 0.0, 1.0)))
+
+
+# Das Tempeltor: zwei Pylon-Türme, Querbalken mit geflügelter Sonne, zwei Torflügel
+func _male_tor_bau(oeffnen: float, t: float) -> void:
+	var stein := Color(0.8, 0.66, 0.44)
+	var stein_dunkel := Color(0.62, 0.48, 0.3)
+	var oben := 170.0     # Oberkante der Toröffnung
+	var links := 420.0
+	var rechts := 860.0
+	# Himmel über den Türmen (früher Morgen)
+	_verlauf(Rect2(-400, -400, 2080, 520), Color(0.1, 0.08, 0.25), Color(0.55, 0.3, 0.45))
+	# Zwei Pylon-Türme (schräge Seiten wie bei echten Tempeln)
+	for seite: float in [-1.0, 1.0]:
+		var innen := 640.0 + seite * 220.0
+		var aussen := 640.0 + seite * 700.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(innen, 40), Vector2(aussen - seite * 60, 90), Vector2(aussen, 760), Vector2(innen, 760),
+		]), stein)
+		draw_line(Vector2(innen, 40), Vector2(aussen - seite * 60, 90), stein.lightened(0.2), 8)   # Gesims
+		# Eingemeißelte Hieroglyphen-Spalten
+		for spalte in 3:
+			var x := innen + seite * (70 + spalte * 70)
+			for zeile in 8:
+				_glyphe(Vector2(x, 140 + zeile * 62), (spalte * 3 + zeile) % 5)
+		# Fahnenmasten mit wehenden Wimpeln
+		var mast := innen + seite * 25
+		draw_line(Vector2(mast, 760), Vector2(mast, -60), Color(0.4, 0.25, 0.12), 7)
+		var wimpel := PackedVector2Array()
+		for i in 9:
+			var w := i / 8.0
+			wimpel.append(Vector2(mast + seite * w * 70, -50 + sin(uhr * 5 + w * 4) * 7 * w))
+		for i in range(8, -1, -1):
+			var w := i / 8.0
+			wimpel.append(Vector2(mast + seite * w * 70, -26 + sin(uhr * 5 + w * 4) * 7 * w))
+		draw_colored_polygon(wimpel, ROT if seite < 0 else BLAU)
+		# Feuerschale vor dem Turm
+		_male_fackel(Vector2(innen + seite * 140, 700))
+	# Querbalken mit geflügelter Sonnenscheibe
+	draw_rect(Rect2(links - 30, 60, rechts - links + 60, oben - 60), stein_dunkel)
+	draw_rect(Rect2(links - 40, 50, rechts - links + 80, 18), stein.lightened(0.15))
+	_male_sonnenscheibe(Vector2(640, 112))
+	# Was hinter dem Tor liegt, sieht man nur durch die Öffnung: davor ein heller Lichtvorhang
+	var vorhang := 1.0 - oeffnen
+	draw_rect(Rect2(links, oben, rechts - links, 720 - oben + 40), Color(1, 0.95, 0.8, 0.35 * vorhang))
+	# Torflügel aus Zedernholz mit Goldbändern; sie drehen sich um die äußeren Angeln
+	var breite := (rechts - links) / 2.0
+	var winkel := oeffnen * 1.4
+	for seite: float in [-1.0, 1.0]:
+		var angel := links if seite < 0 else rechts
+		var w := breite * cos(winkel)
+		var innen := angel - seite * w
+		var hoch := sin(winkel) * 55.0   # die innere Kante kommt auf uns zu und wirkt größer
+		var holz := Color(0.42, 0.24, 0.12).darkened(0.35 * sin(winkel))
+		var tuer := PackedVector2Array([Vector2(angel, oben), Vector2(innen, oben - hoch), Vector2(innen, 760 + hoch), Vector2(angel, 760)])
+		draw_colored_polygon(tuer, holz)
+		draw_polyline(PackedVector2Array([tuer[0], tuer[1], tuer[2], tuer[3], tuer[0]]), Color(0.2, 0.1, 0.05), 3)
+		for band in 5:   # Goldbänder
+			var anteil := 0.1 + band * 0.2
+			var a := Vector2(angel, lerpf(oben, 760, anteil))
+			var b := Vector2(innen, lerpf(oben - hoch, 760 + hoch, anteil))
+			draw_line(a, b, GOLD, 7)
+			for niete in 4:
+				draw_circle(a.lerp(b, (niete + 0.5) / 4.0), 4, GOLD.lightened(0.3))
+		if w > 30:   # großes goldenes Ankh in der Mitte jedes Flügels
+			var m := Vector2((angel + innen) / 2.0, lerpf(oben, 760, 0.42))
+			var schmal := cos(winkel)
+			draw_arc(m + Vector2(0, -50), 26, 0, TAU, 24, GOLD, 9)
+			draw_rect(Rect2(m + Vector2(-5, -24), Vector2(10, 100)), GOLD)
+			draw_rect(Rect2(m + Vector2(-40 * schmal, -14), Vector2(80 * schmal, 11)), GOLD)
+	# Bevor sich die Flügel öffnen: goldenes Licht dringt durch den Spalt
+	var spalt := _weich((t - 0.9) / 1.0) * (1.0 - oeffnen)
+	if spalt > 0.0:
+		draw_rect(Rect2(637, oben, 6, 720 - oben), Color(1, 0.97, 0.8, spalt))
+		_leuchten(Vector2(640, 430), 160, Color(1, 0.9, 0.55, 0.6 * spalt))
+
+
+# Das Binsengefilde (Aaru): ewiger Sommer am Nil
+func _male_aaru(gehen: float) -> void:
+	var horizont := 400.0
+	_verlauf(Rect2(0, 0, 1280, horizont), Color(0.3, 0.55, 0.95), Color(1.0, 0.86, 0.6))
+	# Sonnenscheibe des Ra mit kreisenden Strahlen
+	var sonne := Vector2(640, 250)
+	for k in 16:
+		var winkel := uhr * 0.15 + k * TAU / 16.0
+		var seite := Vector2.from_angle(winkel).orthogonal() * 18
+		var spitze := sonne + Vector2.from_angle(winkel) * 260
+		draw_colored_polygon(PackedVector2Array([sonne + seite, spitze, sonne - seite]), Color(1, 0.93, 0.6, 0.18))
+	_leuchten(sonne, 150, Color(1, 0.92, 0.6, 0.9))
+	draw_circle(sonne, 62, Color(1.0, 0.8, 0.3))
+	draw_circle(sonne, 52, Color(1.0, 0.92, 0.6))
+	# Ferne Hügel
+	var huegel := PackedVector2Array([Vector2(0, horizont)])
+	for i in 17:
+		huegel.append(Vector2(i * 80, horizont - 18 - sin(i * 1.3) * 12))
+	huegel.append(Vector2(1280, horizont))
+	draw_colored_polygon(huegel, Color(0.55, 0.6, 0.75))
+	# Felder in Streifen, die zum Horizont hin enger werden
+	var fluchtpunkt := Vector2(640, horizont)
+	for k in 14:
+		var y0 := horizont + pow(k / 14.0, 1.8) * 330
+		var y1 := horizont + pow((k + 1) / 14.0, 1.8) * 330
+		var farbe: Color = [Color(0.3, 0.62, 0.25), Color(0.85, 0.72, 0.3), Color(0.38, 0.7, 0.3)][k % 3]
+		draw_rect(Rect2(0, y0, 1280, y1 - y0 + 1), farbe)
+	for k in 13:   # Kanäle, die auf den Horizont zulaufen
+		var unten := Vector2(-600 + k * 210, 730)
+		draw_line(fluchtpunkt, unten, Color(0.35, 0.6, 0.85, 0.7), 3)
+	# Der Nil schlängelt sich vom Horizont nach vorne
+	var links_ufer := PackedVector2Array()
+	var rechts_ufer := PackedVector2Array()
+	for i in 21:
+		var a := i / 20.0
+		var y := horizont + a * a * 330
+		var x := 640 + sin(a * 5.0 + 0.6) * 160 * a + 260 * a
+		var halb := 6 + a * 90
+		links_ufer.append(Vector2(x - halb, y))
+		rechts_ufer.append(Vector2(x + halb, y))
+	var fluss := links_ufer.duplicate()
+	for i in range(rechts_ufer.size() - 1, -1, -1):
+		fluss.append(rechts_ufer[i])
+	draw_colored_polygon(fluss, Color(0.25, 0.5, 0.85))
+	for i in 12:   # Glitzern auf dem Wasser
+		var a := fmod(i * 0.083 + uhr * 0.04, 1.0)
+		var punkt := links_ufer[int(a * 20)].lerp(rechts_ufer[int(a * 20)], 0.3 + 0.4 * sin(i * 2.1) * 0.5 + 0.2)
+		draw_line(punkt, punkt + Vector2(10 + a * 20, 0), Color(1, 1, 1, 0.6), 2)
+	# Palmen
+	for p: Array in aaru_palmen:
+		_male_aaru_palme(p[0], p[1])
+	# Vögel ziehen über den Himmel
+	for v: Array in aaru_voegel:
+		var start_ort: Vector2 = v[0]
+		var ort := Vector2(fmod(start_ort.x + uhr * float(v[1]) + 200.0, 1680.0) - 200.0, start_ort.y + sin(uhr * 2.0 + float(v[2])) * 6.0)
+		var schlag := sin(uhr * 9.0 + float(v[2])) * 6.0
+		draw_polyline(PackedVector2Array([ort + Vector2(-12, -schlag), ort, ort + Vector2(12, -schlag)]), Color(0.2, 0.15, 0.2), 2.5)
+	# Lotus und Papyrus im Vordergrund
+	for seite: float in [-1.0, 1.0]:
+		for k in 6:
+			var fuss := Vector2(640 + seite * (520 + k * 22), 735)
+			var spitze := fuss + Vector2(seite * (-20 + k * 6), -150 - k * 18)
+			draw_line(fuss, spitze, Color(0.2, 0.45, 0.2), 4)
+			for b in 7:   # Papyrus-Dolde
+				draw_line(spitze, spitze + Vector2.from_angle(-PI / 2 + (b - 3) * 0.35) * 26, Color(0.35, 0.65, 0.3), 3)
+		draw_circle(Vector2(640 + seite * 430, 700), 16, Color(0.95, 0.6, 0.75))
+		draw_circle(Vector2(640 + seite * 430, 694), 9, Color(1, 0.85, 0.9))
+	# Der Spieler geht mit Horus in die Felder hinein (wird dabei kleiner)
+	if gehen > 0.0 and tor_nummer >= 0 and tor_nummer < Spiel.spieler.size():
+		var info: Dictionary = Spiel.spieler[tor_nummer]
+		var weg := _weich(gehen)
+		var ort := Vector2(lerpf(560, 600, weg), lerpf(740, 470, weg))
+		var groesse := lerpf(2.2, 0.55, weg) * float(info["groesse"])
+		var huepf := -absf(sin(uhr * 7.0)) * 4.0 * groesse
+		Zeichnen.person(self, ort + Vector2(0, huepf), groesse, LEINEN)
+		draw_rect(Rect2(ort + Vector2(-10, -63 + huepf / groesse) * groesse, Vector2(20, 6) * groesse), info["farbe"])
+		_male_horus(ort + Vector2(48 * groesse, -huepf), groesse * 1.15)
+		draw_line(ort + Vector2(12, -50) * groesse, ort + Vector2(48 * groesse, 0) + Vector2(-12, -50) * groesse * 1.15, Zeichnen.HAUT, 4 * groesse)
+		if weg < 0.7:
+			var schrift := ThemeDB.fallback_font
+			var name_ort := ort + Vector2(-80, -100 * groesse)
+			draw_string_outline(schrift, name_ort, info["name"], HORIZONTAL_ALIGNMENT_CENTER, 160, 22, 6, Color.BLACK)
+			draw_string(schrift, name_ort, info["name"], HORIZONTAL_ALIGNMENT_CENTER, 160, 22, info["farbe"])
+
+
+func _male_aaru_palme(fuss: Vector2, g: float) -> void:
+	var oben := fuss + Vector2(10, -170) * g
+	draw_line(fuss, fuss.lerp(oben, 0.5) + Vector2(-6, 0) * g, Color(0.45, 0.3, 0.15), 12 * g)
+	draw_line(fuss.lerp(oben, 0.5) + Vector2(-6, 0) * g, oben, Color(0.45, 0.3, 0.15), 10 * g)
+	for k in 8:
+		var richtung := Vector2.from_angle(-PI / 2.0 + (k - 3.5) * 0.45 + sin(uhr * 1.5 + k) * 0.04)
+		var quer := richtung.orthogonal()
+		draw_colored_polygon(PackedVector2Array([
+			oben, oben + (richtung * 45 + quer * 14) * g, oben + richtung * 95 * g + Vector2(0, 25) * g * absf(richtung.x),
+			oben + (richtung * 45 - quer * 14) * g,
+		]), Color(0.2, 0.55, 0.22) if k % 2 == 0 else Color(0.28, 0.65, 0.28))
+
+
+# Horus: Falkenkopf mit Doppelkrone (rot und weiß)
+func _male_horus(fuss: Vector2, g: float) -> void:
+	Zeichnen.person(self, fuss, g, LEINEN, HAUT_GOTT, false)
+	draw_rect(Rect2(fuss + Vector2(-10, -63) * g, Vector2(20, 5) * g), GOLD)
+	var kopf := fuss + Vector2(0, -73) * g
+	draw_circle(kopf, 9 * g, Color(0.55, 0.42, 0.25))
+	draw_colored_polygon(PackedVector2Array([kopf + Vector2(5, -3) * g, kopf + Vector2(12, 1) * g, kopf + Vector2(6, 5) * g]), Color(0.25, 0.2, 0.15))   # Schnabel
+	draw_circle(kopf + Vector2(3, -2) * g, 1.6 * g, Color.BLACK)
+	draw_line(kopf + Vector2(3, 0) * g, kopf + Vector2(1, 6) * g, Color(0.1, 0.1, 0.1), 1.2 * g)   # Falkenstreifen
+	draw_rect(Rect2(kopf + Vector2(-8, -14) * g, Vector2(16, 7) * g), ROT)               # rote Krone
+	draw_colored_polygon(PackedVector2Array([kopf + Vector2(-4, -14) * g, kopf + Vector2(4, -14) * g, kopf + Vector2(2, -30) * g, kopf + Vector2(-2, -30) * g]), LEINEN)   # weiße Krone

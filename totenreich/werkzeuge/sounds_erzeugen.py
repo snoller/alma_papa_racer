@@ -237,6 +237,23 @@ def sound_schubs():
     return aus
 
 
+def sound_tor():
+    """Schwere Steintore rumpeln auf, dann ein aufsteigender, schimmernder Akkord."""
+    dauer = 7.0
+    aus = stille(dauer)
+    rumpeln = tiefpass([random.uniform(-1, 1) for _ in range(int(2.8 * RATE))], 0.02)
+    rumpeln = [w * min(1.0, i / (0.3 * RATE)) * min(1.0, (len(rumpeln) - i) / (0.8 * RATE)) for i, w in enumerate(rumpeln)]
+    mische(aus, rumpeln, 0.6, 1.4)
+    for k in range(4):
+        mische(aus, doum(0.6), 0.7 + k * 0.6, 0.5)
+    for k, f in enumerate([D4, Fis4, A4, D5, Fis5, A5, D6]):   # Akkord baut sich von unten auf
+        ton_ = ton(f, dauer - 2.2 - k * 0.25, "sinus", 0.6, 0.45, 0.004)
+        mische(aus, ton_, 2.0 + k * 0.25, 0.22)
+    for k in range(14):   # Glitzern
+        mische(aus, zupfen(random.choice([D6, Fis5 * 2, A5 * 2]), 0.6, 0.6), 2.6 + k * 0.28, 0.12)
+    return aus
+
+
 if __name__ == "__main__":
     random.seed(42)  # gleiche Zahl = jedes Mal die gleichen Sounds
     os.makedirs(ORDNER, exist_ok=True)
@@ -250,3 +267,4 @@ if __name__ == "__main__":
     speichern("musik_dorf", musik_dorf(), 0.7)
     speichern("musik_gericht", musik_gericht(), 0.7)
     speichern("schubs", sound_schubs())
+    speichern("tor", sound_tor(), 0.8)
