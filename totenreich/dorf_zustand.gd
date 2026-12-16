@@ -20,8 +20,17 @@ var lauf_tempo := 230.0      # wie schnell man läuft
 var schubs_reichweite := 75.0
 var schubs_staerke := 650.0
 var abend_dauer := 7.0       # so lange dauert der Abend, bevor es weitergeht
+var begegnungen_pro_tag := 9
+# Plätze im Dorf, auf die die Begegnungen zufällig verteilt werden
+var plaetze: Array[Vector2] = [
+	Vector2(1170, 480), Vector2(1320, 790), Vector2(620, 800), Vector2(1560, 960), Vector2(940, 1250),
+	Vector2(1240, 1000), Vector2(1580, 570), Vector2(800, 530), Vector2(1760, 900),
+]
 
 # Alle Begegnungen im Dorf. Jede hat zwei Möglichkeiten: eine gute und eine böse.
+# Jeden Tag werden ZUFÄLLIG "begegnungen_pro_tag" davon ausgesucht und auf die "plaetze" verteilt.
+# Mit "fest": true bleibt eine Begegnung an ihrem "ort" (z.B. der Opfertisch vor dem Tempel).
+# "art" sagt, wie die Begegnung gemalt wird (siehe begegnung.gd).
 # "bekenntnis" ist der Satz, den man später vor dem Totengericht sagen muss.
 # "notiz" ist das, was Thot in sein Buch schreibt.
 var begegnungen_daten := [
@@ -71,7 +80,7 @@ var begegnungen_daten := [
 		],
 	},
 	{
-		"art": "tempel", "titel": "Opfertisch", "ort": Vector2(1960, 470),
+		"art": "tempel", "titel": "Opfertisch", "ort": Vector2(1960, 470), "fest": true,
 		"frage": "Vor dem Tempel liegen Brote und Früchte als Geschenk für die Götter. Dein Bauch knurrt …",
 		"bekenntnis": "Ich habe den Göttern nichts weggenommen.",
 		"optionen": [
@@ -80,7 +89,7 @@ var begegnungen_daten := [
 		],
 	},
 	{
-		"art": "kanal", "titel": "Wasserkanal", "ort": Vector2(415, 1290),
+		"art": "kanal", "titel": "Wasserkanal", "ort": Vector2(415, 1290), "fest": true,
 		"frage": "Das Nilwasser fließt durch einen Kanal zu allen Feldern. Mit dem Brett könntest du alles Wasser auf dein Feld lenken.",
 		"bekenntnis": "Ich habe niemandem das Wasser weggenommen.",
 		"optionen": [
@@ -107,6 +116,79 @@ var begegnungen_daten := [
 			{"text": "Sanft streicheln", "gut": true, "antwort": "Schnurrrr … Die Katze kuschelt sich an dich.", "notiz": "Du hast die Katze lieb gestreichelt."},
 		],
 	},
+	# ---------- Noch mehr Begegnungen (es kommen nicht alle an jedem Tag) ----------
+	{
+		"art": "kind", "titel": "Verlaufener Junge", "ort": Vector2.ZERO,
+		"frage": "Ein kleiner Junge steht ganz allein da. „Ich finde meine Mama nicht mehr …“",
+		"bekenntnis": "Ich habe niemanden allein gelassen.",
+		"optionen": [
+			{"text": "Mama suchen helfen", "gut": true, "antwort": "Ihr ruft zusammen, bis die Mama angerannt kommt. Sie umarmt euch beide!", "notiz": "Du hast dem verlaufenen Jungen geholfen."},
+			{"text": "„Selber schuld!“", "gut": false, "antwort": "Du gehst weiter. Der Junge setzt sich hin und weint.", "notiz": "Du hast den verlaufenen Jungen allein gelassen!"},
+		],
+	},
+	{
+		"art": "bettler", "titel": "Alte Frau mit Krügen", "ort": Vector2.ZERO,
+		"frage": "Eine alte Frau schleppt zwei schwere Wasserkrüge vom Nil. Sie keucht und muss dauernd anhalten.",
+		"bekenntnis": "Ich habe den Alten geholfen.",
+		"optionen": [
+			{"text": "Einen Krug tragen", "gut": true, "antwort": "„Was für ein liebes Kind!“ Die Frau schenkt dir eine Dattel.", "notiz": "Du hast der alten Frau tragen geholfen."},
+			{"text": "Sie nachmachen und lachen", "gut": false, "antwort": "Du keuchst und wackelst wie sie. Sie schaut dich traurig an.", "notiz": "Du hast die alte Frau ausgelacht!"},
+		],
+	},
+	{
+		"art": "markt", "titel": "Zu viel Wechselgeld", "ort": Vector2.ZERO,
+		"frage": "Du kaufst Brot. Der Bäcker gibt dir aus Versehen viel zu viel Kupfer zurück.",
+		"bekenntnis": "Ich habe nicht betrogen.",
+		"optionen": [
+			{"text": "Zurückgeben", "gut": true, "antwort": "„Oh! Danke, du bist ehrlich.“ Der Bäcker strahlt.", "notiz": "Du hast das falsche Wechselgeld zurückgegeben."},
+			{"text": "Schnell einstecken", "gut": false, "antwort": "Du rennst weg. Am Abend fehlt dem Bäcker Geld für sein Essen.", "notiz": "Du hast das falsche Wechselgeld behalten!"},
+		],
+	},
+	{
+		"art": "esel", "titel": "Esel in der Sonne", "ort": Vector2.ZERO,
+		"frage": "Ein Esel ist mitten in der heißen Sonne angebunden. Er ist ganz durstig.",
+		"bekenntnis": "Ich habe kein Tier leiden lassen.",
+		"optionen": [
+			{"text": "In den Schatten bringen", "gut": true, "antwort": "Im Schatten der Palme schnauft der Esel zufrieden. I-aah!", "notiz": "Du hast den Esel in den Schatten gebracht."},
+			{"text": "Mit Steinchen werfen", "gut": false, "antwort": "Der Esel zuckt zusammen und schreit.", "notiz": "Du hast den Esel mit Steinchen beworfen!"},
+		],
+	},
+	{
+		"art": "katze", "titel": "Hungrige Katze", "ort": Vector2.ZERO,
+		"frage": "Eine dünne Katze miaut dich an. Du hast einen gebratenen Fisch in der Hand.",
+		"bekenntnis": "Ich habe kein Tier hungern lassen.",
+		"optionen": [
+			{"text": "Ein Stück abgeben", "gut": true, "antwort": "Die Katze frisst und schnurrt laut. Bastet freut sich bestimmt!", "notiz": "Du hast deinen Fisch mit der Katze geteilt."},
+			{"text": "Katze wegscheuchen", "gut": false, "antwort": "„Hau ab!“ Die Katze huscht hungrig davon.", "notiz": "Du hast die hungrige Katze weggescheucht!"},
+		],
+	},
+	{
+		"art": "schreiber", "titel": "Gefundener Beutel", "ort": Vector2.ZERO,
+		"frage": "Im Sand liegt ein Lederbeutel voller Kupferringe. Daneben steht ein Schreiber, der Fundsachen sammelt.",
+		"bekenntnis": "Ich habe nichts behalten, was mir nicht gehört.",
+		"optionen": [
+			{"text": "Dem Schreiber geben", "gut": true, "antwort": "Der Schreiber notiert es. Später bekommt ein froher Fischer seinen Beutel zurück.", "notiz": "Du hast den gefundenen Beutel abgegeben."},
+			{"text": "Heimlich behalten", "gut": false, "antwort": "Du versteckst den Beutel unter deinem Gewand. Irgendwo sucht jemand verzweifelt …", "notiz": "Du hast einen fremden Beutel behalten!"},
+		],
+	},
+	{
+		"art": "tempel", "titel": "Tempel fegen", "ort": Vector2(1960, 470), "fest": true,
+		"frage": "Ein Priester fegt den Hof vor dem Tempel. „Puh, ist das viel Sand! Hilfst du mir?“",
+		"bekenntnis": "Ich habe den Göttern gerne gedient.",
+		"optionen": [
+			{"text": "Mitfegen", "gut": true, "antwort": "Zu zweit geht es schnell. Der Hof glänzt!", "notiz": "Du hast beim Tempelfegen geholfen."},
+			{"text": "Sand wieder hinkicken", "gut": false, "antwort": "Hihi! Der Priester seufzt und fängt von vorne an.", "notiz": "Du hast den Sand wieder in den Tempelhof gekickt!"},
+		],
+	},
+	{
+		"art": "kanal", "titel": "Ins Wasser gefallen", "ort": Vector2(415, 1290), "fest": true,
+		"frage": "Platsch! Ein Mädchen ist in den Kanal gefallen und strampelt. „Hilfe!“",
+		"bekenntnis": "Ich habe in der Not geholfen.",
+		"optionen": [
+			{"text": "Die Hand reichen", "gut": true, "antwort": "Du ziehst sie heraus. Klatschnass, aber gerettet!", "notiz": "Du hast das Mädchen aus dem Kanal gezogen."},
+			{"text": "Lachen und zuschauen", "gut": false, "antwort": "Zum Glück kommt ein Bauer und hilft ihr. Er schaut dich böse an.", "notiz": "Du hast gelacht, statt zu helfen!"},
+		],
+	},
 ]
 # ================================================================
 
@@ -121,14 +203,50 @@ var begegnungen := []   # pro Begegnung: {"daten": ..., "erledigt_von": [Namen]}
 var buch := {}          # Thots Buch: pro Name eine Liste mit Taten (jeder Raum hat sein eigenes)
 
 
+# Sucht die Begegnungen für heute aus. Die gleiche zufall_zahl ergibt immer die gleichen Begegnungen
+# (online bekommen so beide Spieler dasselbe Dorf). -1 = ganz zufällig.
+func _waehle_begegnungen(zufall_zahl: int) -> void:
+	var zufall := RandomNumberGenerator.new()
+	if zufall_zahl >= 0:
+		zufall.seed = zufall_zahl
+	else:
+		zufall.randomize()
+	var stapel := begegnungen_daten.duplicate()
+	var freie_plaetze := plaetze.duplicate()
+	_mischen(stapel, zufall)
+	_mischen(freie_plaetze, zufall)
+	var feste_orte := []
+	for d in stapel:
+		if begegnungen.size() >= begegnungen_pro_tag:
+			break
+		var neu: Dictionary = d.duplicate()
+		if d.get("fest", false):
+			if d["ort"] in feste_orte:
+				continue   # der Platz ist heute schon besetzt
+			feste_orte.append(d["ort"])
+		elif freie_plaetze.is_empty():
+			continue
+		else:
+			neu["ort"] = freie_plaetze.pop_back()
+		begegnungen.append({"daten": neu, "erledigt_von": []})
+
+
+func _mischen(liste: Array, zufall: RandomNumberGenerator) -> void:
+	for i in range(liste.size() - 1, 0, -1):
+		var j := zufall.randi_range(0, i)
+		var tausch = liste[i]
+		liste[i] = liste[j]
+		liste[j] = tausch
+
+
 # namen: wer mitspielt. Ohne Angabe nehmen wir die Namen aus Spiel.spieler.
-func _init(namen: Array = []) -> void:
+# zufall_zahl: welche Begegnungen es heute gibt (-1 = ganz zufällig)
+func _init(namen: Array = [], zufall_zahl := -1) -> void:
 	if namen.is_empty():
 		for s in Spiel.spieler:
 			namen.append(s["name"])
 	karte = KartenSkript.new()
-	for d in begegnungen_daten:
-		begegnungen.append({"daten": d, "erledigt_von": []})
+	_waehle_begegnungen(zufall_zahl)
 	for i in namen.size():
 		spieler.append({
 			"name": namen[i],

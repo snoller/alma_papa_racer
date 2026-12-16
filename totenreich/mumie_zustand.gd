@@ -39,13 +39,22 @@ var schritte := [
 		"text": "Das Totenbuch kommt mit in den Sarg.\nDarin stehen Zaubersprüche für die Reise durchs Totenreich."},
 ]
 
-var kanopen_frage := {
-	"frage": "Leber, Lunge, Magen und Darm kommen in die Krüge.\nAber EIN Teil bleibt im Körper. Welcher?",
-	"optionen": ["Die Leber", "Das Herz", "Die Lunge"],
-	"richtig": 1,
-	"falsch": "Nein! Das kommt in einen Krug. Überleg nochmal:\nWas braucht man noch beim Totengericht?",
-	"gut": "Genau! Das Herz bleibt drin.\nOhne Herz kann Anubis nichts wiegen!",
-}
+# Bei den Kanopenkrügen kommt eine dieser Fragen (zufällig). Die erste Antwort ist die richtige.
+var kanopen_fragen := [
+	{"frage": "Leber, Lunge, Magen und Darm kommen in die Krüge.\nAber EIN Teil bleibt im Körper. Welcher?",
+		"antworten": ["Das Herz", "Die Leber", "Die Lunge"],
+		"gut": "Genau! Das Herz bleibt drin.\nOhne Herz kann Anubis nichts wiegen!"},
+	{"frage": "Wie viele Kanopenkrüge braucht man?",
+		"antworten": ["Vier", "Zwei", "Zehn"],
+		"gut": "Richtig! Vier Krüge: für Leber, Lunge, Magen und Darm."},
+	{"frage": "Wer passt auf die Kanopenkrüge auf?",
+		"antworten": ["Die vier Söhne des Horus", "Die Krokodile vom Nil", "Der Pharao"],
+		"gut": "Genau! Amset, Hapi, Duamutef und Kebechsenuef. Ihre Köpfe sind die Deckel."},
+	{"frage": "Und wohin kommt das Gehirn?",
+		"antworten": ["Es wird weggeworfen", "In einen goldenen Krug", "Es bleibt im Kopf"],
+		"gut": "Iiih, ja! Die Ägypter dachten, man denkt mit dem Herzen. Das Gehirn brauchte man nicht."},
+]
+var kanopen_frage := {}   # die Frage für dieses Spiel (wird in _init() ausgesucht)
 # ================================================================
 
 const RAUM := Rect2(40, 110, 1200, 590)
@@ -78,9 +87,18 @@ func _init(namen: Array = []) -> void:
 		tische.append({"besitzer": namen[i], "schritt": 0, "trocknen": 0.0, "wickel": 0.0, "wickel_aktiv": false})
 	for k in tische.size():
 		hindernisse.append(tisch_rect(k))
+	_frage_auswuerfeln()
 	for ort in stationen.values():
 		hindernisse.append(Rect2(ort - Vector2(30, 20), Vector2(60, 40)))
 	hindernisse.append(Rect2(PRIESTER - Vector2(30, 40), Vector2(60, 60)))
+
+
+func _frage_auswuerfeln() -> void:
+	var f: Dictionary = kanopen_fragen.pick_random()
+	var optionen: Array = f["antworten"].duplicate()
+	optionen.shuffle()
+	kanopen_frage = {"frage": f["frage"], "optionen": optionen, "richtig": optionen.find(f["antworten"][0]),
+		"falsch": "Nein, das stimmt nicht. Versuch es nochmal!", "gut": f["gut"]}
 
 
 func tisch_rect(k: int) -> Rect2:

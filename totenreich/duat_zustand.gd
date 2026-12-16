@@ -17,12 +17,12 @@ var lauf_tempo := 260.0
 var krokodil_tempo := 1.0     # größer = schnellere Krokodile
 var apophis_tempo := 1.0      # größer = schnellere Schlange
 
-var waechter_frage := {
-	"frage": "HALT! Ich bin der Wächter des ersten Tores.\nNur wer meinen NAMEN kennt, darf hindurch. Wie heiße ich?",
-	"optionen": ["Der mit dem Messer", "Der nach hinten schaut", "Der das Feuer frisst"],
-	"richtig": 1,
-}
-var rolle_text := "Eine Seite aus eurem Totenbuch!\nDarauf steht: „Der Wächter des ersten Tores heißt: Der nach hinten schaut.“"
+# Der Wächter hat jedes Mal einen anderen Namen. Einer davon wird zufällig ausgesucht,
+# die anderen sind die falschen Antworten.
+var waechter_namen := ["Der nach hinten schaut", "Der mit dem Messer", "Der das Feuer frisst",
+	"Der Schlangenbeißer", "Der mit den Krokodilzähnen", "Der niemals schläft", "Der Donnerbrüller", "Der Schattenfresser"]
+var waechter_frage := {}
+var rolle_text := ""
 # ================================================================
 
 const RAUM := Rect2(40, 110, 1200, 590)
@@ -51,9 +51,24 @@ func _init(namen: Array = []) -> void:
 	if namen.is_empty():
 		for s in Spiel.spieler:
 			namen.append(s["name"])
+	_waechter_auswuerfeln()
 	for i in namen.size():
 		spieler.append({"name": namen[i], "position": _startpunkt(i), "richtung": Vector2.ZERO,
 			"dialog": {}, "angekommen": false, "schreck": 0.0, "naechste": ""})
+
+
+func _waechter_auswuerfeln() -> void:
+	var namen := waechter_namen.duplicate()
+	namen.shuffle()
+	var richtig: String = namen[0]
+	var optionen := [richtig, namen[1], namen[2]]
+	optionen.shuffle()
+	waechter_frage = {
+		"frage": "HALT! Ich bin der Wächter des ersten Tores.\nNur wer meinen NAMEN kennt, darf hindurch. Wie heiße ich?",
+		"optionen": optionen,
+		"richtig": optionen.find(richtig),
+	}
+	rolle_text = "Eine Seite aus eurem Totenbuch!\nDarauf steht: „Der Wächter des ersten Tores heißt: %s.“" % richtig
 
 
 func _startpunkt(i: int) -> Vector2:

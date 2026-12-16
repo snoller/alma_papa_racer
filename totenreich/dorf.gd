@@ -20,6 +20,7 @@ const WeltSkript := preload("res://dorf_welt.gd")
 const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
+const MinikarteSkript := preload("res://dorf_minikarte.gd")
 const MenuSkript := preload("res://spielmenu.gd")
 const ChatSkript := preload("res://chat.gd")
 
@@ -46,7 +47,7 @@ var chat = null  # der Chat (nur online)
 
 func _ready() -> void:
 	online = Netz.ist_online()
-	zustand = ZustandSkript.new()
+	zustand = ZustandSkript.new([], Netz.dorf_zufall if online else -1)
 	zustand.ereignis.connect(_bei_ereignis)
 	if online:
 		meine_plaetze = [Netz.mein_platz]
@@ -439,6 +440,15 @@ func _baue_anzeige() -> void:
 		if rechts_buendig:
 			abzeichen.position.x = links + breite - 16 - abzeichen.size.x
 		zaehler[i] = abzeichen
+
+		# Minikarte mit den Aufgaben, unter dem Zähler
+		var minikarte = MinikarteSkript.new()
+		minikarte.zustand = zustand
+		minikarte.nummer = i
+		ebene.add_child(minikarte)
+		minikarte.position = Vector2(links + 20, abzeichen.position.y + abzeichen.size.y + 16)
+		if rechts_buendig:
+			minikarte.position.x = links + breite - 20 - minikarte.size.x
 
 		var hinweis := _neues_label(24, Color(1, 0.92, 0.6))
 		hinweis.size = Vector2(breite, 40)

@@ -44,6 +44,7 @@ var mein_platz := -1
 var spiel_zustand = null   # Kopie des Zustands, die dorf.gd anzeigt
 var letzter_stand := {}
 var drehbuch := []
+var dorf_zufall := -1      # welche Begegnungen es im Dorf gibt (schickt der Server)
 var letzte_richtung := Vector2.ZERO
 var laufen_uhr := 0.0
 var _anfrage := {}         # was wir dem Server beim Verbinden sagen (Name, Figur, Raum)
@@ -174,13 +175,14 @@ func _server_starte_dorf(raum: Dictionary) -> void:
 	var namen: Array = raum["namen"]
 	if namen[0] == namen[1]:  # zwei gleiche Namen gehen nicht (Thot würde durcheinanderkommen)
 		namen[1] += " 2"
-	var zustand = ZustandSkript.new(namen.duplicate())
+	var zufall_zahl := randi() % 1000000   # welche Begegnungen es heute gibt (beide Spieler bekommen dieselben)
+	var zustand = ZustandSkript.new(namen.duplicate(), zufall_zahl)
 	zustand.ereignis.connect(_server_ereignis.bind(raum["code"]))
 	raum["zustand"] = zustand
 	raum["phase"] = "dorf"
 	_setze_status("Raum %s: Spiel beginnt (%s und %s)" % [raum["code"], namen[0], namen[1]])
 	for id in raum["plaetze"]:
-		starte_dorf.rpc_id(id, namen, raum["plaetze"][id])
+		starte_dorf.rpc_id(id, namen, raum["plaetze"][id], zufall_zahl)
 
 
 func _server_ereignis(art: String, daten: Dictionary, code: String) -> void:
@@ -445,7 +447,8 @@ func zurueck_zum_warten(text: String) -> void:
 
 
 @rpc("authority", "reliable")
-func starte_dorf(alle_namen: Array, platz: int) -> void:
+func starte_dorf(alle_namen: Array, platz: int, zufall_zahl: int) -> void:
+	dorf_zufall = zufall_zahl
 	for i in 2:
 		Spiel.spieler[i]["name"] = alle_namen[i]
 	mein_platz = platz
