@@ -8,7 +8,8 @@ extends Node
 #
 # Online-Spielen startet man normalerweise im Startbildschirm ("Online spielen").
 # Zum Testen geht es auch mit Startparametern (nach dem "--"):
-#   Server:  Godot --headless --path totenreich -- --server [--port 9080]
+#   Server:  Godot --headless --path totenreich -- --server [--port 9080] [--nur-lokal]
+#            (--nur-lokal: nur von diesem Rechner erreichbar, z.B. hinter nginx)
 #   Spieler: Godot --path totenreich -- --verbinden ws://localhost:9080 --name Alma [--figur 1|2]
 #            dazu einer von: --neuer-raum | --beitreten CODE | --raum CODE (beitreten oder anlegen)
 #
@@ -18,6 +19,7 @@ const ZustandSkript := preload("res://dorf_zustand.gd")
 const AblaufSkript := preload("res://gericht_ablauf.gd")
 const STANDARD_PORT := 9080
 const WEB_SERVER_PFAD := "/netz"   # im Browser: wss://<diese Seite>/netz (nginx leitet weiter)
+const MAX_RAEUME := 30            # mehr Räume gleichzeitig lässt der Server nicht zu
 const SENDE_TAKT := 0.05           # so oft schickt der Server den Stand (20 Mal pro Sekunde)
 const CODE_WOERTER := ["NIL", "RA", "IBIS", "KATZE", "ANKH", "SPHINX", "LOTUS", "HORUS", "MUMIE", "OASE", "TEMPEL", "FALKE"]
 
@@ -52,7 +54,7 @@ func _ready() -> void:
 
 	var args := OS.get_cmdline_user_args()
 	if "--server" in args:
-		_starte_server(int(_wert(args, "--port", str(STANDARD_PORT))))
+		_starte_server(int(_wert(args, "--port", str(STANDARD_PORT))), "127.0.0.1" if "--nur-lokal" in args else "*")
 	elif "--verbinden" in args:
 		var aktion := "neu"
 		var code := ""
@@ -97,10 +99,10 @@ func _setze_status(text: String) -> void:
 #  SERVER
 # =================================================================
 
-func _starte_server(port: int) -> void:
+func _starte_server(port: int, adresse := "*") -> void:
 	modus = "server"
 	var peer := WebSocketMultiplayerPeer.new()
-	if peer.create_server(port) != OK:
+	if peer.create_server(port, adresse) != OK:
 		_setze_status("Server konnte nicht starten (Port %d belegt?)" % port)
 		return
 	multiplayer.multiplayer_peer = peer
@@ -232,6 +234,9 @@ func hallo(name: String, wunsch_figur: int, aktion: String, code: String) -> voi
 		return
 	code = code.strip_edges().to_upper()
 	var raum: Dictionary
+	if not raeume.has(code) and raeume.size() >= MAX_RAEUME:
+		fehler.rpc_id(id, "Der Server ist gerade voll.\nBitte später nochmal versuchen.")
+		return
 	if aktion == "neu":
 		raum = _neuer_raum(_neuer_code())
 	elif raeume.has(code):

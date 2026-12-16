@@ -1,0 +1,18 @@
+# Spielserver fürs Online-Spielen (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-spielserver.sh nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9080; nginx reicht wss://totenreich.no-net.de/netz dorthin durch.
+#
+#   systemctl --user status totenreich-spielserver
+#   journalctl --user -u totenreich-spielserver -f
+
+[Unit]
+Description=Totenreich Spielserver (Godot ohne Grafik)
+After=network.target
+
+[Service]
+ExecStart=/home/snoller/godot/Godot_v4.3-stable_linux.x86_64 --headless --path /home/snoller/projects/alma_papa_racer/totenreich -- --server --port 9080 --nur-lokal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

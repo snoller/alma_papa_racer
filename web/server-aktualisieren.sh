@@ -3,6 +3,8 @@
 #   */3 * * * * /home/snoller/projects/alma_papa_racer/web/server-aktualisieren.sh
 # Gibt es auf GitHub (main) etwas Neues, wird gepullt und die Browser-Version neu gebaut.
 # Schlägt der Build fehl, bleibt die alte Version online. Log: ~/godot/totenreich-deploy.log
+# Hat sich das Spiel geändert, wird danach auch der Spielserver (Online-Spielen) neu gestartet,
+# damit Browser-Version und Server zusammenpassen. Laufende Online-Spiele werden dabei beendet.
 #
 # Alles steht in einem { }-Block: bash liest ihn komplett ein, bevor er läuft.
 # So stört es nicht, wenn "git pull" dieses Skript selbst verändert.
@@ -28,6 +30,7 @@ if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && [ -f "$ZIEL/i
     exit 0
 fi
 
+VORHER=$(git rev-parse HEAD)
 if ! git merge -q --ff-only origin/main; then
     log "FEHLER: git merge --ff-only nicht möglich (lokale Änderungen auf dem Server?)"
     exit 1
@@ -54,5 +57,15 @@ rm -rf "$ALT"
 mv "$NEU" "$ZIEL"
 rm -rf "$ALT"
 log "Online: $VERSION"
+
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"   # nötig für systemctl --user aus dem Cronjob
+if git diff --name-only "$VORHER" HEAD -- totenreich | grep -q . \
+    && systemctl --user cat totenreich-spielserver > /dev/null 2>&1; then
+    if systemctl --user restart totenreich-spielserver; then
+        log "Spielserver neu gestartet"
+    else
+        log "FEHLER: Spielserver-Neustart fehlgeschlagen"
+    fi
+fi
 exit 0
 }

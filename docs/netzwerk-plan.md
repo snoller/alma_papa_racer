@@ -64,5 +64,14 @@ Damit neue Szenen (Mumifizierung, Duat, …) später ohne großen Umbau online f
      Fehlermeldungen bei vollem Raum oder falschem Code, leere Räume werden geschlossen.
    - Jeder Raum hat sein eigenes Thot-Buch (`dorf_zustand.buch`).
    - Wartebildschirm zeigt den Code, mit Esc zurück ins Menü.
-4. **Auf den Server:** Godot-Server als Dienst, nginx-WebSocket-Weiterleitung, Passwortschutz beachten.
+4. **Auf den Server** (vorbereitet 16.12.2026, Einrichtung steht aus):
+   - `web/totenreich-spielserver.service`: systemd-Benutzerdienst, Godot 4.3 ohne Grafik,
+     nur auf 127.0.0.1:9080 (`--nur-lokal`), startet bei Absturz neu.
+   - `web/nginx-totenreich-site.conf`: `location /netz` leitet den WebSocket weiter.
+     Ohne Basic-Auth, weil Browser sie bei WebSockets nicht zuverlässig mitschicken.
+     Schutz: Raum-Codes, höchstens 30 Räume, Server nur über nginx erreichbar.
+   - `web/setup-spielserver.sh`: einmalig `sudo bash web/setup-spielserver.sh` auf dem Server
+     (Dienst einrichten, nginx neu laden, WebSocket-Handshake testen).
+   - `web/server-aktualisieren.sh` startet den Spielserver nach einem neuen Build neu,
+     wenn sich etwas in `totenreich/` geändert hat.
 5. **Feinschliff:** Bewegung der anderen Figur glätten, Verbindungsabbruch und Wiederverbinden.
