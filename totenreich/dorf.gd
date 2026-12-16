@@ -55,7 +55,7 @@ func _ready() -> void:
 		if not Netz.letzter_stand.is_empty():
 			Netz.wende_an(zustand, Netz.letzter_stand)
 	else:
-		meine_plaetze = range(Spiel.spieler.size())
+		meine_plaetze = range(Spiel.anzahl)
 	_baue_bildschirm()
 	_setze_figuren()
 	_baue_anzeige()
@@ -68,10 +68,14 @@ func _ready() -> void:
 		add_child(chat)
 		chat.nachricht.connect(func(platz, text): figuren[platz].sage(text))
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\n%s\n[Leertaste / A] Los geht's      [Esc] Menü" % _steuerung_text()
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\n%s\n\n%s\n[Leertaste / A] Los geht's      [Esc] Menü" % [
+		"Wenn du fertig bist, geh nach Hause schlafen." if Spiel.anzahl == 1 else "Wenn ihr fertig seid, geht nach Hause schlafen.",
+		_steuerung_text()]
 
 
 func _steuerung_text() -> String:
+	if Spiel.anzahl == 1:
+		return "Laufen: WASD / Pfeile / Stick   Sprechen: E / Enter / A"
 	if online:
 		return "Laufen: WASD / Pfeile / Stick   Sprechen: E / Enter / A\nSchubsen: Q / X   Chat: T / Y"
 	return "Schubsen: %s [Q], %s [Shift rechts], Controller [X]" % [
@@ -82,10 +86,12 @@ func _steuerung_text() -> String:
 
 # Welche Tasten-Sätze steuern welchen Spieler? [Tasten-Satz, Spieler-Platz]
 # An einem Rechner: Satz 0 -> Spieler 0, Satz 1 -> Spieler 1.
-# Online: beide Sätze (und jeder Controller) steuern die eigene Figur.
+# Online und alleine: beide Sätze (und jeder Controller) steuern die eigene Figur.
 func _eingaben() -> Array:
 	if online:
 		return [[0, Netz.mein_platz], [1, Netz.mein_platz]]
+	if Spiel.anzahl == 1:
+		return [[0, 0], [1, 0]]
 	return [[0, 0], [1, 1]]
 
 
@@ -125,8 +131,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if gesperrt:  # an einem Rechner: Pause
 		return
-	for i in Spiel.spieler.size():
-		zustand.befehl(i, "laufen", _richtung(i))
+	if Spiel.anzahl == 1:   # alleine: alle Tasten und Controller steuern die eine Figur
+		zustand.befehl(0, "laufen", (_richtung(0) + _richtung(1)).limit_length(1.0))
+	else:
+		for i in Spiel.anzahl:
+			zustand.befehl(i, "laufen", _richtung(i))
 	zustand.schritt(delta)  # an einem Rechner sind wir selbst der Chef
 
 
@@ -228,8 +237,8 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			Touch.verstecke_wahl()
 			_zeige_abend(daten["eingeschlafen"])
 		"weiter":
-			gross_text.text = _nacht_text() + "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
-			Spiel.sprich(_nacht_text() + " Ihre Reise ins Totenreich beginnt.")
+			gross_text.text = _nacht_text() + "\n\nDie Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
+			Spiel.sprich(_nacht_text() + " Die Reise ins Totenreich beginnt.")
 		"zum_gericht":
 			Spiel.still()
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
@@ -287,7 +296,7 @@ func _zeige_abend(eingeschlafen: bool) -> void:
 	var blende := create_tween()
 	blende.tween_property(schwarz, "color:a", 0.8, 4.0)
 	if eingeschlafen:
-		gross_text.text = "Müde vom langen Tag legten sich\n%s schlafen …" % " und ".join(namen)
+		gross_text.text = "Müde vom langen Tag %s sich\n%s schlafen …" % ["legte" if namen.size() == 1 else "legten", " und ".join(namen)]
 	else:
 		gross_text.text = "Die Sonne geht unter über dem Nil …"
 	await get_tree().create_timer(3.0).timeout
@@ -299,6 +308,8 @@ func _nacht_text() -> String:
 	var namen := PackedStringArray()
 	for s in zustand.spieler:
 		namen.append(s["name"])
+	if namen.size() == 1:
+		return "In dieser Nacht schlief %s ein\nund wachte nicht mehr auf." % namen[0]
 	return "In dieser Nacht schliefen %s ein\nund wachten nicht mehr auf." % " und ".join(namen)
 
 
@@ -396,7 +407,7 @@ func _baue_bildschirm() -> void:
 
 
 func _setze_figuren() -> void:
-	for i in Spiel.spieler.size():
+	for i in Spiel.anzahl:
 		var info: Dictionary = Spiel.spieler[i]
 		var f = FigurSkript.new()
 		f.zustand = zustand

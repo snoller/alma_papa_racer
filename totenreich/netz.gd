@@ -344,6 +344,7 @@ func chat(text: String) -> void:
 func verbinde(adresse: String, name: String, figur: int, aktion: String, code: String) -> void:
 	trennen()
 	modus = "client"
+	Spiel.anzahl = 2   # online spielt man immer zu zweit
 	mein_name = name
 	raum_code = ""
 	_anfrage = {"name": name, "figur": figur, "aktion": aktion, "code": code}

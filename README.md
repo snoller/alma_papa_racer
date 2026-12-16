@@ -15,6 +15,13 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 
 Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordner auswählen, dann **F5**.
 
+## Spielarten
+
+- **Alleine spielen:** eine Figur im Vollbild; alle Tasten und jeder Controller steuern sie.
+  In der Duat rastet jede Hebel-Platte ein paar Sekunden ein, damit man das Tor allein öffnen kann.
+- **Zu zweit an einem Rechner:** Split Screen.
+- **Online spielen:** zu zweit über den Server, mit Raum-Code.
+
 ## Steuerung (Totenreich)
 
 | | Laufen | Sprechen / Weiter | Entscheiden | Schubsen |

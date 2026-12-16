@@ -9,7 +9,7 @@ const Zeichnen := preload("res://zeichnen.gd")
 #  HIER DARFST DU AUSPROBIEREN!
 # ================================================================
 var titel_text := "Die Reise ins Totenreich"
-var untertitel := "Ein ägyptisches Abenteuer für zwei"
+var untertitel := "Ein Abenteuer im alten Ägypten"
 # Namensvorschläge für den Controller (mit dem Steuerkreuz durchblättern)
 var namens_vorschlaege := [
 	"Alma", "Papa", "Nefertari", "Ramses", "Kleopatra", "Imhotep",
@@ -114,8 +114,9 @@ func _input(event: InputEvent) -> void:
 		# Controller: jeder Controller bedient seine eigene Karte
 		if not (event is InputEventJoypadButton and event.pressed):
 			return
-		for i in Spiel.spieler.size():
-			if event.device != Spiel.spieler[i]["controller"]:
+		for i in Spiel.anzahl:
+			# alleine darf jeder Controller die eine Karte bedienen
+			if Spiel.anzahl > 1 and event.device != Spiel.spieler[i]["controller"]:
 				continue
 			match event.button_index:
 				JOY_BUTTON_DPAD_LEFT:
@@ -357,8 +358,16 @@ func _baue_namenswahl() -> void:
 	ebene.add_child(schwarz)
 
 
-func _zeige_namenswahl() -> void:
+# anzahl: 1 = alleine, 2 = zu zweit an einem Rechner
+func _zeige_namenswahl(anzahl := 2) -> void:
 	phase = "namen"
+	Spiel.anzahl = anzahl
+	for i in felder.size():
+		var karte: Control = felder[i].get_parent()
+		karte.visible = i < anzahl
+		karte.position.x = 400.0 if anzahl == 1 else 110.0 + i * 580.0   # alleine: Karte in die Mitte
+		if bereit[i]:
+			_setze_bereit(i, false)
 	menu_ebene.visible = false
 	Spiel.ton("sprechen")
 	namen_ebene.visible = true
@@ -378,16 +387,19 @@ func _baue_menu() -> void:
 	menu_ebene.visible = false
 	ebene.add_child(menu_ebene)
 
-	var lokal := _menu_knopf("An einem Rechner spielen", Vector2(390, 400), Vector2(500, 74), 30)
-	lokal.pressed.connect(_zeige_namenswahl)
+	var alleine := _menu_knopf("Alleine spielen", Vector2(390, 365), Vector2(500, 68), 30)
+	alleine.pressed.connect(_zeige_namenswahl.bind(1))
+	menu_ebene.add_child(alleine)
+	erster_menu_knopf = alleine
+	var lokal := _menu_knopf("Zu zweit an einem Rechner", Vector2(390, 445), Vector2(500, 68), 30)
+	lokal.pressed.connect(_zeige_namenswahl.bind(2))
 	menu_ebene.add_child(lokal)
-	erster_menu_knopf = lokal
-	var online := _menu_knopf("Online spielen", Vector2(390, 492), Vector2(500, 74), 30)
+	var online := _menu_knopf("Online spielen (zu zweit)", Vector2(390, 525), Vector2(500, 68), 30)
 	online.pressed.connect(_zeige_online)
 	menu_ebene.add_child(online)
 	var hilfe := _neues_label("Pfeiltasten / Steuerkreuz und Enter / A", 18, Color(1, 1, 1, 0.75))
 	hilfe.size = Vector2(1280, 30)
-	hilfe.position = Vector2(0, 590)
+	hilfe.position = Vector2(0, 606)
 	menu_ebene.add_child(hilfe)
 
 
@@ -607,18 +619,18 @@ func _setze_bereit(i: int, wert: bool) -> void:
 	if wert:
 		Spiel.ton("gut")
 		# Weiter zum nächsten Feld, das noch nicht fertig ist
-		for j in felder.size():
+		for j in Spiel.anzahl:
 			if not bereit[j]:
 				felder[j].grab_focus()
 				felder[j].caret_column = felder[j].text.length()
 				break
-	if not bereit.has(false):
+	if not bereit.slice(0, Spiel.anzahl).has(false):
 		_los()
 
 
 func _los() -> void:
 	phase = "los"
-	for i in felder.size():
+	for i in Spiel.anzahl:
 		var name: String = felder[i].text.strip_edges()
 		if name.is_empty():
 			name = "Spieler %d" % (i + 1)

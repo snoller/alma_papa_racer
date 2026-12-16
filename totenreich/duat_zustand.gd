@@ -16,6 +16,7 @@ const Bewegung := preload("res://bewegung.gd")
 var lauf_tempo := 260.0
 var krokodil_tempo := 1.0     # größer = schnellere Krokodile
 var apophis_tempo := 1.0      # größer = schnellere Schlange
+var einrasten := 4.0          # alleine: so viele Sekunden bleibt eine Hebel-Platte unten
 
 # Der Wächter hat jedes Mal einen anderen Namen. Einer davon wird zufällig ausgesucht,
 # die anderen sind die falschen Antworten.
@@ -44,12 +45,13 @@ var raum := 0
 var tor_offen := false
 var rolle_gefunden := false
 var platten := [false, false]
+var platten_zeit := [0.0, 0.0]   # alleine: wie lange eine Platte noch eingerastet ist
 var spieler := []
 
 
 func _init(namen: Array = []) -> void:
 	if namen.is_empty():
-		for s in Spiel.spieler:
+		for s in Spiel.mitspieler():
 			namen.append(s["name"])
 	_waechter_auswuerfeln()
 	for i in namen.size():
@@ -162,10 +164,16 @@ func schritt(delta: float) -> void:
 			ereignis.emit("angekommen", {"spieler": nummer})
 	if raum == 2 and not tor_offen:
 		for k in 2:
-			platten[k] = false
+			var drauf := false
 			for s in spieler:
 				if not s["angekommen"] and s["position"].distance_to(PLATTEN[k]) < 50.0:
-					platten[k] = true
+					drauf = true
+			# Zu zweit muss man gleichzeitig drauf stehen. Alleine rastet die Platte kurz ein.
+			if drauf and spieler.size() == 1:
+				platten_zeit[k] = einrasten
+			else:
+				platten_zeit[k] = maxf(platten_zeit[k] - delta, 0.0)
+			platten[k] = drauf or platten_zeit[k] > 0.0
 		if platten[0] and platten[1]:
 			tor_offen = true
 			ereignis.emit("tor_auf", {"text": "Rumpel, rumpel … Beide Hebel sind unten. Das Tor geht auf!"})
@@ -184,6 +192,7 @@ func _naechster_raum() -> void:
 	raum += 1
 	tor_offen = false
 	platten = [false, false]
+	platten_zeit = [0.0, 0.0]
 	for i in spieler.size():
 		spieler[i]["angekommen"] = false
 		spieler[i]["position"] = _startpunkt(i)

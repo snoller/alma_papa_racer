@@ -55,8 +55,8 @@ func _ready() -> void:
 		if not Netz.letzter_stand.is_empty():
 			zustand.wende_an(Netz.letzter_stand)
 	else:
-		meine_plaetze = range(Spiel.spieler.size())
-	for i in Spiel.spieler.size():
+		meine_plaetze = range(Spiel.anzahl)
+	for i in Spiel.anzahl:
 		var f = BaSkript.new()
 		f.zustand = zustand
 		f.nummer = i
@@ -92,6 +92,8 @@ func zeige_meldung(text: String, sekunden := 4.0) -> void:
 func _eingaben() -> Array:
 	if online:
 		return [[0, Netz.mein_platz], [1, Netz.mein_platz]]
+	if Spiel.anzahl == 1:   # alleine: alle Tasten und Controller steuern die eine Figur
+		return [[0, 0], [1, 0]]
 	return [[0, 0], [1, 1]]
 
 
@@ -135,8 +137,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if gesperrt:
 		return
-	for i in Spiel.spieler.size():
-		zustand.befehl(i, "laufen", _richtung(i))
+	if Spiel.anzahl == 1:
+		zustand.befehl(0, "laufen", (_richtung(0) + _richtung(1)).limit_length(1.0))
+	else:
+		for i in Spiel.anzahl:
+			zustand.befehl(i, "laufen", _richtung(i))
 	zustand.schritt(delta)
 
 

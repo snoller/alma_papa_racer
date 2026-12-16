@@ -49,6 +49,8 @@ func _hinweis(i: int) -> String:
 		"waechter":
 			return "[%s] Mit dem Wächter sprechen" % taste
 	if zustand.raum == 2 and not zustand.tor_offen:
+		if zustand.spieler.size() == 1:
+			return "Lauf schnell von einer Hebel-Platte zur anderen! Jede bleibt kurz unten."
 		return "Stellt euch GLEICHZEITIG auf die beiden Hebel-Platten!"
 	if zustand.tor_offen or zustand.raum == 1:
 		return "Weiter nach rechts!"
@@ -78,8 +80,12 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			Spiel.ton("gut")
 		"alles_fertig":
 			Spiel.ton("fanfare")
-			zeige_gross("Geschafft!\n\nDie Sonnenbarke des Ra holt euch ab\nund bringt euch zur Halle der zwei Wahrheiten.\n\nDort wird euer Herz gewogen …\n\n[Leertaste / A] Weiter", 0.5)
-			Spiel.sprich("Geschafft! Die Sonnenbarke des Ra bringt euch zur Halle der zwei Wahrheiten. Dort wird euer Herz gewogen.", "ra")
+			if zustand.spieler.size() == 1:
+				zeige_gross("Geschafft!\n\nDie Sonnenbarke des Ra holt dich ab\nund bringt dich zur Halle der zwei Wahrheiten.\n\nDort wird dein Herz gewogen …\n\n[Leertaste / A] Weiter", 0.5)
+				Spiel.sprich("Geschafft! Die Sonnenbarke des Ra bringt dich zur Halle der zwei Wahrheiten. Dort wird dein Herz gewogen.", "ra")
+			else:
+				zeige_gross("Geschafft!\n\nDie Sonnenbarke des Ra holt euch ab\nund bringt euch zur Halle der zwei Wahrheiten.\n\nDort wird euer Herz gewogen …\n\n[Leertaste / A] Weiter", 0.5)
+				Spiel.sprich("Geschafft! Die Sonnenbarke des Ra bringt euch zur Halle der zwei Wahrheiten. Dort wird euer Herz gewogen.", "ra")
 
 
 func _raum_ansage() -> void:
@@ -88,6 +94,10 @@ func _raum_ansage() -> void:
 		"Fliegt über den See der Krokodile. Lasst euch nicht schnappen!",
 		"Die Riesenschlange Apophis! Und ein Tor, das sich nur zu zweit öffnen lässt.",
 	]
+	if zustand.spieler.size() == 1:
+		texte = ["Der Wächter lässt nur durch, wer seinen Namen kennt.",
+			"Flieg über den See der Krokodile. Lass dich nicht schnappen!",
+			"Die Riesenschlange Apophis! Und ein Tor mit zwei Hebeln. Sei schnell!"]
 	zeige_meldung("%s\n%s" % [zustand.ORTE[zustand.raum], texte[zustand.raum]], 6.0)
 	Spiel.sprich(texte[zustand.raum], "erzaehler")
 

@@ -86,7 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ablauf() -> void:
 	var namen := []
-	for s in Spiel.spieler:
+	for s in Spiel.mitspieler():
 		namen.append(s["name"])
 	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen)
 	if Netz.ist_online():  # online schreibt der Server das Drehbuch

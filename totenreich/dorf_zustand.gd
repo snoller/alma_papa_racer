@@ -243,7 +243,7 @@ func _mischen(liste: Array, zufall: RandomNumberGenerator) -> void:
 # zufall_zahl: welche Begegnungen es heute gibt (-1 = ganz zufällig)
 func _init(namen: Array = [], zufall_zahl := -1) -> void:
 	if namen.is_empty():
-		for s in Spiel.spieler:
+		for s in Spiel.mitspieler():
 			namen.append(s["name"])
 	karte = KartenSkript.new()
 	_waehle_begegnungen(zufall_zahl)

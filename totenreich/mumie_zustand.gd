@@ -77,7 +77,7 @@ var hindernisse := []
 
 func _init(namen: Array = []) -> void:
 	if namen.is_empty():
-		for s in Spiel.spieler:
+		for s in Spiel.mitspieler():
 			namen.append(s["name"])
 	for i in namen.size():
 		spieler.append({

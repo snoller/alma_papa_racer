@@ -41,6 +41,15 @@ var musik_lautstaerke := -10.0   # in Dezibel: 0 = laut, -20 = leise
 var effekt_lautstaerke := -2.0
 # ================================================================
 
+# Wie viele spielen mit? 1 = alleine, 2 = zu zweit (an einem Rechner oder online)
+var anzahl := 2
+
+
+# Die Spieler, die gerade mitspielen (alleine nur der erste)
+func mitspieler() -> Array:
+	return spieler.slice(0, anzahl)
+
+
 # Thots Buch (wird beim Gang ins Totengericht vom Spielzustand hier abgelegt)
 var buch := {}
 var intro_gesehen := false   # Start-Animation nur beim ersten Mal ganz zeigen
