@@ -3,7 +3,12 @@
 Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 
 - **totenreich/**: Die Reise ins ägyptische Totenreich. Koop für zwei, Split Screen.
-  Level 0: ein Tag im Dorf am Nil (gute und böse Taten), dann das Totengericht (Herz gegen Feder).
+  Level 0: ein Tag im Dorf am Nil (gute und böse Taten).
+  Level 1: das Haus der Schönheit (Mumifizierung). Als Ba-Seelen bringt ihr die Dinge in der richtigen Reihenfolge zu den Tischen.
+  Level 2: die Duat (Unterwelt): Torwächter, Krokodilsee und die Riesenschlange Apophis.
+  Zum Schluss das Totengericht (Herz gegen Feder).
+  Die Texte werden vorgelesen (Sprachausgabe; im Spielmenü abschaltbar).
+  Zum Ausprobieren direkt in ein Level: `godot --path totenreich -- --level mumie` (oder `duat`).
 - **racer/**: Rennspiel von oben, Alma gegen Papa, Split Screen.
 
 ## Starten

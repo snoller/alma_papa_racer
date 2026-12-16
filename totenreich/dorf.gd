@@ -228,9 +228,11 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			_zeige_abend(daten["eingeschlafen"])
 		"weiter":
 			gross_text.text = _nacht_text() + "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
+			Spiel.sprich(_nacht_text() + " Ihre Reise ins Totenreich beginnt.")
 		"zum_gericht":
+			Spiel.still()
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
-			get_tree().change_scene_to_file("res://wiegen.tscn")
+			get_tree().change_scene_to_file("res://mumie.tscn")
 
 
 # Wen steuert die Touch-Steuerung? Online die eigene Figur, an einem Rechner Spieler 1.
@@ -310,12 +312,14 @@ func _zeige_frage(i: int) -> void:
 	dialog_labels[i].text = text
 	_platziere_dialog(i)
 	dialog_labels[i].visible = true
+	Spiel.sprich(b["frage"], "kind" if b["art"] == "kind" else "erzaehler")
 
 
 func _zeige_antwort(i: int) -> void:
 	var dialog: Dictionary = zustand.spieler[i]["dialog"]
 	var wahl: Dictionary = zustand.begegnungen[dialog["begegnung"]]["daten"]["optionen"][dialog["wahl"]]
 	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], _knopf(i, "aktion")]
+	Spiel.sprich(wahl["antwort"])
 	_platziere_dialog(i)
 
 

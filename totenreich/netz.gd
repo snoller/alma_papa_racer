@@ -17,6 +17,9 @@ extends Node
 
 const ZustandSkript := preload("res://dorf_zustand.gd")
 const AblaufSkript := preload("res://gericht_ablauf.gd")
+# Die Level nach dem Dorf, in dieser Reihenfolge. Danach kommt das Totengericht.
+const LEVEL := {"mumie": preload("res://mumie_zustand.gd"), "duat": preload("res://duat_zustand.gd")}
+const LEVEL_FOLGE := ["dorf", "mumie", "duat", "gericht"]
 const STANDARD_PORT := 9080
 const WEB_SERVER_PFAD := "/netz"   # im Browser: wss://<diese Seite>/netz (nginx leitet weiter)
 const MAX_RAEUME := 30            # mehr Räume gleichzeitig lässt der Server nicht zu
@@ -157,7 +160,7 @@ func _physics_process(delta: float) -> void:
 	if modus != "server":
 		return
 	for raum in raeume.values():
-		if raum["phase"] != "dorf" or raum["zustand"] == null:
+		if not raum["phase"] in LEVEL_FOLGE or raum["phase"] == "gericht" or raum["zustand"] == null:
 			continue
 		raum["zustand"].schritt(delta)
 		raum["sende_uhr"] += delta
@@ -184,8 +187,12 @@ func _server_ereignis(art: String, daten: Dictionary, code: String) -> void:
 	if not raeume.has(code):
 		return
 	var raum: Dictionary = raeume[code]
-	if art == "zum_gericht":
-		_server_starte_gericht(raum)
+	if art == "zum_gericht":   # das Dorf ist vorbei
+		raum["buch"] = raum["zustand"].buch
+		_server_naechstes_level(raum)
+		return
+	if art == "level_fertig":
+		_server_naechstes_level(raum)
 		return
 	var stand_jetzt := _stand_von(raum["zustand"])  # Stand mitschicken, damit die Anzeige passt
 	_an_raum(raum, func(id): ereignis.rpc_id(id, art, daten, stand_jetzt))
@@ -193,7 +200,8 @@ func _server_ereignis(art: String, daten: Dictionary, code: String) -> void:
 
 func _server_starte_gericht(raum: Dictionary) -> void:
 	raum["phase"] = "gericht"
-	var neues_drehbuch: Array = AblaufSkript.new().erstelle(raum["zustand"].buch, raum["namen"])
+	raum["zustand"] = null
+	var neues_drehbuch: Array = AblaufSkript.new().erstelle(raum.get("buch", {}), raum["namen"])
 	var dauer := 0.0
 	for schritt in neues_drehbuch:
 		dauer += float(schritt["dauer"])
@@ -202,8 +210,23 @@ func _server_starte_gericht(raum: Dictionary) -> void:
 	_an_raum(raum, func(id): starte_gericht.rpc_id(id, neues_drehbuch))
 
 
+func _server_naechstes_level(raum: Dictionary) -> void:
+	var naechstes: String = LEVEL_FOLGE[LEVEL_FOLGE.find(raum["phase"]) + 1]
+	if naechstes == "gericht":
+		_server_starte_gericht(raum)
+		return
+	var zustand = LEVEL[naechstes].new(raum["namen"].duplicate())
+	zustand.ereignis.connect(_server_ereignis.bind(raum["code"]))
+	raum["zustand"] = zustand
+	raum["phase"] = naechstes
+	_setze_status("Raum %s: %s" % [raum["code"], naechstes])
+	_an_raum(raum, func(id): starte_level.rpc_id(id, naechstes))
+
+
 # Der Stand: alles, was die Anzeige wissen muss
 func _stand_von(z) -> Dictionary:
+	if z.has_method("stand"):
+		return z.stand()
 	var spieler := []
 	for s in z.spieler:
 		spieler.append({
@@ -275,7 +298,7 @@ func befehl(was: String, wert = null) -> void:
 	if raum.is_empty():
 		return
 	var platz: int = raum["plaetze"][multiplayer.get_remote_sender_id()]
-	if raum["phase"] == "dorf":
+	if raum["phase"] in ["dorf", "mumie", "duat"] and raum["zustand"] != null:
 		raum["zustand"].befehl(platz, was, wert)
 	elif raum["phase"] == "gericht" and was == "start" and Time.get_ticks_msec() / 1000.0 >= raum["gericht_ende"]:
 		_server_starte_dorf(raum)   # "Nochmal leben"
@@ -286,7 +309,7 @@ func laufen(richtung: Vector2) -> void:
 	if modus != "server":
 		return
 	var raum := _raum_des_absenders()
-	if raum.is_empty() or raum["phase"] != "dorf":
+	if raum.is_empty() or not raum["phase"] in ["dorf", "mumie", "duat"] or raum["zustand"] == null:
 		return
 	raum["zustand"].befehl(raum["plaetze"][multiplayer.get_remote_sender_id()], "laufen", richtung)
 
@@ -373,6 +396,9 @@ func sende_laufen(richtung: Vector2, delta: float) -> void:
 
 
 func wende_an(z, daten: Dictionary) -> void:
+	if z.has_method("wende_an"):
+		z.wende_an(daten)
+		return
 	z.zeit = daten["zeit"]
 	z.phase = daten["phase"]
 	for i in daten["spieler"].size():
@@ -441,6 +467,14 @@ func ereignis(art: String, daten: Dictionary, aktueller_stand: Dictionary) -> vo
 		return
 	wende_an(spiel_zustand, aktueller_stand)
 	spiel_zustand.ereignis.emit(art, daten)
+
+
+@rpc("authority", "reliable")
+func starte_level(name: String) -> void:
+	letzter_stand = {}
+	spiel_zustand = null
+	Spiel.still()
+	get_tree().change_scene_to_file("res://%s.tscn" % name)
 
 
 @rpc("authority", "reliable")

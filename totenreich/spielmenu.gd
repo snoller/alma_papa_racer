@@ -8,6 +8,7 @@ signal geschlossen
 var offen := false
 var musik_knopf: Button
 var toene_knopf: Button
+var stimmen_knopf: Button
 var erster_knopf: Button
 var flaeche: Control
 
@@ -31,7 +32,7 @@ func _ready() -> void:
 	stil.set_border_width_all(5)
 	stil.set_corner_radius_all(20)
 	kasten.add_theme_stylebox_override("panel", stil)
-	var hoehe := 420.0 if OS.has_feature("web") else 500.0
+	var hoehe := 500.0 if OS.has_feature("web") else 580.0
 	kasten.size = Vector2(460, hoehe)
 	kasten.position = Vector2((1280 - 460) / 2.0, (720 - hoehe) / 2.0)
 	flaeche.add_child(kasten)
@@ -51,6 +52,8 @@ func _ready() -> void:
 	musik_knopf = _knopf(kasten, "", y, func(): Spiel.setze_musik(not Spiel.musik_an); _beschrifte())
 	y += 80
 	toene_knopf = _knopf(kasten, "", y, func(): Spiel.setze_toene(not Spiel.toene_an); _beschrifte(); Spiel.ton("sprechen"))
+	y += 80
+	stimmen_knopf = _knopf(kasten, "", y, func(): Spiel.setze_stimmen(not Spiel.stimmen_an); _beschrifte(); Spiel.sprich("Hallo!"))
 	y += 80
 	_knopf(kasten, "Zum Hauptmenü", y, _zum_hauptmenue)
 	if not OS.has_feature("web"):  # im Browser schließt man einfach den Tab
@@ -83,6 +86,7 @@ func _knopf(kasten: Control, text: String, y: float, wenn_gedrueckt: Callable) -
 func _beschrifte() -> void:
 	musik_knopf.text = "Musik: AN" if Spiel.musik_an else "Musik: AUS"
 	toene_knopf.text = "Töne: AN" if Spiel.toene_an else "Töne: AUS"
+	stimmen_knopf.text = "Stimmen: AN" if Spiel.stimmen_an else "Stimmen: AUS"
 
 
 func oeffnen() -> void:
@@ -110,6 +114,7 @@ func _zum_hauptmenue() -> void:
 	offen = false
 	if Netz.ist_online():
 		Netz.trennen()
+	Spiel.still()
 	Spiel.musik("musik_dorf")
 	get_tree().change_scene_to_file("res://titel.tscn")
 

@@ -59,6 +59,7 @@ func _ready() -> void:
 	namen_laden()
 	musik_an = einstellung("musik_an", true)
 	toene_an = einstellung("toene_an", true)
+	stimmen_an = einstellung("stimmen_an", true)
 
 	musik_spieler = AudioStreamPlayer.new()
 	add_child(musik_spieler)
@@ -241,6 +242,53 @@ func musik_ausblenden(dauer: float) -> void:
 	var blende := create_tween()
 	blende.tween_property(musik_spieler, "volume_db", -45.0, dauer)
 	blende.tween_callback(musik_spieler.stop)
+
+
+# ---------- Stimmen ----------
+# Texte werden vorgelesen (mit der Sprachausgabe vom Computer, Handy oder Browser).
+# Jede Figur hat ihre eigene Stimmlage: tonhoehe 1.0 = normal, 0.6 = tief, 1.5 = hoch.
+var stimmen_an := true
+var stimmen := {
+	"erzaehler": {"tonhoehe": 1.0, "tempo": 1.0},
+	"priester": {"tonhoehe": 0.6, "tempo": 0.9},
+	"waechter": {"tonhoehe": 0.5, "tempo": 0.8},
+	"thot": {"tonhoehe": 1.3, "tempo": 1.0},
+	"anubis": {"tonhoehe": 0.7, "tempo": 0.9},
+	"kind": {"tonhoehe": 1.6, "tempo": 1.1},
+	"ra": {"tonhoehe": 0.8, "tempo": 0.85},
+	"spieler0": {"tonhoehe": 1.5, "tempo": 1.05},   # Alma
+	"spieler1": {"tonhoehe": 0.75, "tempo": 1.0},   # Papa
+}
+var _stimme_id := ""
+
+
+# Liest einen Text vor, z.B. Spiel.sprich("Willkommen!", "priester")
+func sprich(text: String, wer := "erzaehler") -> void:
+	if not stimmen_an or not toene_an or Netz.modus == "server":
+		return
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return
+	if _stimme_id.is_empty():
+		var deutsch := DisplayServer.tts_get_voices_for_language("de")
+		if deutsch.is_empty():
+			return   # keine deutsche Stimme da: dann eben still
+		_stimme_id = deutsch[0]
+	var art: Dictionary = stimmen.get(wer, stimmen["erzaehler"])
+	var sauber := text.replace("[", "").replace("]", "").replace("„", "").replace("“", "").replace("\n", " ")
+	DisplayServer.tts_stop()
+	DisplayServer.tts_speak(sauber, _stimme_id, 80, art["tonhoehe"], art["tempo"])
+
+
+func setze_stimmen(an: bool) -> void:
+	stimmen_an = an
+	setze_einstellung("stimmen_an", an)
+	if not an:
+		still()
+
+
+func still() -> void:
+	if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		DisplayServer.tts_stop()
 
 
 # ---------- Namen merken ----------

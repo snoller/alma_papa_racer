@@ -51,6 +51,11 @@ func _ready() -> void:
 	if Netz.modus != "lokal":  # online: gleich zum Wartebildschirm
 		get_tree().change_scene_to_file.call_deferred("res://warten.tscn")
 		return
+	# Zum Ausprobieren direkt in ein Level springen: Godot ... -- --level mumie  (oder duat, dorf, wiegen)
+	var args := OS.get_cmdline_user_args()
+	if "--level" in args and args.find("--level") + 1 < args.size():
+		get_tree().change_scene_to_file.call_deferred("res://%s.tscn" % args[args.find("--level") + 1])
+		return
 	var zufall := RandomNumberGenerator.new()
 	zufall.seed = 3
 	for i in 140:

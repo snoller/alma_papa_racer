@@ -27,9 +27,10 @@ func erstelle(buch: Dictionary, namen: Array) -> Array:
 	schritte.append({"text": "Auf der rechten Seite der Waage liegt die Feder der Maat.\nSie steht für Wahrheit und Gerechtigkeit.", "dauer": 4.0})
 
 	var ergebnisse := PackedStringArray()
-	for name in namen:
+	for nummer in namen.size():
+		var name: String = namen[nummer]
 		var herz := 0.0
-		schritte.append({"titel": Spiel.genitiv(name) + " Herz", "neues_herz": true, "herz": 0.0, "licht": false,
+		schritte.append({"titel": Spiel.genitiv(name) + " Herz", "neues_herz": true, "spieler": nummer, "herz": 0.0, "licht": false,
 			"text": "Anubis legt %s Herz auf die Waage.\nThot, der Schreiber der Götter, schlägt sein Buch auf." % Spiel.genitiv(name), "dauer": 3.5})
 
 		var taten: Array = buch.get(name, [])

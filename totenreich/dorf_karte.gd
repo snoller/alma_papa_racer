@@ -29,6 +29,7 @@ var palmen: Array[Vector2] = [
 	Vector2(1460, 470), Vector2(1180, 1420), Vector2(2080, 760), Vector2(1700, 700),
 	Vector2(620, 520), Vector2(1600, 1380),
 ]
+var sphinx := Vector2(1690, 1180)   # wo die Sphinx liegt (unten Mitte)
 # ================================================================
 
 var hindernisse: Array[Rect2] = []
@@ -38,6 +39,7 @@ func _init() -> void:
 	hindernisse.append(Rect2(0, 0, 250, groesse.y))  # in den Nil fällt man nicht
 	hindernisse.append_array(haeuser)
 	hindernisse.append(tempel)
+	hindernisse.append(Rect2(sphinx.x - 55, sphinx.y - 45, 110, 45))
 	for p in pyramiden:
 		var mitte: Vector2 = p[0]
 		var b: float = p[1]

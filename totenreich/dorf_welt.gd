@@ -1,4 +1,6 @@
 extends Node2D
+
+const Bilder := preload("res://bilder.gd")
 # Das Dorf am Nil: Fluss, Felder, Häuser, Tempel, Pyramiden und Palmen.
 
 # ================================================================
@@ -29,6 +31,7 @@ func _ready() -> void:
 	tempel = karte.tempel
 	pyramiden = karte.pyramiden
 	palmen = karte.palmen
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # Pixel-Bilder bleiben scharf
 
 	kronen = Node2D.new()
 	kronen.z_index = 5
@@ -65,11 +68,14 @@ func _draw() -> void:
 		_male_haus(h)
 	_male_zuhause_schild()
 	_male_tempel()
-	for p in pyramiden:
-		_male_pyramide(p[0], p[1])
-	for p in palmen:  # Stämme (die Kronen kommen später, über den Figuren)
-		draw_line(p, p + Vector2(4, -40), Color(0.45, 0.3, 0.15), 9)
-		draw_line(p + Vector2(4, -40), p + Vector2(12, -80), Color(0.45, 0.3, 0.15), 8)
+	for n in pyramiden.size():
+		_male_pyramide(pyramiden[n][0], pyramiden[n][1], n)
+	Bilder.male(self, "sphinx", karte.sphinx + Vector2(0, 10), 150)
+	for n in haeuser.size():  # bunte Vasen neben den Häusern
+		var h := haeuser[n]
+		Bilder.male(self, ["vase_rot", "vase_blau", "vase_orange", "vase_gruen"][n % 4], Vector2(h.end.x + 18, h.end.y + 4), 38)
+	for p in palmen:  # ganze Palme (die Krone wird später nochmal ÜBER den Figuren gemalt)
+		Bilder.male(self, "palme_ganz", p + Vector2(0, 6), PALMEN_HOEHE)
 
 
 func _male_nil(zufall: RandomNumberGenerator) -> void:
@@ -170,23 +176,15 @@ func _male_tempel() -> void:
 	draw_line(Vector2(mitte - 40, t.position.y + 95), Vector2(mitte + 40, t.position.y + 95), Color(0.2, 0.45, 0.7), 5)
 
 
-func _male_pyramide(mitte: Vector2, b: float) -> void:
-	var spitze := mitte + Vector2(0, -b * 0.9)
-	draw_colored_polygon(PackedVector2Array([mitte + Vector2(-b, 0), spitze, mitte]), Color(0.9, 0.78, 0.52))
-	draw_colored_polygon(PackedVector2Array([mitte, spitze, mitte + Vector2(b, 0)]), Color(0.75, 0.6, 0.38))
-	draw_colored_polygon(PackedVector2Array([  # goldene Spitze
-		spitze + Vector2(-b * 0.1, b * 0.09), spitze, spitze + Vector2(b * 0.1, b * 0.09),
-	]), Color(0.98, 0.82, 0.3))
+const PALMEN_HOEHE := 170.0
+
+
+func _male_pyramide(mitte: Vector2, b: float, n: int) -> void:
+	var name := "pyramide_tuer" if n == 0 else "pyramide"
+	Bilder.male(self, name, mitte + Vector2(0, 4), 2.0 * b * 0.9 / Bilder.breite(name, 0.9))
+
 
 
 func _male_kronen() -> void:
 	for p in palmen:
-		var oben := p + Vector2(12, -80)
-		for k in 7:  # 7 Blätter im Fächer
-			var richtung := Vector2.from_angle(-PI / 2.0 + (k - 3) * 0.75)
-			var quer := richtung.orthogonal()
-			kronen.draw_colored_polygon(PackedVector2Array([
-				oben, oben + richtung * 22 + quer * 9, oben + richtung * 46, oben + richtung * 22 - quer * 9,
-			]), Color(0.2, 0.55, 0.22) if k % 2 == 0 else Color(0.26, 0.62, 0.26))
-		kronen.draw_circle(oben + Vector2(-4, 4), 4, Color(0.4, 0.25, 0.1))
-		kronen.draw_circle(oben + Vector2(4, 5), 4, Color(0.4, 0.25, 0.1))
+		Bilder.male_oben(kronen, "palme_ganz", p + Vector2(0, 6), PALMEN_HOEHE, 0.38)
