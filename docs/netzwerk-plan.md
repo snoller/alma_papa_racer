@@ -55,7 +55,14 @@ Damit neue Szenen (Mumifizierung, Duat, …) später ohne großen Umbau online f
    - Ausprobieren: `./online_testen.sh` (Server + zwei Fenster auf einem Mac).
    - Start per Parameter: Server `-- --server --port 9080`,
      Spieler `-- --verbinden ws://host:9080 --name Alma`.
-   - Offen für Schritt 3: Figur/Platz wählen (bisher: wer zuerst kommt, ist Platz 1).
-3. **Startbildschirm:** Auswahl „An einem Rechner“ / „Online spielen“, Raum erstellen oder beitreten.
+3. ✅ **Startbildschirm und Räume** (erledigt 16.12.2026):
+   - Nach der Animation: Menü „An einem Rechner spielen“ / „Online spielen“.
+   - Online: Name, Figur (1 = rosa, 2 = blau mit Bart), Server-Adresse; „Neuen Raum erstellen“ oder
+     Code eingeben und „Beitreten“. Einstellungen werden gespeichert.
+   - Im Browser ist die Server-Adresse fest: `wss://<Seite>/netz` (Pfad `WEB_SERVER_PFAD` in `netz.gd`).
+   - Server mit Räumen: mehrere Spiele gleichzeitig, Codes wie `IBIS-42`, Wunschfigur (sonst die andere),
+     Fehlermeldungen bei vollem Raum oder falschem Code, leere Räume werden geschlossen.
+   - Jeder Raum hat sein eigenes Thot-Buch (`dorf_zustand.buch`).
+   - Wartebildschirm zeigt den Code, mit Esc zurück ins Menü.
 4. **Auf den Server:** Godot-Server als Dienst, nginx-WebSocket-Weiterleitung, Passwortschutz beachten.
 5. **Feinschliff:** Bewegung der anderen Figur glätten, Verbindungsabbruch und Wiederverbinden.

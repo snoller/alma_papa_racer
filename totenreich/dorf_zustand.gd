@@ -118,15 +118,20 @@ var zeit := 0.0
 var abend_zeit := 0.0
 var spieler := []       # pro Spieler ein Dictionary, siehe _init()
 var begegnungen := []   # pro Begegnung: {"daten": ..., "erledigt_von": [Namen]}
+var buch := {}          # Thots Buch: pro Name eine Liste mit Taten (jeder Raum hat sein eigenes)
 
 
-func _init() -> void:
+# namen: wer mitspielt. Ohne Angabe nehmen wir die Namen aus Spiel.spieler.
+func _init(namen: Array = []) -> void:
+	if namen.is_empty():
+		for s in Spiel.spieler:
+			namen.append(s["name"])
 	karte = KartenSkript.new()
 	for d in begegnungen_daten:
 		begegnungen.append({"daten": d, "erledigt_von": []})
-	for i in Spiel.spieler.size():
+	for i in namen.size():
 		spieler.append({
-			"name": Spiel.spieler[i]["name"],
+			"name": namen[i],
 			"position": Vector2(960 + i * 80, 640),
 			"richtung": Vector2.ZERO,     # wohin der Spieler gerade laufen will
 			"schubs": Vector2.ZERO,       # wie schnell er gerade weggeschubst wird
@@ -138,7 +143,8 @@ func _init() -> void:
 			"naechste": -1,               # Begegnung in der Nähe (-1 = keine)
 			"am_haus": false,             # steht vor der Haustür?
 		})
-	Spiel.neu_anfangen()  # Thot schlägt ein neues Buch auf
+	for name in namen:  # Thot schlägt ein neues Buch auf
+		buch[name] = []
 
 
 # ---------- Befehle ----------
@@ -197,7 +203,7 @@ func _waehlen(nummer: int, wahl_nummer: int) -> void:
 		return
 	var wahl: Dictionary = optionen[wahl_nummer]
 	# Thot schreibt heimlich mit ...
-	Spiel.eintragen(s["name"], wahl["notiz"], b["daten"]["bekenntnis"], wahl["gut"])
+	buch[s["name"]].append({"notiz": wahl["notiz"], "bekenntnis": b["daten"]["bekenntnis"], "gut": wahl["gut"]})
 	b["erledigt_von"].append(s["name"])
 	d["phase"] = "antwort"
 	d["wahl"] = wahl_nummer
@@ -224,9 +230,23 @@ func _schubsen(nummer: int) -> void:
 				richtung = Vector2.RIGHT
 			opfer["schubs"] = richtung.normalized() * schubs_staerke
 			opfer["taumeln"] = 0.8
-			Spiel.schubsen_eintragen(wer["name"], opfer["name"])
+			_schubsen_eintragen(wer["name"], opfer["name"])
 			ereignis.emit("geschubst", {"wer": nummer, "opfer": j})
 			return
+
+
+# Schubsen zählt als EINE böse Tat, Thot zählt aber mit, wie oft.
+func _schubsen_eintragen(wer: String, opfer: String) -> void:
+	for tat in buch[wer]:
+		if tat.get("art", "") == "schubsen":
+			tat["anzahl"] += 1
+			tat["notiz"] = "Du hast %s %d Mal geschubst!" % [opfer, tat["anzahl"]]
+			return
+	buch[wer].append({
+		"art": "schubsen", "anzahl": 1, "gut": false,
+		"notiz": "Du hast %s geschubst!" % opfer,
+		"bekenntnis": "Ich habe niemanden geschubst.",
+	})
 
 
 func _schlafen(nummer: int) -> void:

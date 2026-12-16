@@ -187,6 +187,7 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 		"weiter":
 			gross_text.text = _nacht_text() + "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
 		"zum_gericht":
+			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
 			get_tree().change_scene_to_file("res://wiegen.tscn")
 
 

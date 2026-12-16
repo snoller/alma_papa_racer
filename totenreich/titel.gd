@@ -28,6 +28,16 @@ var staub := []        # je [Ort, Geschwindigkeit]
 
 # Namenswahl
 var namen_ebene: Control
+# Menü und Online-Bereich
+var menu_ebene: Control
+var online_ebene: Control
+var online_name: LineEdit
+var online_server: LineEdit
+var online_code: LineEdit
+var online_fehler: Label
+var online_figur := 0
+var figur_knoepfe := []
+var erster_menu_knopf: Button
 var felder := []          # LineEdit pro Spieler
 var bereit := []          # ist der Spieler fertig?
 var bereit_labels := []
@@ -49,7 +59,14 @@ func _ready() -> void:
 		staub.append([Vector2(zufall.randf_range(0, 1280), zufall.randf_range(0, 720)),
 			Vector2(zufall.randf_range(8, 30), zufall.randf_range(-6, 6))])
 	_baue_namenswahl()
+	_baue_menu()
+	_baue_online()
 	Spiel.musik("musik_dorf")
+	if Spiel.intro_gesehen:  # beim zweiten Mal gleich zum Menü
+		zeit = ANIMATION_ENDE
+		gong_gespielt = true
+		_zeige_menu.call_deferred()
+	Spiel.intro_gesehen = true
 
 
 func _process(delta: float) -> void:
@@ -73,7 +90,10 @@ func _input(event: InputEvent) -> void:
 			if zeit < ANIMATION_ENDE:
 				zeit = ANIMATION_ENDE  # Animation überspringen
 			else:
-				_zeige_namenswahl()
+				_zeige_menu()
+	elif phase in ["namen", "online"] and event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		_zeige_menu()   # Esc: zurück zum Menü
 	elif phase == "namen":
 		# Controller: jeder Controller bedient seine eigene Karte
 		if not (event is InputEventJoypadButton and event.pressed):
@@ -151,7 +171,7 @@ func _draw() -> void:
 	for teilchen in staub:
 		draw_circle(teilchen[0], 1.6, Color(1, 0.85, 0.5, 0.5 * einblenden))
 
-	if phase == "intro":
+	if phase in ["intro", "menu"]:
 		_male_titel()
 
 
@@ -203,7 +223,7 @@ func _male_titel() -> void:
 		draw_string(schrift, Vector2(0, 232), untertitel, HORIZONTAL_ALIGNMENT_CENTER, 1280, 28, Color(1, 0.95, 0.85, unter))
 
 	# "Drücke Start" blinkt
-	if zeit > ANIMATION_ENDE:
+	if zeit > ANIMATION_ENDE and phase == "intro":
 		var blinken := 0.55 + 0.45 * sin(zeit * 4.0)
 		var text := "Drücke Start oder Leertaste"
 		draw_string_outline(schrift, Vector2(0, 700), text, HORIZONTAL_ALIGNMENT_CENTER, 1280, 30, 8, Color(0, 0, 0, blinken))
@@ -312,12 +332,225 @@ func _baue_namenswahl() -> void:
 
 func _zeige_namenswahl() -> void:
 	phase = "namen"
+	menu_ebene.visible = false
 	Spiel.ton("sprechen")
 	namen_ebene.visible = true
 	namen_ebene.modulate.a = 0.0
 	create_tween().tween_property(namen_ebene, "modulate:a", 1.0, 0.4)
 	felder[0].grab_focus()
 	felder[0].caret_column = felder[0].text.length()
+
+
+# ---------- Menü: An einem Rechner / Online ----------
+
+func _baue_menu() -> void:
+	var ebene := CanvasLayer.new()
+	add_child(ebene)
+	menu_ebene = Control.new()
+	menu_ebene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_ebene.visible = false
+	ebene.add_child(menu_ebene)
+
+	var lokal := _menu_knopf("An einem Rechner spielen", Vector2(390, 400), Vector2(500, 74), 30)
+	lokal.pressed.connect(_zeige_namenswahl)
+	menu_ebene.add_child(lokal)
+	erster_menu_knopf = lokal
+	var online := _menu_knopf("Online spielen", Vector2(390, 492), Vector2(500, 74), 30)
+	online.pressed.connect(_zeige_online)
+	menu_ebene.add_child(online)
+	var hilfe := _neues_label("Pfeiltasten / Steuerkreuz und Enter / A", 18, Color(1, 1, 1, 0.75))
+	hilfe.size = Vector2(1280, 30)
+	hilfe.position = Vector2(0, 590)
+	menu_ebene.add_child(hilfe)
+
+
+func _zeige_menu() -> void:
+	phase = "menu"
+	namen_ebene.visible = false
+	online_ebene.visible = false
+	menu_ebene.visible = true
+	menu_ebene.modulate.a = 0.0
+	create_tween().tween_property(menu_ebene, "modulate:a", 1.0, 0.3)
+	erster_menu_knopf.grab_focus()
+
+
+func _menu_knopf(text: String, ort: Vector2, groesse: Vector2, schrift: int) -> Button:
+	var knopf := Button.new()
+	knopf.text = text
+	knopf.position = ort
+	knopf.size = groesse
+	knopf.add_theme_font_size_override("font_size", schrift)
+	knopf.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
+	knopf.add_theme_color_override("font_hover_color", Color(1, 1, 0.8))
+	knopf.add_theme_color_override("font_focus_color", Color(1, 1, 0.8))
+	knopf.add_theme_color_override("font_pressed_color", Color.WHITE)
+	var stile := {"normal": [Color(0.22, 0.08, 0.38, 0.95), Color(1, 0.82, 0.15), 3],
+		"hover": [Color(0.35, 0.14, 0.55), Color(1, 0.9, 0.4), 4],
+		"focus": [Color(0.35, 0.14, 0.55), Color(1, 0.95, 0.5), 6],
+		"pressed": [Color(0.5, 0.2, 0.7), Color(1, 1, 0.7), 6]}
+	for name in stile:
+		var stil := StyleBoxFlat.new()
+		stil.bg_color = stile[name][0]
+		stil.border_color = stile[name][1]
+		stil.set_border_width_all(stile[name][2])
+		stil.set_corner_radius_all(16)
+		stil.shadow_color = Color(0, 0, 0, 0.45)
+		stil.shadow_size = 6
+		knopf.add_theme_stylebox_override(name, stil)
+	return knopf
+
+
+func _eingabefeld(text: String, ort: Vector2, breite: float, schrift: int) -> LineEdit:
+	var feld := LineEdit.new()
+	feld.text = text
+	feld.position = ort
+	feld.size = Vector2(breite, schrift + 26)
+	feld.add_theme_font_size_override("font_size", schrift)
+	feld.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = Color(0.1, 0.03, 0.18)
+	stil.border_color = Color(1, 0.82, 0.15)
+	stil.set_border_width_all(3)
+	stil.set_corner_radius_all(10)
+	stil.set_content_margin_all(8)
+	feld.add_theme_stylebox_override("normal", stil)
+	var fokus := stil.duplicate()
+	fokus.border_color = Color(1, 0.95, 0.6)
+	fokus.set_border_width_all(5)
+	feld.add_theme_stylebox_override("focus", fokus)
+	return feld
+
+
+func _baue_online() -> void:
+	var ebene := CanvasLayer.new()
+	add_child(ebene)
+	online_ebene = Control.new()
+	online_ebene.set_anchors_preset(Control.PRESET_FULL_RECT)
+	online_ebene.visible = false
+	ebene.add_child(online_ebene)
+
+	var abdunkeln := ColorRect.new()
+	abdunkeln.color = Color(0, 0, 0, 0.45)
+	abdunkeln.set_anchors_preset(Control.PRESET_FULL_RECT)
+	online_ebene.add_child(abdunkeln)
+
+	var karte := Panel.new()
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = Color(0.22, 0.08, 0.38, 0.96)
+	stil.border_color = Color(1, 0.82, 0.15)
+	stil.set_border_width_all(5)
+	stil.set_corner_radius_all(20)
+	karte.add_theme_stylebox_override("panel", stil)
+	karte.position = Vector2(200, 30)
+	karte.size = Vector2(880, 660)
+	online_ebene.add_child(karte)
+
+	var ueberschrift := _neues_label("Online spielen", 40, Color(1, 0.85, 0.3))
+	ueberschrift.size = Vector2(880, 50)
+	ueberschrift.position = Vector2(0, 14)
+	karte.add_child(ueberschrift)
+
+	karte.add_child(_beschriftung("Dein Name", Vector2(40, 92)))
+	online_name = _eingabefeld(Spiel.einstellung("online_name", Spiel.spieler[0]["name"]), Vector2(250, 80), 400, 28)
+	online_name.max_length = 14
+	karte.add_child(online_name)
+
+	karte.add_child(_beschriftung("Deine Figur", Vector2(40, 190)))
+	online_figur = int(Spiel.einstellung("online_figur", 0))
+	var gruppe := ButtonGroup.new()
+	for i in 2:
+		var knopf := _menu_knopf("", Vector2(250 + i * 220, 140), Vector2(200, 180), 20)
+		knopf.toggle_mode = true
+		knopf.button_group = gruppe
+		var beschriftung := _neues_label("Figur %d" % (i + 1), 20, Color(1, 0.9, 0.5))
+		beschriftung.size = Vector2(200, 30)
+		beschriftung.position = Vector2(0, 144)
+		knopf.add_child(beschriftung)
+		var gedrueckt: StyleBoxFlat = knopf.get_theme_stylebox("pressed").duplicate()
+		gedrueckt.border_color = Spiel.spieler[i]["farbe"]
+		knopf.add_theme_stylebox_override("pressed", gedrueckt)
+		knopf.add_theme_stylebox_override("hover_pressed", gedrueckt)
+		knopf.button_pressed = i == online_figur
+		knopf.pressed.connect(func(): online_figur = i)
+		var vorschau := Control.new()
+		vorschau.size = Vector2(200, 150)
+		vorschau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vorschau.scale = Vector2(0.65, 0.65)   # Figur ganz in den Knopf (Füße bei 200 * 0.65 = 130)
+		vorschau.position = Vector2(35, 8)
+		vorschau.draw.connect(_male_vorschau.bind(vorschau, i))
+		knopf.add_child(vorschau)
+		vorschauen.append(vorschau)
+		karte.add_child(knopf)
+		figur_knoepfe.append(knopf)
+
+	karte.add_child(_beschriftung("Server", Vector2(40, 352)))
+	online_server = _eingabefeld(Spiel.einstellung("server", Netz.standard_adresse()), Vector2(250, 342), 590, 20)
+	if OS.has_feature("web"):  # im Browser ist der Server immer der, von dem die Seite kommt
+		online_server.text = Netz.standard_adresse()
+		online_server.editable = false
+	karte.add_child(online_server)
+
+	var neu := _menu_knopf("Neuen Raum erstellen", Vector2(40, 410), Vector2(800, 66), 26)
+	neu.pressed.connect(_starte_online.bind("neu"))
+	karte.add_child(neu)
+
+	online_code = _eingabefeld("", Vector2(40, 496), 380, 26)
+	online_code.placeholder_text = "Raum-Code, z.B. IBIS-42"
+	online_code.max_length = 12
+	online_code.text_submitted.connect(func(_t): _starte_online("beitreten"))
+	karte.add_child(online_code)
+	var beitreten := _menu_knopf("Beitreten", Vector2(440, 492), Vector2(400, 66), 26)
+	beitreten.pressed.connect(_starte_online.bind("beitreten"))
+	karte.add_child(beitreten)
+
+	var zurueck := _menu_knopf("Zurück", Vector2(40, 580), Vector2(200, 56), 22)
+	zurueck.pressed.connect(_zeige_menu)
+	karte.add_child(zurueck)
+
+	online_fehler = _neues_label("", 20, Color(1, 0.55, 0.45))
+	online_fehler.size = Vector2(580, 56)
+	online_fehler.position = Vector2(260, 584)
+	online_fehler.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	online_fehler.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	karte.add_child(online_fehler)
+
+
+func _beschriftung(text: String, ort: Vector2) -> Label:
+	var label := _neues_label(text, 24, Color(1, 1, 1, 0.9))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.position = ort
+	return label
+
+
+func _zeige_online() -> void:
+	phase = "online"
+	Spiel.ton("sprechen")
+	menu_ebene.visible = false
+	online_fehler.text = ""
+	online_ebene.visible = true
+	online_ebene.modulate.a = 0.0
+	create_tween().tween_property(online_ebene, "modulate:a", 1.0, 0.3)
+	online_name.grab_focus()
+	online_name.caret_column = online_name.text.length()
+
+
+func _starte_online(aktion: String) -> void:
+	var name := online_name.text.strip_edges()
+	var code := online_code.text.strip_edges().to_upper()
+	if name.is_empty():
+		online_fehler.text = "Bitte gib deinen Namen ein."
+		online_name.grab_focus()
+		return
+	if aktion == "beitreten" and code.is_empty():
+		online_fehler.text = "Bitte gib den Raum-Code ein."
+		online_code.grab_focus()
+		return
+	Spiel.setze_einstellung("online_name", name)
+	Spiel.setze_einstellung("online_figur", online_figur)
+	Spiel.setze_einstellung("server", online_server.text.strip_edges())
+	Spiel.ton("gut")
+	Netz.verbinde(online_server.text.strip_edges(), name, online_figur, aktion, code)
+	get_tree().change_scene_to_file("res://warten.tscn")
 
 
 func _name_fertig(_text: String, i: int) -> void:

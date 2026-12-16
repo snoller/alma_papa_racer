@@ -41,8 +41,9 @@ var musik_lautstaerke := -10.0   # in Dezibel: 0 = laut, -20 = leise
 var effekt_lautstaerke := -2.0
 # ================================================================
 
-# Thots Buch: für jeden Spieler eine Liste mit Taten
+# Thots Buch (wird beim Gang ins Totengericht vom Spielzustand hier abgelegt)
 var buch := {}
+var intro_gesehen := false   # Start-Animation nur beim ersten Mal ganz zeigen
 
 # Hat ein Spieler zuletzt den Controller benutzt? (dann zeigen wir Controller-Knöpfe an)
 var nutzt_controller := []
@@ -236,8 +237,24 @@ func namen_laden() -> void:
 
 func namen_speichern() -> void:
 	var datei := ConfigFile.new()
+	datei.load(NAMEN_DATEI)  # andere Einstellungen behalten
 	for i in spieler.size():
 		datei.set_value("namen", str(i), spieler[i]["name"])
+	datei.save(NAMEN_DATEI)
+
+
+# Weitere Einstellungen (z.B. fürs Online-Spielen) im selben Speicher
+func einstellung(schluessel: String, standard):
+	var datei := ConfigFile.new()
+	if datei.load(NAMEN_DATEI) != OK:
+		return standard
+	return datei.get_value("einstellungen", schluessel, standard)
+
+
+func setze_einstellung(schluessel: String, wert) -> void:
+	var datei := ConfigFile.new()
+	datei.load(NAMEN_DATEI)
+	datei.set_value("einstellungen", schluessel, wert)
 	datei.save(NAMEN_DATEI)
 
 
@@ -250,30 +267,5 @@ func genitiv(name: String) -> String:
 
 
 # ---------- Thots Buch ----------
-
-func neu_anfangen() -> void:
-	buch.clear()
-	for s in spieler:
-		buch[s["name"]] = []
-
-
-func eintragen(spieler_name: String, notiz: String, bekenntnis: String, gut: bool) -> void:
-	buch[spieler_name].append({"notiz": notiz, "bekenntnis": bekenntnis, "gut": gut})
-
-
-# Schubsen zählt als EINE böse Tat, Thot zählt aber mit, wie oft.
-func schubsen_eintragen(wer: String, opfer: String) -> void:
-	for tat in buch[wer]:
-		if tat.get("art", "") == "schubsen":
-			tat["anzahl"] += 1
-			tat["notiz"] = "Du hast %s %d Mal geschubst!" % [opfer, tat["anzahl"]]
-			return
-	buch[wer].append({
-		"art": "schubsen", "anzahl": 1, "gut": false,
-		"notiz": "Du hast %s geschubst!" % opfer,
-		"bekenntnis": "Ich habe niemanden geschubst.",
-	})
-
-
-func taten_von(spieler_name: String) -> Array:
-	return buch.get(spieler_name, [])
+# Das Buch selbst führt der Spielzustand (dorf_zustand.gd). Wenn es ins Totengericht geht,
+# wird es hier abgelegt, damit die Gerichts-Szene es lesen kann.
