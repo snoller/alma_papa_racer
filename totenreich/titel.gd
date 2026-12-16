@@ -304,15 +304,15 @@ func _baue_namenswahl() -> void:
 		karte.add_child(feld)
 		felder.append(feld)
 
-		var hilfe := _neues_label("Tastatur: tippen, Enter = fertig\nController: Kreuz links/rechts, A = fertig", 17, Color(1, 1, 1, 0.75))
+		var hilfe := _neues_label("Namen tippen, dann Enter oder „Fertig“\nController: Kreuz links/rechts, A = fertig", 17, Color(1, 1, 1, 0.75))
 		hilfe.size = Vector2(480, 50)
-		hilfe.position = Vector2(0, 355)
+		hilfe.position = Vector2(0, 345)
 		karte.add_child(hilfe)
 
-		var fertig := _neues_label("BEREIT!", 40, Color(0.4, 1, 0.45))
-		fertig.size = Vector2(480, 50)
-		fertig.position = Vector2(0, 408)
-		fertig.visible = false
+		# "Fertig"-Knopf zum Antippen (wichtig auf iPhone/iPad, dort kommt Return nicht an)
+		var fertig := _menu_knopf("Fertig", Vector2(140, 406), Vector2(200, 54), 26)
+		fertig.focus_mode = Control.FOCUS_NONE
+		fertig.pressed.connect(func(): _setze_bereit(i, not bereit[i]))
 		karte.add_child(fertig)
 		bereit_labels.append(fertig)
 
@@ -576,7 +576,9 @@ func _setze_bereit(i: int, wert: bool) -> void:
 	if phase != "namen":
 		return
 	bereit[i] = wert
-	bereit_labels[i].visible = wert
+	var knopf: Button = bereit_labels[i]
+	knopf.text = "BEREIT!" if wert else "Fertig"
+	knopf.add_theme_color_override("font_color", Color(0.4, 1, 0.45) if wert else Color(1, 0.9, 0.5))
 	if wert:
 		Spiel.ton("gut")
 		# Weiter zum nächsten Feld, das noch nicht fertig ist
