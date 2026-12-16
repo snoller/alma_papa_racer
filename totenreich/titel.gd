@@ -175,6 +175,7 @@ func _draw() -> void:
 
 	if phase in ["intro", "menu"]:
 		_male_titel()
+	_male_version()
 
 
 func _pyramide(mitte: Vector2, b: float, farbe: Color, licht: float) -> void:
@@ -199,6 +200,16 @@ func _aufprall(t: float) -> float:
 		return 7.5625 * t * t + 0.9375
 	t -= 2.625 / 2.75
 	return 7.5625 * t * t + 0.984375
+
+
+# Versionsnummer klein unten rechts (steht in version.txt, die beim Bauen entsteht)
+func _male_version() -> void:
+	var text := "Entwickler-Version"
+	if FileAccess.file_exists("res://version.txt"):
+		text = FileAccess.get_file_as_string("res://version.txt").strip_edges()
+	var schrift := ThemeDB.fallback_font
+	draw_string_outline(schrift, Vector2(0, 712), text, HORIZONTAL_ALIGNMENT_RIGHT, 1270, 15, 4, Color(0, 0, 0, 0.6))
+	draw_string(schrift, Vector2(0, 712), text, HORIZONTAL_ALIGNMENT_RIGHT, 1270, 15, Color(1, 1, 1, 0.7))
 
 
 func _male_titel() -> void:
