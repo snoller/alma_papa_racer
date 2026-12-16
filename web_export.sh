@@ -18,6 +18,8 @@ AUSGABE="build/web"
 echo "==> Baue Browser-Version ..."
 rm -rf build/web
 mkdir -p "$AUSGABE"
+# Versionsnummer für den Startbildschirm: Anzahl der Commits + Commit-Kürzel
+echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > totenreich/version.txt
 "$GODOT" --headless --path totenreich --export-release "Web" "../$AUSGABE/index.html"
 
 echo "==> Komprimiere (für nginx gzip_static) ..."

@@ -5,3 +5,5 @@
 Thumbs.db
 build/
 .deploy.env
+# entsteht beim Bauen (Versionsnummer für den Startbildschirm)
+totenreich/version.txt

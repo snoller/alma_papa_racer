@@ -40,6 +40,8 @@ log "Baue $VERSION"
 
 rm -rf "$NEU"
 mkdir -p "$NEU"
+# Versionsnummer für den Startbildschirm: Anzahl der Commits + Commit-Kürzel (nicht im Git)
+echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > totenreich/version.txt
 if ! "$GODOT" --headless --path totenreich --export-release "Web" "$NEU/index.html" > "$HOME/godot/totenreich-build.log" 2>&1 \
     || [ ! -s "$NEU/index.pck" ] || [ ! -s "$NEU/index.wasm" ]; then
     log "FEHLER: Build fehlgeschlagen, alte Version bleibt online (Details: ~/godot/totenreich-build.log)"
