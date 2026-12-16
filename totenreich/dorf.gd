@@ -129,7 +129,7 @@ func _ready() -> void:
 	_baue_anzeige()
 	_aktualisiere_zaehler()
 	Spiel.musik("musik_dorf")
-	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: Alma [Q], Papa [Shift rechts]\n[Leertaste] Los geht's      [M] Musik an/aus"
+	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\nWenn ihr fertig seid, geht nach Hause schlafen.\n\nSchubsen: Alma [Q], Papa [Shift rechts], Controller [X]\n[Leertaste / A] Los geht's      [M] Musik an/aus"
 
 
 func _process(delta: float) -> void:
@@ -157,7 +157,7 @@ func _physics_process(_delta: float) -> void:
 		am_haus[i] = false
 		if not dialoge[i].is_empty():
 			continue
-		var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
+		var taste := Spiel.knopf_name(i, "aktion")
 
 		if schlaeft[i]:
 			hinweis_labels[i].text = "Zzz … du schläfst.   [%s] Aufwachen" % taste
@@ -185,27 +185,28 @@ func _physics_process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	if event.is_echo():
 		return
-	var taste: int = event.keycode
+	# Die LINKE Shift-Taste gehört niemandem (Papa schubst nur mit der rechten)
+	if event is InputEventKey and event.keycode == KEY_SHIFT and event.location == KEY_LOCATION_LEFT:
+		return
 
-	if phase == "intro" and taste == KEY_SPACE:
+	if phase == "intro" and event.is_action_pressed("start"):
 		_starte_tag()
 		return
-	if phase == "weiter" and taste == KEY_SPACE:
+	if phase == "weiter" and event.is_action_pressed("start"):
 		get_tree().change_scene_to_file("res://wiegen.tscn")
 		return
 	if phase != "tag":
 		return
 
 	for i in figuren.size():
-		var t: Dictionary = Spiel.spieler[i]["tasten"]
 		var d: Dictionary = dialoge[i]
-		if Spiel.ist_taste(taste, t["schubsen"], event.location):
+		if event.is_action_pressed(Spiel.aktion(i, "schubsen")):
 			_schubsen(i)
 			continue
 		if d.is_empty():
-			if not Spiel.ist_taste(taste, t["aktion"]):
+			if not event.is_action_pressed(Spiel.aktion(i, "aktion")):
 				continue
 			if schlaeft[i]:
 				_aufwachen(i)
@@ -214,14 +215,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif naechste[i] != null:
 				_oeffne_dialog(i, naechste[i])
 		elif d["phase"] == "frage":
-			if taste == t["links"]:
+			# Entscheiden nur mit Tasten oder Steuerkreuz, nicht mit dem Stick
+			# (sonst wählt man aus Versehen, weil man den Stick noch gedrückt hält)
+			if event is InputEventJoypadMotion:
+				continue
+			if event.is_action_pressed(Spiel.aktion(i, "links")):
 				_waehle(i, 0)
-			elif taste == t["rechts"]:
+			elif event.is_action_pressed(Spiel.aktion(i, "rechts")):
 				_waehle(i, 1)
-			elif taste == t["runter"] and d["b"].daten["optionen"].size() > 2:
+			elif event.is_action_pressed(Spiel.aktion(i, "runter")) and d["b"].daten["optionen"].size() > 2:
 				_waehle(i, 2)
 		elif d["phase"] == "antwort":
-			if Spiel.ist_taste(taste, t["aktion"]):
+			if event.is_action_pressed(Spiel.aktion(i, "aktion")):
 				_schliesse_dialog(i)
 
 
@@ -324,7 +329,7 @@ func _abend(eingeschlafen: bool) -> void:
 	await get_tree().create_timer(3.0).timeout
 	gross_text.text = "In dieser Nacht schliefen %s ein\nund wachten nicht mehr auf." % " und ".join(namen)
 	await get_tree().create_timer(4.0).timeout
-	gross_text.text += "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste] Weiter"
+	gross_text.text += "\n\nIhre Reise ins Totenreich beginnt …\n\n[Leertaste / A] Weiter"
 	phase = "weiter"
 
 
@@ -334,11 +339,10 @@ func _oeffne_dialog(i: int, b) -> void:
 	Spiel.ton("sprechen")
 	figuren[i].darf_laufen = false
 	dialoge[i] = {"b": b, "phase": "frage"}
-	var t: Dictionary = Spiel.spieler[i]["tasten"]
-	var tasten_fuer_wahl := [t["links"], t["rechts"], t["runter"]]
+	var tasten_fuer_wahl := ["links", "rechts", "runter"]
 	var text: String = b.daten["frage"] + "\n"
 	for n in b.daten["optionen"].size():
-		text += "\n[%s] %s" % [Spiel.taste_name(tasten_fuer_wahl[n]), b.daten["optionen"][n]["text"]]
+		text += "\n[%s] %s" % [Spiel.knopf_name(i, tasten_fuer_wahl[n]), b.daten["optionen"][n]["text"]]
 	dialog_labels[i].text = text
 	_platziere_dialog(i)
 	dialog_labels[i].visible = true
@@ -355,7 +359,7 @@ func _waehle(i: int, nummer: int) -> void:
 	b.queue_redraw()
 	_aktualisiere_zaehler()
 	Spiel.ton("gut" if wahl["gut"] else "boese")
-	var taste := Spiel.taste_name(Spiel.spieler[i]["tasten"]["aktion"])
+	var taste := Spiel.knopf_name(i, "aktion")
 	dialog_labels[i].text = "%s\n\n[%s] Weiter" % [wahl["antwort"], taste]
 	_platziere_dialog(i)
 	dialoge[i]["phase"] = "antwort"
@@ -436,7 +440,7 @@ func _setze_figuren() -> void:
 		f.farbe = info["farbe"]
 		f.groesse = info["groesse"]
 		f.bart = info["bart"]
-		f.tasten = info["tasten"]
+		f.nummer = i
 		f.welt = welt
 		f.position = Vector2(960 + i * 80, 640)
 		f.darf_laufen = false

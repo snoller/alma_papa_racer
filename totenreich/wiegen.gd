@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if fertig and event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+	if fertig and event.is_action_pressed("start") and not event.is_echo():
 		get_tree().change_scene_to_file("res://dorf.tscn")
 
 
@@ -98,7 +98,7 @@ func _ablauf() -> void:
 
 	titel.text = "Das Urteil"
 	Spiel.ton("gong")
-	text.text = "\n".join(ergebnisse) + "\n[Leertaste] Nochmal leben"
+	text.text = "\n".join(ergebnisse) + "\n[Leertaste / A] Nochmal leben"
 	fertig = true
 
 

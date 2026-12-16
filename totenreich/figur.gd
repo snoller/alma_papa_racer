@@ -10,7 +10,7 @@ var spieler_name := ""
 var farbe := Color.WHITE
 var groesse := 1.0
 var bart := false
-var tasten := {}
+var nummer := 0   # Spieler 0 oder 1 (für Tastatur und Controller)
 var welt  # die Dorf-Welt, damit man nicht durch Häuser läuft
 
 var darf_laufen := true
@@ -40,19 +40,14 @@ func _physics_process(delta: float) -> void:
 
 	if not darf_laufen or taumeln > 0.3:
 		return
-	var richtung := Vector2.ZERO
-	if Input.is_key_pressed(tasten["hoch"]):
-		richtung.y -= 1
-	if Input.is_key_pressed(tasten["runter"]):
-		richtung.y += 1
-	if Input.is_key_pressed(tasten["links"]):
-		richtung.x -= 1
-	if Input.is_key_pressed(tasten["rechts"]):
-		richtung.x += 1
+	# Tastatur oder Stick. Mit dem Stick: wenig drücken = langsam gehen.
+	var richtung := Input.get_vector(
+		Spiel.aktion(nummer, "links"), Spiel.aktion(nummer, "rechts"),
+		Spiel.aktion(nummer, "hoch"), Spiel.aktion(nummer, "runter"))
 
 	if richtung != Vector2.ZERO:
-		schritt_zeit += delta
-		var neu := position + richtung.normalized() * tempo * delta
+		schritt_zeit += delta * richtung.length()
+		var neu := position + richtung * tempo * delta
 		position = welt.schiebe_raus(neu, 14.0)
 	else:
 		schritt_zeit = 0.0

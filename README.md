@@ -17,6 +17,17 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 | Alma | W A S D | E | A / D / S | Q |
 | Papa | Pfeiltasten | Enter | ← / → / ↓ | Shift rechts |
 
+**Xbox-Controller:** Controller 1 = Alma, Controller 2 = Papa (einstellbar in `totenreich/spiel.gd`).
+
+| Controller | |
+|---|---|
+| Linker Stick / Steuerkreuz | Laufen |
+| A | Sprechen / Weiter / Start |
+| Steuerkreuz links / rechts / runter | Entscheiden |
+| X | Schubsen |
+| Start | Los geht's |
+| View (zwei Kästchen) | Musik an/aus |
+
 Achtung: Thot sieht auch das Schubsen!
 
 **M** schaltet die Musik an und aus.
