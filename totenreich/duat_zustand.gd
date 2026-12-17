@@ -56,7 +56,7 @@ func _init(namen: Array = []) -> void:
 			namen.append(s["name"])
 	_waechter_auswuerfeln()
 	for i in namen.size():
-		punkte[namen[i]] = {"fehler": 0, "erwischt": 0}
+		punkte[namen[i]] = {"fehler": 0, "erwischt": 0, "zeit": 0.0}
 		spieler.append({"name": namen[i], "position": _startpunkt(i), "richtung": Vector2.ZERO,
 			"dialog": {}, "angekommen": false, "schreck": 0.0, "naechste": ""})
 
@@ -158,6 +158,7 @@ func schritt(delta: float) -> void:
 		s["schreck"] = maxf(s["schreck"] - delta, 0.0)
 		if s["angekommen"]:
 			continue
+		punkte[s["name"]]["zeit"] += delta   # eigene Uhr: läuft, bis man selbst am Ziel ist
 		if s["dialog"].is_empty() and s["schreck"] <= 0.5:
 			s["position"] = Bewegung.schiebe_raus(s["position"] + s["richtung"] * lauf_tempo * delta, 18.0, RAUM, liste)
 		_gefahren(nummer)

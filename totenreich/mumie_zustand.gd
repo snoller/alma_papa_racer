@@ -81,7 +81,7 @@ func _init(namen: Array = []) -> void:
 		for s in Spiel.mitspieler():
 			namen.append(s["name"])
 	for i in namen.size():
-		punkte[namen[i]] = {"fehler": 0}
+		punkte[namen[i]] = {"fehler": 0, "zeit": 0.0}
 		spieler.append({
 			"name": namen[i], "position": Vector2(560 + i * 160, 560), "richtung": Vector2.ZERO,
 			"traegt": "", "dialog": {}, "wickelt": -1, "naechste": "", "winkel": 0.0,
@@ -202,6 +202,13 @@ func _waehlen(nummer: int, wahl: int) -> void:
 		ereignis.emit("dialog_offen", {"spieler": nummer, "frage": kanopen_frage["falsch"], "optionen": kanopen_frage["optionen"], "ton": "boese"})
 
 
+func _eigene_mumie_fertig(name: String) -> bool:
+	for t in tische:
+		if t["besitzer"] == name:
+			return t["schritt"] >= schritte.size()
+	return true
+
+
 func _schritt_fertig(k: int) -> void:
 	var t: Dictionary = tische[k]
 	var schritt: Dictionary = schritte[t["schritt"]]
@@ -247,6 +254,8 @@ func schritt(delta: float) -> void:
 					return
 	for nummer in spieler.size():
 		var s: Dictionary = spieler[nummer]
+		if not _eigene_mumie_fertig(s["name"]):   # eigene Uhr: stoppt, wenn die eigene Mumie fertig ist
+			punkte[s["name"]]["zeit"] += delta
 		if s["dialog"].is_empty():
 			s["position"] = Bewegung.schiebe_raus(s["position"] + s["richtung"] * lauf_tempo * delta, 18.0, RAUM, hindernisse)
 		_wickeln(nummer)

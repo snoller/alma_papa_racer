@@ -194,28 +194,24 @@ func _server_ereignis(art: String, daten: Dictionary, code: String) -> void:
 	var raum: Dictionary = raeume[code]
 	if art == "zum_gericht":   # das Dorf ist vorbei
 		raum["buch"] = raum["zustand"].buch
-		_server_zeit_dazu(raum, raum["zustand"].zeit)
+		_server_punkte_einsammeln(raum)
 		_server_naechstes_level(raum)
 		return
 	if art == "level_fertig":
-		for name in raum["zustand"].punkte:   # Punkte-Infos dieses Levels einsammeln
-			if not raum["extras"].has(name):
-				raum["extras"][name] = {}
-			for wert in raum["zustand"].punkte[name]:
-				raum["extras"][name][wert] = raum["extras"][name].get(wert, 0) + raum["zustand"].punkte[name][wert]
-		_server_zeit_dazu(raum, raum["zustand"].zeit)
+		_server_punkte_einsammeln(raum)
 		_server_naechstes_level(raum)
 		return
 	var stand_jetzt := _stand_von(raum["zustand"])  # Stand mitschicken, damit die Anzeige passt
 	_an_raum(raum, func(id): ereignis.rpc_id(id, art, daten, stand_jetzt))
 
 
-# Spielzeit eines Levels für den Zeitbonus merken
-func _server_zeit_dazu(raum: Dictionary, sekunden: float) -> void:
-	for name in raum["namen"]:
+# Fehler, Erwischtwerden und die eigenen Uhren eines Levels für die Punkte merken
+func _server_punkte_einsammeln(raum: Dictionary) -> void:
+	for name in raum["zustand"].punkte:
 		if not raum["extras"].has(name):
 			raum["extras"][name] = {}
-		raum["extras"][name]["zeit"] = raum["extras"][name].get("zeit", 0.0) + sekunden
+		for wert in raum["zustand"].punkte[name]:
+			raum["extras"][name][wert] = raum["extras"][name].get(wert, 0) + raum["zustand"].punkte[name][wert]
 
 
 func _server_starte_gericht(raum: Dictionary) -> void:
@@ -257,7 +253,7 @@ func _server_punktestand(raum: Dictionary) -> Dictionary:
 		if level_punkte is Dictionary and level_punkte.has(name):
 			for art in level_punkte[name]:
 				info[art] = info.get(art, 0) + level_punkte[name][art]
-		ergebnis[platz] = rechner.zwischenstand(buch.get(name, []), info, float(info.get("zeit", 0.0)) + float(z.zeit))
+		ergebnis[platz] = rechner.zwischenstand(buch.get(name, []), info, float(info.get("zeit", 0.0)))
 	return ergebnis
 
 

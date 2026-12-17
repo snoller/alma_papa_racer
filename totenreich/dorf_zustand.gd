@@ -200,7 +200,8 @@ var zeit := 0.0
 var abend_zeit := 0.0
 var spieler := []       # pro Spieler ein Dictionary, siehe _init()
 var begegnungen := []   # pro Begegnung: {"daten": ..., "erledigt_von": [Namen]}
-var buch := {}          # Thots Buch: pro Name eine Liste mit Taten (jeder Raum hat sein eigenes)
+var buch := {}
+var punkte := {}   # pro Name: {"zeit": Sekunden} – die eigene Uhr läuft, bis man schlafen geht          # Thots Buch: pro Name eine Liste mit Taten (jeder Raum hat sein eigenes)
 
 
 # Sucht die Begegnungen für heute aus. Die gleiche zufall_zahl ergibt immer die gleichen Begegnungen
@@ -246,6 +247,8 @@ func _init(namen: Array = [], zufall_zahl := -1) -> void:
 		namen = Spiel.spiel_namen()   # die Mitspieler (und Sethi, falls er mitspielt)
 	karte = KartenSkript.new()
 	_waehle_begegnungen(zufall_zahl)
+	for name in namen:
+		punkte[name] = {"zeit": 0.0}
 	for i in namen.size():
 		spieler.append({
 			"name": namen[i],
@@ -407,6 +410,8 @@ func schritt(delta: float) -> void:
 		_abend(false)
 		return
 	for nummer in spieler.size():
+		if not spieler[nummer]["schlaeft"]:   # eigene Uhr: steht still, solange man schläft
+			punkte[spieler[nummer]["name"]]["zeit"] += delta
 		_bewege(nummer, delta)
 		_suche_naechste(nummer)
 

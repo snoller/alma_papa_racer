@@ -444,14 +444,6 @@ func punkte_eintragen(name: String, punktzahl: int, art: String, sekunden := -1.
 	setze_einstellung("bestenliste", liste.slice(0, 10))
 
 
-# Spielzeit eines Levels für alle Mitspieler dazuzählen (für den Zeitbonus)
-func zeit_dazu(namen: Array, sekunden: float) -> void:
-	var neu := {}
-	for name in namen:
-		neu[name] = {"zeit": sekunden}
-	extras_dazu(neu)
-
-
 # 452.3 Sekunden -> "7:32"
 func zeit_text(sekunden) -> String:
 	if sekunden == null or float(sekunden) < 0.0:
@@ -477,5 +469,5 @@ func zwischenstand(zustand, platz: int) -> Dictionary:
 	if level_punkte is Dictionary and level_punkte.has(name):
 		for art in level_punkte[name]:
 			info[art] = info.get(art, 0) + level_punkte[name][art]
-	var sekunden := float(info.get("zeit", 0.0)) + float(zustand.zeit)
+	var sekunden := float(info.get("zeit", 0.0))   # bisherige Level + eigene Uhr in diesem Level
 	return _rechner.zwischenstand(taten, info, sekunden)

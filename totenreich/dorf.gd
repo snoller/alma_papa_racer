@@ -255,10 +255,10 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 		"zum_gericht":
 			Spiel.still()
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
-			var menschen := []
+			var uhren := {}   # die eigenen Uhren der Menschen (Sethi bekommt keinen Zeitbonus)
 			for s in Spiel.mitspieler():
-				menschen.append(s["name"])
-			Spiel.zeit_dazu(menschen, zustand.zeit)   # wie lange der Tag gedauert hat (Sethi bekommt keinen Zeitbonus)
+				uhren[s["name"]] = zustand.punkte[s["name"]]
+			Spiel.extras_dazu(uhren)
 			get_tree().change_scene_to_file("res://mumie.tscn")
 
 
