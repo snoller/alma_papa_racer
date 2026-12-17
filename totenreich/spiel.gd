@@ -334,29 +334,67 @@ var alberne_stimmen := ["Sandy", "Shelley", "Grandma", "Grandpa", "Eddy", "Reed"
 
 
 func _beste_stimme() -> String:
-	var beste := ""
-	var beste_punkte := -1000
-	for stimme in DisplayServer.tts_get_voices():
-		if not str(stimme["language"]).to_lower().begins_with("de"):
-			continue
-		var name := str(stimme["name"])
-		var id := str(stimme["id"]).to_lower()
-		var punkte := 0
-		if "eloquence" in id or name in alberne_stimmen:
-			punkte -= 100
-		for gut in gute_stimmen:
-			if name.begins_with(gut):
-				punkte += 20
-		if "premium" in id:
-			punkte += 30
-		elif "enhanced" in id:
+	var liste := stimmen_liste()
+	var gewaehlt: String = einstellung("stimme", "")
+	for stimme in liste:   # im Menü ausgesuchte Stimme, wenn es sie auf diesem Gerät gibt
+		if stimme["id"] == gewaehlt:
+			return gewaehlt
+	return liste[0]["id"] if not liste.is_empty() else ""
+
+
+func _stimmen_punkte(stimme: Dictionary) -> int:
+	var name := str(stimme["name"])
+	var id := str(stimme["id"]).to_lower()
+	var punkte := 0
+	if "eloquence" in id or name in alberne_stimmen:
+		punkte -= 100
+	for gut in gute_stimmen:
+		if name.begins_with(gut):
 			punkte += 20
-		elif "siri" in id:
-			punkte += 10
-		if punkte > beste_punkte:
-			beste_punkte = punkte
-			beste = stimme["id"]
-	return beste
+	if "premium" in id:
+		punkte += 30
+	elif "enhanced" in id:
+		punkte += 20
+	elif "siri" in id:
+		punkte += 10
+	return punkte
+
+
+# Alle deutschen Stimmen auf diesem Gerät, die schönsten zuerst: [{"id", "name"}, ...]
+func stimmen_liste() -> Array:
+	var liste := []
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
+		return liste
+	for stimme in DisplayServer.tts_get_voices():
+		if str(stimme["language"]).to_lower().begins_with("de"):
+			liste.append({"id": str(stimme["id"]), "name": str(stimme["name"]), "punkte": _stimmen_punkte(stimme)})
+	liste.sort_custom(func(a, b): return a["punkte"] > b["punkte"] or (a["punkte"] == b["punkte"] and a["name"] < b["name"]))
+	return liste
+
+
+# Name der Stimme, die gerade spricht (für das Menü)
+func stimmen_name() -> String:
+	if _stimme_id.is_empty():
+		_stimme_id = _beste_stimme()
+	for stimme in stimmen_liste():
+		if stimme["id"] == _stimme_id:
+			return stimme["name"]
+	return "keine"
+
+
+# Im Menü: zur nächsten Stimme wechseln und sie merken
+func naechste_stimme() -> void:
+	var liste := stimmen_liste()
+	if liste.is_empty():
+		return
+	if _stimme_id.is_empty():
+		_stimme_id = _beste_stimme()
+	var stelle := 0
+	for i in liste.size():
+		if liste[i]["id"] == _stimme_id:
+			stelle = i
+	_stimme_id = liste[(stelle + 1) % liste.size()]["id"]
+	setze_einstellung("stimme", _stimme_id)
 
 
 func setze_stimmen(an: bool) -> void:

@@ -9,6 +9,7 @@ var offen := false
 var musik_knopf: Button
 var toene_knopf: Button
 var stimmen_knopf: Button
+var stimme_knopf: Button   # welche Stimme vorliest
 var erster_knopf: Button
 var flaeche: Control
 
@@ -32,7 +33,7 @@ func _ready() -> void:
 	stil.set_border_width_all(5)
 	stil.set_corner_radius_all(20)
 	kasten.add_theme_stylebox_override("panel", stil)
-	var hoehe := 500.0 if OS.has_feature("web") else 580.0
+	var hoehe := 560.0 if OS.has_feature("web") else 632.0
 	kasten.size = Vector2(460, hoehe)
 	kasten.position = Vector2((1280 - 460) / 2.0, (720 - hoehe) / 2.0)
 	flaeche.add_child(kasten)
@@ -46,18 +47,21 @@ func _ready() -> void:
 	titel.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
 	kasten.add_child(titel)
 
-	var y := 92.0
+	var y := 88.0
+	var abstand := 72.0
 	erster_knopf = _knopf(kasten, "Weiterspielen", y, schliessen)
-	y += 80
+	y += abstand
 	musik_knopf = _knopf(kasten, "", y, func(): Spiel.setze_musik(not Spiel.musik_an); _beschrifte())
-	y += 80
+	y += abstand
 	toene_knopf = _knopf(kasten, "", y, func(): Spiel.setze_toene(not Spiel.toene_an); _beschrifte(); Spiel.ton("sprechen"))
-	y += 80
+	y += abstand
 	stimmen_knopf = _knopf(kasten, "", y, func(): Spiel.setze_stimmen(not Spiel.stimmen_an); _beschrifte(); Spiel.sprich("Hallo!"))
-	y += 80
+	y += abstand
+	stimme_knopf = _knopf(kasten, "", y, _andere_stimme)
+	y += abstand
 	_knopf(kasten, "Zum Hauptmenü", y, _zum_hauptmenue)
 	if not OS.has_feature("web"):  # im Browser schließt man einfach den Tab
-		y += 80
+		y += abstand
 		_knopf(kasten, "Spiel beenden", y, func(): get_tree().quit())
 	_beschrifte()
 
@@ -66,7 +70,7 @@ func _knopf(kasten: Control, text: String, y: float, wenn_gedrueckt: Callable) -
 	var knopf := Button.new()
 	knopf.text = text
 	knopf.position = Vector2(40, y)
-	knopf.size = Vector2(380, 64)
+	knopf.size = Vector2(380, 60)
 	knopf.add_theme_font_size_override("font_size", 26)
 	knopf.add_theme_color_override("font_color", Color(1, 0.9, 0.5))
 	knopf.add_theme_color_override("font_focus_color", Color(1, 1, 0.8))
@@ -87,6 +91,18 @@ func _beschrifte() -> void:
 	musik_knopf.text = "Musik: AN" if Spiel.musik_an else "Musik: AUS"
 	toene_knopf.text = "Töne: AN" if Spiel.toene_an else "Töne: AUS"
 	stimmen_knopf.text = "Stimmen: AN" if Spiel.stimmen_an else "Stimmen: AUS"
+	stimme_knopf.text = "Stimme: %s" % Spiel.stimmen_name()
+	stimme_knopf.disabled = Spiel.stimmen_liste().size() < 2
+
+
+# Nächste Stimme: sie stellt sich gleich vor
+func _andere_stimme() -> void:
+	Spiel.naechste_stimme()
+	_beschrifte()
+	if not Spiel.stimmen_an:   # wer eine Stimme aussucht, will sie auch hören
+		Spiel.setze_stimmen(true)
+		_beschrifte()
+	Spiel.sprich("Hallo, ich bin %s. Soll ich vorlesen?" % Spiel.stimmen_name())
 
 
 func oeffnen() -> void:
