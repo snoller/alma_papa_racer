@@ -30,7 +30,7 @@ var schritte := [
 	{"teil": "natron", "titel": "Natron", "ding": "Natron", "trocknen": true,
 		"text": "Der Körper wird in Natron gepackt, ein trockenes Salz.\nJetzt heißt es warten: 40 Tage lang!"},
 	{"teil": "binden", "titel": "Einwickeln", "ding": "Leinenbinden", "wickeln": true,
-		"text": "Jetzt wird gewickelt! Fliegt um den Tisch herum!\nZu zweit geht es schneller."},
+		"text": "Jetzt wird gewickelt! Im Kreis um den Tisch herumfliegen!\nJe schneller, desto besser."},
 	{"teil": "skarabaeus", "titel": "Herzskarabäus", "ding": "Skarabäus",
 		"text": "Der Skarabäus kommt aufs Herz. Darauf steht:\n„Herz, sprich nicht gegen mich beim Totengericht!“"},
 	{"teil": "maske", "titel": "Totenmaske", "ding": "goldene Maske",

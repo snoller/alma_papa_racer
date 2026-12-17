@@ -24,8 +24,12 @@ func _ready() -> void:
 	super._ready()
 	Spiel.musik("musik_gericht")
 	var text := "DAS HAUS DER SCHÖNHEIT\n\nIhr seid jetzt Ba-Seelen, kleine Seelenvögel.\nHier machen die Priester aus euren Körpern Mumien, damit sie ewig halten.\n\nHelft mit! Bringt die Dinge in der richtigen Reihenfolge zu den Tischen.\nDas Schild über jedem Tisch zeigt, was als Nächstes dran ist.\n\n[Leertaste / A] Los geht's"
+	var gesprochen := "Das Haus der Schönheit. Ihr seid jetzt Ba-Seelen, kleine Seelenvögel. Hier machen die Priester aus euren Körpern Mumien, damit sie ewig halten. Helft mit!"
+	if Spiel.anzahl == 1 and not Netz.ist_online():   # alleine
+		text = "DAS HAUS DER SCHÖNHEIT\n\nDu bist jetzt eine Ba-Seele, ein kleiner Seelenvogel.\nHier machen die Priester aus deinem Körper eine Mumie, damit er ewig hält.\n\nHilf mit! Bring die Dinge in der richtigen Reihenfolge zum Tisch.\nDas Schild über dem Tisch zeigt, was als Nächstes dran ist.\n\n[Leertaste / A] Los geht's"
+		gesprochen = "Das Haus der Schönheit. Du bist jetzt eine Ba-Seele, ein kleiner Seelenvogel. Hier machen die Priester aus deinem Körper eine Mumie, damit er ewig hält. Hilf mit!"
 	zeige_gross(text)
-	Spiel.sprich("Das Haus der Schönheit. Ihr seid jetzt Ba-Seelen, kleine Seelenvögel. Hier machen die Priester aus euren Körpern Mumien, damit sie ewig halten. Helft mit!", "priester")
+	Spiel.sprich(gesprochen, "priester")
 
 
 func _process(delta: float) -> void:

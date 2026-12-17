@@ -6,6 +6,7 @@ extends Node2D
 
 const BaSkript := preload("res://ba_figur.gd")
 const MenuSkript := preload("res://spielmenu.gd")
+const PunkteSkript := preload("res://punkte_anzeige.gd")
 const ChatSkript := preload("res://chat.gd")
 
 var zustand
@@ -271,6 +272,13 @@ func _baue_anzeige() -> void:
 		rand.border_color = Spiel.spieler[i]["farbe"]
 		ebene.add_child(dialog)
 		dialog_labels[i] = dialog
+
+		# Punkte-Abzeichen oben in der Ecke (links für den ersten, rechts für den zweiten)
+		var punkte = PunkteSkript.new()
+		punkte.zustand = zustand
+		punkte.platz = i
+		ebene.add_child(punkte)
+		punkte.position = Vector2(16, 14) if v == 0 else Vector2(1280 - 16 - punkte.size.x, 14)
 
 	meldung = _papyrus(21)
 	meldung.size = Vector2(680, 0)

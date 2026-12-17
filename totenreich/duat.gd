@@ -27,8 +27,12 @@ func _ready() -> void:
 		sterne.append(Vector3(randf() * 1280, randf() * 720, randf()))
 	randomize()
 	Spiel.musik("musik_gericht")
-	zeige_gross("DIE DUAT\nDie Unterwelt\n\nJede Nacht fährt der Sonnengott Ra mit seinem Boot hindurch.\nIhr müsst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei,\num zur Halle der zwei Wahrheiten zu kommen.\n\nBleibt zusammen! Erst wenn ihr BEIDE am Ziel seid, geht es weiter.\n\n[Leertaste / A] Los geht's")
-	Spiel.sprich("Die Duat. Die Unterwelt. Ihr müsst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei. Bleibt zusammen!", "ra")
+	if Spiel.anzahl == 1 and not online:
+		zeige_gross("DIE DUAT\nDie Unterwelt\n\nJede Nacht fährt der Sonnengott Ra mit seinem Boot hindurch.\nDu musst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei,\num zur Halle der zwei Wahrheiten zu kommen.\n\n[Leertaste / A] Los geht's")
+		Spiel.sprich("Die Duat. Die Unterwelt. Du musst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei.", "ra")
+	else:
+		zeige_gross("DIE DUAT\nDie Unterwelt\n\nJede Nacht fährt der Sonnengott Ra mit seinem Boot hindurch.\nIhr müsst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei,\num zur Halle der zwei Wahrheiten zu kommen.\n\nBleibt zusammen! Erst wenn ihr BEIDE am Ziel seid, geht es weiter.\n\n[Leertaste / A] Los geht's")
+		Spiel.sprich("Die Duat. Die Unterwelt. Ihr müsst an Wächtern, Krokodilen und der Riesenschlange Apophis vorbei. Bleibt zusammen!", "ra")
 
 
 func _process(delta: float) -> void:

@@ -44,6 +44,7 @@ var mein_platz := -1
 var spiel_zustand = null   # Kopie des Zustands, die dorf.gd anzeigt
 var letzter_stand := {}
 var drehbuch := []
+var punktestand := {}     # online: Zwischenstand pro Spieler-Platz (vom Server)
 var dorf_zufall := -1      # welche Begegnungen es im Dorf gibt (schickt der Server)
 var letzte_richtung := Vector2.ZERO
 var laufen_uhr := 0.0
@@ -168,6 +169,7 @@ func _physics_process(delta: float) -> void:
 		if raum["sende_uhr"] >= SENDE_TAKT:
 			raum["sende_uhr"] = 0.0
 			var daten := _stand_von(raum["zustand"])
+			daten["punktestand"] = _server_punktestand(raum)
 			_an_raum(raum, func(id): stand.rpc_id(id, daten))
 
 
@@ -240,6 +242,23 @@ func _server_naechstes_level(raum: Dictionary) -> void:
 	raum["phase"] = naechstes
 	_setze_status("Raum %s: %s" % [raum["code"], naechstes])
 	_an_raum(raum, func(id): starte_level.rpc_id(id, naechstes))
+
+
+# Zwischenstand aller Spieler im Raum (für das Punkte-Abzeichen)
+func _server_punktestand(raum: Dictionary) -> Dictionary:
+	var rechner = AblaufSkript.new()
+	var z = raum["zustand"]
+	var ergebnis := {}
+	for platz in raum["namen"].size():
+		var name: String = raum["namen"][platz]
+		var buch: Dictionary = z.buch if "buch" in z else raum.get("buch", {})
+		var info: Dictionary = raum.get("extras", {}).get(name, {}).duplicate()
+		var level_punkte = z.get("punkte") if "punkte" in z else null
+		if level_punkte is Dictionary and level_punkte.has(name):
+			for art in level_punkte[name]:
+				info[art] = info.get(art, 0) + level_punkte[name][art]
+		ergebnis[platz] = rechner.zwischenstand(buch.get(name, []), info, float(info.get("zeit", 0.0)) + float(z.zeit))
+	return ergebnis
 
 
 # Der Stand: alles, was die Anzeige wissen muss
@@ -478,6 +497,8 @@ func starte_dorf(alle_namen: Array, platz: int, zufall_zahl: int) -> void:
 @rpc("authority", "unreliable_ordered")
 func stand(daten: Dictionary) -> void:
 	letzter_stand = daten
+	if daten.has("punktestand"):
+		punktestand = daten["punktestand"]
 	if spiel_zustand != null:
 		wende_an(spiel_zustand, daten)
 

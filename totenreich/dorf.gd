@@ -20,6 +20,7 @@ const WeltSkript := preload("res://dorf_welt.gd")
 const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
+const PunkteSkript := preload("res://punkte_anzeige.gd")
 const MinikarteSkript := preload("res://dorf_minikarte.gd")
 const MenuSkript := preload("res://spielmenu.gd")
 const ChatSkript := preload("res://chat.gd")
@@ -453,6 +454,15 @@ func _baue_anzeige() -> void:
 		if rechts_buendig:
 			abzeichen.position.x = links + breite - 16 - abzeichen.size.x
 		zaehler[i] = abzeichen
+
+		# Punkte-Abzeichen gleich daneben (Punkte, Zeit, Zeitbonus)
+		var punkte = PunkteSkript.new()
+		punkte.zustand = zustand
+		punkte.platz = i
+		ebene.add_child(punkte)
+		punkte.position = Vector2(abzeichen.position.x + abzeichen.size.x + 12, 50)
+		if rechts_buendig:
+			punkte.position.x = abzeichen.position.x - 12 - punkte.size.x
 
 		# Minikarte mit den Aufgaben, unter dem Zähler
 		var minikarte = MinikarteSkript.new()

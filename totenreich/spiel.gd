@@ -431,3 +431,24 @@ func zeit_text(sekunden) -> String:
 		return ""
 	var ganz := int(sekunden)
 	return "%d:%02d" % [ganz / 60, ganz % 60]
+
+
+# Zwischenstand für das Punkte-Abzeichen eines Spielers.
+# zustand: der Spielzustand des Levels (Dorf, Mumie oder Duat). Online kommt der Stand vom Server.
+var _rechner = null
+
+
+func zwischenstand(zustand, platz: int) -> Dictionary:
+	if Netz.ist_online():
+		return Netz.punktestand.get(platz, Netz.punktestand.get(str(platz), {}))
+	if _rechner == null:
+		_rechner = load("res://gericht_ablauf.gd").new()
+	var name: String = spieler[platz]["name"]
+	var taten: Array = zustand.buch.get(name, []) if "buch" in zustand else buch.get(name, [])
+	var info: Dictionary = extras.get(name, {}).duplicate()
+	var level_punkte = zustand.get("punkte") if "punkte" in zustand else null
+	if level_punkte is Dictionary and level_punkte.has(name):
+		for art in level_punkte[name]:
+			info[art] = info.get(art, 0) + level_punkte[name][art]
+	var sekunden := float(info.get("zeit", 0.0)) + float(zustand.zeit)
+	return _rechner.zwischenstand(taten, info, sekunden)

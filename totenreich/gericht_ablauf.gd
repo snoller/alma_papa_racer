@@ -119,3 +119,15 @@ func _genug_zeit_zum_vorlesen(schritte: Array) -> void:
 		var gesprochen: String = schritt["text"].get_slice("[", 0)
 		var mindestens := 1.2 + gesprochen.length() * sekunden_pro_zeichen
 		schritt["dauer"] = maxf(float(schritt["dauer"]), mindestens)
+
+
+# Zwischenstand während des Spiels (für das Punkte-Abzeichen). Gleiche Regeln wie am Ende,
+# nur ohne die 500 fürs Binsengefilde (die gibt es erst im Gericht).
+# bonus = so viel Zeitbonus gäbe es, wenn man JETZT ins Binsengefilde käme.
+func zwischenstand(taten: Array, info: Dictionary, sekunden: float) -> Dictionary:
+	var punkte := 0
+	for tat in taten:
+		punkte += punkte_gute_tat if tat["gut"] else punkte_boese_tat
+	punkte += int(info.get("fehler", 0)) * punkte_fehler + int(info.get("erwischt", 0)) * punkte_erwischt
+	var bonus := maxi(int((zeit_ziel - sekunden) * punkte_pro_sekunde), 0)
+	return {"punkte": punkte, "zeit": sekunden, "bonus": bonus}
