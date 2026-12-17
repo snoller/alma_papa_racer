@@ -259,14 +259,14 @@ func musik_ausblenden(dauer: float) -> void:
 var stimmen_an := true
 var stimmen := {
 	"erzaehler": {"tonhoehe": 1.0, "tempo": 1.0},
-	"priester": {"tonhoehe": 0.6, "tempo": 0.9},
-	"waechter": {"tonhoehe": 0.5, "tempo": 0.8},
-	"thot": {"tonhoehe": 1.3, "tempo": 1.0},
-	"anubis": {"tonhoehe": 0.7, "tempo": 0.9},
-	"kind": {"tonhoehe": 1.6, "tempo": 1.1},
-	"ra": {"tonhoehe": 0.8, "tempo": 0.85},
-	"spieler0": {"tonhoehe": 1.5, "tempo": 1.05},   # Alma
-	"spieler1": {"tonhoehe": 0.75, "tempo": 1.0},   # Papa
+	"priester": {"tonhoehe": 1.0, "tempo": 0.9},
+	"waechter": {"tonhoehe": 1.0, "tempo": 0.8},
+	"thot": {"tonhoehe": 1.0, "tempo": 1.0},
+	"anubis": {"tonhoehe": 1.0, "tempo": 0.9},
+	"kind": {"tonhoehe": 1.0, "tempo": 1.1},
+	"ra": {"tonhoehe": 1.0, "tempo": 0.85},
+	"spieler0": {"tonhoehe": 1.0, "tempo": 1.05},   # Alma
+	"spieler1": {"tonhoehe": 1.0, "tempo": 1.0},   # Papa
 }
 var _stimme_id := ""
 
