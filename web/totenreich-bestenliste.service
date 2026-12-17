@@ -1,0 +1,18 @@
+# Gemeinsame Bestenliste (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-bestenliste.sh nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9081; nginx reicht https://totenreich.no-net.de/bestenliste dorthin durch.
+#
+#   systemctl --user status totenreich-bestenliste
+#   journalctl --user -u totenreich-bestenliste -f
+
+[Unit]
+Description=Totenreich Bestenliste (Halle der Ewigen)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/snoller/projects/alma_papa_racer/web/bestenliste_server.py --port 9081
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

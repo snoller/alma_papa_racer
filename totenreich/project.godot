@@ -13,6 +13,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 Spiel="*res://spiel.gd"
 Netz="*res://netz.gd"
 Touch="*res://touch.gd"
+Ruhm="*res://ruhm.gd"
 
 [display]
 

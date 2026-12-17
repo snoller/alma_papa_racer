@@ -61,6 +61,10 @@ rm -rf "$ALT"
 log "Online: $VERSION"
 
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"   # nötig für systemctl --user aus dem Cronjob
+if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py | grep -q . \
+    && systemctl --user cat totenreich-bestenliste > /dev/null 2>&1; then
+    systemctl --user restart totenreich-bestenliste && log "Bestenliste neu gestartet"
+fi
 if git diff --name-only "$VORHER" HEAD -- totenreich | grep -q . \
     && systemctl --user cat totenreich-spielserver > /dev/null 2>&1; then
     if systemctl --user restart totenreich-spielserver; then

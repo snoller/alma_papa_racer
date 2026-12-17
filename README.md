@@ -24,8 +24,9 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 
 ## Punkte und Bestenliste
 
-Am Ende zählt Thot die Punkte. Die besten 10 stehen in der „Halle der Ewigen“ auf dem Startbildschirm
-(pro Gerät gespeichert). Einstellbar oben in `totenreich/gericht_ablauf.gd`:
+Am Ende zählt Thot die Punkte. Die „Halle der Ewigen“ auf dem Startbildschirm zeigt die gemeinsame
+Bestenliste vom Server (`web/bestenliste_server.py`, einrichten mit `sudo bash web/setup-bestenliste.sh`).
+Ist der Server nicht erreichbar, zeigt sie die besten 10 dieses Geräts. Einstellbar oben in `totenreich/gericht_ablauf.gd`:
 
 | | Punkte |
 |---|---|

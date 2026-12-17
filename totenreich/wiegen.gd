@@ -151,6 +151,7 @@ func _in_bestenliste(punkte: Dictionary, zeiten: Dictionary) -> void:
 		var name: String = Spiel.spieler[i]["name"]
 		if punkte.has(name):
 			Spiel.punkte_eintragen(name, int(punkte[name]), art, float(zeiten.get(name, -1.0)))
+			Ruhm.sende(name, int(punkte[name]), float(zeiten.get(name, -1.0)), art)   # in die gemeinsame Liste
 
 
 func _ammit_frisst() -> void:

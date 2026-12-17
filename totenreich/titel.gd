@@ -428,12 +428,28 @@ func _baue_halle() -> void:
 	halle.modulate.a = 0.0
 	ebene.add_child(halle)
 
+	# Erst die Liste dieses Geräts zeigen. Sobald die gemeinsame Liste vom Server da ist, wird getauscht.
+	_fuelle_halle(Spiel.bestenliste(), "auf diesem Gerät")
+	Ruhm.liste_da.connect(func(liste): _fuelle_halle(liste, "alle Spieler"))
+	if Ruhm.geladen:
+		_fuelle_halle(Ruhm.welt_liste, "alle Spieler")
+	Ruhm.hole()
+
+
+func _fuelle_halle(liste: Array, wer: String) -> void:
+	if not is_instance_valid(halle):
+		return
+	for alt in halle.get_children():
+		alt.queue_free()
 	var ueberschrift := _neues_label("Halle der Ewigen", 24, Color(1, 0.85, 0.3))
 	ueberschrift.size = Vector2(345, 34)
-	ueberschrift.position = Vector2(0, 10)
+	ueberschrift.position = Vector2(0, 6)
 	halle.add_child(ueberschrift)
+	var untertitel := _neues_label(wer, 13, Color(1, 1, 1, 0.6))
+	untertitel.size = Vector2(345, 16)
+	untertitel.position = Vector2(0, 36)
+	halle.add_child(untertitel)
 
-	var liste: Array = Spiel.bestenliste()
 	if liste.is_empty():
 		var leer := _neues_label("Noch niemand hier.\n\nSpiel los und sammle\nPunkte für Thots Buch!", 19, Color(1, 1, 1, 0.8))
 		leer.size = Vector2(345, 180)
@@ -445,14 +461,14 @@ func _baue_halle() -> void:
 		var farbe: Color = Color(1, 1, 1, 0.9)
 		if platz < 3:   # Gold, Silber, Bronze
 			farbe = [Color(1, 0.85, 0.3), Color(0.85, 0.85, 0.9), Color(0.85, 0.6, 0.35)][platz]
-		var y := 54.0 + platz * 40.0
+		var y := 58.0 + platz * 40.0
 		var name_label := _neues_label("%d. %s" % [platz + 1, eintrag["name"]], 21, farbe)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		name_label.size = Vector2(215, 30)
 		name_label.position = Vector2(18, y)
 		name_label.clip_text = true
 		halle.add_child(name_label)
-		var punkte_label := _neues_label(str(eintrag["punkte"]), 21, farbe)
+		var punkte_label := _neues_label(str(int(eintrag["punkte"])), 21, farbe)
 		punkte_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		punkte_label.size = Vector2(100, 30)
 		punkte_label.position = Vector2(227, y)
