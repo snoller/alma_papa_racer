@@ -30,7 +30,7 @@ var schritte := [
 	{"teil": "natron", "titel": "Natron", "ding": "Natron", "trocknen": true,
 		"text": "Der Körper wird in Natron gepackt, ein trockenes Salz.\nJetzt heißt es warten: 40 Tage lang!"},
 	{"teil": "binden", "titel": "Einwickeln", "ding": "Leinenbinden", "wickeln": true,
-		"text": "Jetzt wird gewickelt! Im Kreis um den Tisch herumfliegen!\nJe schneller, desto besser."},
+		"text": "Jetzt wird gewickelt! Fliegt um den Tisch herum!\nZu zweit geht es schneller."},
 	{"teil": "skarabaeus", "titel": "Herzskarabäus", "ding": "Skarabäus",
 		"text": "Der Skarabäus kommt aufs Herz. Darauf steht:\n„Herz, sprich nicht gegen mich beim Totengericht!“"},
 	{"teil": "maske", "titel": "Totenmaske", "ding": "goldene Maske",
@@ -90,6 +90,10 @@ func _init(namen: Array = []) -> void:
 	for k in tische.size():
 		hindernisse.append(tisch_rect(k))
 	_frage_auswuerfeln()
+	if namen.size() == 1:   # alleine wickelt man allein
+		for schritt in schritte:
+			if schritt.get("wickeln", false):
+				schritt["text"] = "Jetzt wird gewickelt! Flieg im Kreis um den Tisch herum!\nJe schneller, desto besser."
 	for ort in stationen.values():
 		hindernisse.append(Rect2(ort - Vector2(30, 20), Vector2(60, 40)))
 	hindernisse.append(Rect2(PRIESTER - Vector2(30, 40), Vector2(60, 60)))
