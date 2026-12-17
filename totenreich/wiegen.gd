@@ -88,7 +88,7 @@ func _ablauf() -> void:
 	var namen := []
 	for s in Spiel.mitspieler():
 		namen.append(s["name"])
-	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen)
+	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen, Spiel.extras)
 	if Netz.ist_online():  # online schreibt der Server das Drehbuch
 		drehbuch = Netz.drehbuch
 	for schritt in drehbuch:
@@ -129,6 +129,7 @@ func _spiele_schritt(schritt: Dictionary) -> void:
 		Spiel.sprich(schritt["text"].get_slice("[", 0), sprecher)
 	if schritt.get("ende", false):
 		fertig = true
+		_in_bestenliste(schritt.get("punkte", {}), schritt.get("zeiten", {}))
 	if schritt["dauer"] > 0.0:
 		await get_tree().create_timer(schritt["dauer"] * lese_tempo).timeout
 		# Erst weiter, wenn die Stimme fertig ist (höchstens 10 Sekunden extra), dann kurz Luft holen
@@ -138,6 +139,18 @@ func _spiele_schritt(schritt: Dictionary) -> void:
 				await get_tree().create_timer(0.1).timeout
 				extra += 0.1
 			await get_tree().create_timer(0.4).timeout
+
+
+# Punkte in die Bestenliste dieses Geräts eintragen.
+# Online nur den eigenen Spieler (der andere trägt sich auf seinem Gerät ein).
+func _in_bestenliste(punkte: Dictionary, zeiten: Dictionary) -> void:
+	var art := "alleine" if Spiel.anzahl == 1 else ("online" if Netz.ist_online() else "zu zweit")
+	for i in Spiel.mitspieler().size():
+		if Netz.ist_online() and i != Netz.mein_platz:
+			continue
+		var name: String = Spiel.spieler[i]["name"]
+		if punkte.has(name):
+			Spiel.punkte_eintragen(name, int(punkte[name]), art, float(zeiten.get(name, -1.0)))
 
 
 func _ammit_frisst() -> void:

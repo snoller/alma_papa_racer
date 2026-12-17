@@ -224,6 +224,8 @@ func _ereignis(art: String, daten: Dictionary) -> void:
 				dialog_labels[daten["spieler"]].visible = false
 		"level_fertig":
 			if not online:
+				Spiel.extras_dazu(zustand.punkte)   # für die Punkte am Ende
+				Spiel.zeit_dazu(zustand.punkte.keys(), zustand.zeit)   # wie lange das Level gedauert hat
 				Spiel.still()
 				get_tree().change_scene_to_file(_naechste_szene())
 			return

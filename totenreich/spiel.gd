@@ -52,6 +52,17 @@ func mitspieler() -> Array:
 
 # Thots Buch (wird beim Gang ins Totengericht vom Spielzustand hier abgelegt)
 var buch := {}
+# Was in Mumie und Duat passiert ist (für die Punkte), pro Name, z.B. {"Alma": {"fehler": 2, "erwischt": 1}}
+var extras := {}
+
+
+# Zählt die Punkte-Infos eines Levels zu den bisherigen dazu
+func extras_dazu(neu: Dictionary) -> void:
+	for name in neu:
+		if not extras.has(name):
+			extras[name] = {}
+		for art in neu[name]:
+			extras[name][art] = extras[name].get(art, 0) + neu[name][art]
 var intro_gesehen := false   # Start-Animation nur beim ersten Mal ganz zeigen
 
 # Hat ein Spieler zuletzt den Controller benutzt? (dann zeigen wir Controller-Knöpfe an)
@@ -388,3 +399,35 @@ func genitiv(name: String) -> String:
 # ---------- Thots Buch ----------
 # Das Buch selbst führt der Spielzustand (dorf_zustand.gd). Wenn es ins Totengericht geht,
 # wird es hier abgelegt, damit die Gerichts-Szene es lesen kann.
+
+
+# ---------- Bestenliste ("Halle der Ewigen") ----------
+# Wird auf diesem Gerät gespeichert (auch im Browser). Die besten 10 bleiben.
+
+func bestenliste() -> Array:
+	return einstellung("bestenliste", [])
+
+
+func punkte_eintragen(name: String, punktzahl: int, art: String, sekunden := -1.0) -> void:
+	var liste: Array = bestenliste()
+	var datum := Time.get_date_dict_from_system()
+	liste.append({"name": name, "punkte": punktzahl, "art": art, "zeit": sekunden,
+		"datum": "%02d.%02d.%d" % [datum["day"], datum["month"], datum["year"]]})
+	liste.sort_custom(func(a, b): return a["punkte"] > b["punkte"])
+	setze_einstellung("bestenliste", liste.slice(0, 10))
+
+
+# Spielzeit eines Levels für alle Mitspieler dazuzählen (für den Zeitbonus)
+func zeit_dazu(namen: Array, sekunden: float) -> void:
+	var neu := {}
+	for name in namen:
+		neu[name] = {"zeit": sekunden}
+	extras_dazu(neu)
+
+
+# 452.3 Sekunden -> "7:32"
+func zeit_text(sekunden) -> String:
+	if sekunden == null or float(sekunden) < 0.0:
+		return ""
+	var ganz := int(sekunden)
+	return "%d:%02d" % [ganz / 60, ganz % 60]

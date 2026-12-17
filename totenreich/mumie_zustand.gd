@@ -72,6 +72,7 @@ var phase := "intro"   # intro -> spiel -> fertig
 var zeit := 0.0
 var spieler := []
 var tische := []
+var punkte := {}   # für die Bestenliste: pro Name, was passiert ist (z.B. {"fehler": 1})
 var hindernisse := []
 
 
@@ -80,6 +81,7 @@ func _init(namen: Array = []) -> void:
 		for s in Spiel.mitspieler():
 			namen.append(s["name"])
 	for i in namen.size():
+		punkte[namen[i]] = {"fehler": 0}
 		spieler.append({
 			"name": namen[i], "position": Vector2(560 + i * 160, 560), "richtung": Vector2.ZERO,
 			"traegt": "", "dialog": {}, "wickelt": -1, "naechste": "", "winkel": 0.0,
@@ -192,6 +194,7 @@ func _waehlen(nummer: int, wahl: int) -> void:
 		_meldung(nummer, kanopen_frage["gut"], "gut")
 		_schritt_fertig(k)
 	else:
+		punkte[s["name"]]["fehler"] += 1
 		ereignis.emit("dialog_offen", {"spieler": nummer, "frage": kanopen_frage["falsch"], "optionen": kanopen_frage["optionen"], "ton": "boese"})
 
 

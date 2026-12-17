@@ -38,6 +38,7 @@ var online_fehler: Label
 var online_figur := 0
 var figur_knoepfe := []
 var erster_menu_knopf: Button
+var halle: Control   # Bestenliste ("Halle der Ewigen")
 var felder := []          # LineEdit pro Spieler
 var bereit := []          # ist der Spieler fertig?
 var bereit_labels := []
@@ -76,6 +77,7 @@ func _ready() -> void:
 	_baue_namenswahl()
 	_baue_menu()
 	_baue_online()
+	_baue_halle()
 	Spiel.musik("musik_dorf")
 	if Spiel.intro_gesehen:  # beim zweiten Mal gleich zum Menü
 		zeit = ANIMATION_ENDE
@@ -86,6 +88,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	zeit += delta
+	if halle != null:   # Bestenliste: nach der Animation und im Menü sichtbar
+		var zeigen: bool = phase == "menu" or (phase == "intro" and zeit > 5.0)
+		halle.modulate.a = move_toward(halle.modulate.a, 1.0 if zeigen else 0.0, delta * 3.0)
 	for teilchen in staub:  # Wüstenstaub weht nach rechts
 		teilchen[0] += teilchen[1] * delta
 		if teilchen[0].x > 1290:
@@ -401,6 +406,65 @@ func _baue_menu() -> void:
 	hilfe.size = Vector2(1280, 30)
 	hilfe.position = Vector2(0, 606)
 	menu_ebene.add_child(hilfe)
+
+
+# ---------- Bestenliste: Halle der Ewigen ----------
+
+func _baue_halle() -> void:
+	var ebene := CanvasLayer.new()
+	add_child(ebene)
+	halle = Panel.new()
+	var stil := StyleBoxFlat.new()
+	stil.bg_color = Color(0.16, 0.06, 0.28, 0.88)
+	stil.border_color = Color(1, 0.82, 0.15)
+	stil.set_border_width_all(3)
+	stil.set_corner_radius_all(16)
+	stil.shadow_color = Color(0, 0, 0, 0.4)
+	stil.shadow_size = 8
+	halle.add_theme_stylebox_override("panel", stil)
+	halle.position = Vector2(915, 340)
+	halle.size = Vector2(345, 262)
+	halle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halle.modulate.a = 0.0
+	ebene.add_child(halle)
+
+	var ueberschrift := _neues_label("Halle der Ewigen", 24, Color(1, 0.85, 0.3))
+	ueberschrift.size = Vector2(345, 34)
+	ueberschrift.position = Vector2(0, 10)
+	halle.add_child(ueberschrift)
+
+	var liste: Array = Spiel.bestenliste()
+	if liste.is_empty():
+		var leer := _neues_label("Noch niemand hier.\n\nSpiel los und sammle\nPunkte für Thots Buch!", 19, Color(1, 1, 1, 0.8))
+		leer.size = Vector2(345, 180)
+		leer.position = Vector2(0, 58)
+		halle.add_child(leer)
+		return
+	for platz in mini(liste.size(), 5):
+		var eintrag: Dictionary = liste[platz]
+		var farbe: Color = Color(1, 1, 1, 0.9)
+		if platz < 3:   # Gold, Silber, Bronze
+			farbe = [Color(1, 0.85, 0.3), Color(0.85, 0.85, 0.9), Color(0.85, 0.6, 0.35)][platz]
+		var y := 54.0 + platz * 40.0
+		var name_label := _neues_label("%d. %s" % [platz + 1, eintrag["name"]], 21, farbe)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_label.size = Vector2(215, 30)
+		name_label.position = Vector2(18, y)
+		name_label.clip_text = true
+		halle.add_child(name_label)
+		var punkte_label := _neues_label(str(eintrag["punkte"]), 21, farbe)
+		punkte_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		punkte_label.size = Vector2(100, 30)
+		punkte_label.position = Vector2(227, y)
+		halle.add_child(punkte_label)
+		var details := "%s · %s" % [eintrag.get("art", ""), eintrag.get("datum", "")]
+		if eintrag.has("zeit"):
+			details = "%s · %s" % [Spiel.zeit_text(eintrag["zeit"]), details]
+		var klein := _neues_label(details, 12, Color(1, 1, 1, 0.55))
+		klein.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		klein.size = Vector2(300, 14)
+		klein.position = Vector2(40, y + 25)
+		halle.add_child(klein)
 
 
 func _zeige_menu() -> void:

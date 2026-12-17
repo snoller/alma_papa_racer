@@ -47,6 +47,7 @@ var rolle_gefunden := false
 var platten := [false, false]
 var platten_zeit := [0.0, 0.0]   # alleine: wie lange eine Platte noch eingerastet ist
 var spieler := []
+var punkte := {}   # für die Bestenliste: pro Name {"fehler": .., "erwischt": ..}
 
 
 func _init(namen: Array = []) -> void:
@@ -55,6 +56,7 @@ func _init(namen: Array = []) -> void:
 			namen.append(s["name"])
 	_waechter_auswuerfeln()
 	for i in namen.size():
+		punkte[namen[i]] = {"fehler": 0, "erwischt": 0}
 		spieler.append({"name": namen[i], "position": _startpunkt(i), "richtung": Vector2.ZERO,
 			"dialog": {}, "angekommen": false, "schreck": 0.0, "naechste": ""})
 
@@ -139,6 +141,7 @@ func _waehlen(nummer: int, wahl: int) -> void:
 		tor_offen = true
 		ereignis.emit("tor_auf", {"text": "„Richtig! Du kennst meinen Namen. Geht hindurch, ihr Seelen!“"})
 	else:
+		punkte[s["name"]]["fehler"] += 1
 		var tipp := "Ihr habt die Seite doch gelesen …" if rolle_gefunden else "Sucht die Seite aus eurem Totenbuch! Sie liegt hier irgendwo."
 		ereignis.emit("meldung", {"spieler": nummer, "text": "„FALSCH!“, brüllt der Wächter.\n" + tipp, "ton": "boese"})
 
@@ -218,6 +221,7 @@ func _gefahren(nummer: int) -> void:
 				erwischt = "apophis"
 	if not erwischt.is_empty():
 		s["schreck"] = 1.0
+		punkte[s["name"]]["erwischt"] += 1
 		s["position"] = _startpunkt(nummer)
 		ereignis.emit("erwischt", {"spieler": nummer, "von": erwischt})
 

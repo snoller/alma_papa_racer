@@ -175,6 +175,7 @@ func _server_starte_dorf(raum: Dictionary) -> void:
 	var namen: Array = raum["namen"]
 	if namen[0] == namen[1]:  # zwei gleiche Namen gehen nicht (Thot würde durcheinanderkommen)
 		namen[1] += " 2"
+	raum["extras"] = {}   # Punkte-Infos für diesen Durchgang
 	var zufall_zahl := randi() % 1000000   # welche Begegnungen es heute gibt (beide Spieler bekommen dieselben)
 	var zustand = ZustandSkript.new(namen.duplicate(), zufall_zahl)
 	zustand.ereignis.connect(_server_ereignis.bind(raum["code"]))
@@ -191,19 +192,34 @@ func _server_ereignis(art: String, daten: Dictionary, code: String) -> void:
 	var raum: Dictionary = raeume[code]
 	if art == "zum_gericht":   # das Dorf ist vorbei
 		raum["buch"] = raum["zustand"].buch
+		_server_zeit_dazu(raum, raum["zustand"].zeit)
 		_server_naechstes_level(raum)
 		return
 	if art == "level_fertig":
+		for name in raum["zustand"].punkte:   # Punkte-Infos dieses Levels einsammeln
+			if not raum["extras"].has(name):
+				raum["extras"][name] = {}
+			for wert in raum["zustand"].punkte[name]:
+				raum["extras"][name][wert] = raum["extras"][name].get(wert, 0) + raum["zustand"].punkte[name][wert]
+		_server_zeit_dazu(raum, raum["zustand"].zeit)
 		_server_naechstes_level(raum)
 		return
 	var stand_jetzt := _stand_von(raum["zustand"])  # Stand mitschicken, damit die Anzeige passt
 	_an_raum(raum, func(id): ereignis.rpc_id(id, art, daten, stand_jetzt))
 
 
+# Spielzeit eines Levels für den Zeitbonus merken
+func _server_zeit_dazu(raum: Dictionary, sekunden: float) -> void:
+	for name in raum["namen"]:
+		if not raum["extras"].has(name):
+			raum["extras"][name] = {}
+		raum["extras"][name]["zeit"] = raum["extras"][name].get("zeit", 0.0) + sekunden
+
+
 func _server_starte_gericht(raum: Dictionary) -> void:
 	raum["phase"] = "gericht"
 	raum["zustand"] = null
-	var neues_drehbuch: Array = AblaufSkript.new().erstelle(raum.get("buch", {}), raum["namen"])
+	var neues_drehbuch: Array = AblaufSkript.new().erstelle(raum.get("buch", {}), raum["namen"], raum.get("extras", {}))
 	var dauer := 0.0
 	for schritt in neues_drehbuch:
 		dauer += float(schritt["dauer"])

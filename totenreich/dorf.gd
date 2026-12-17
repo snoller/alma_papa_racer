@@ -46,6 +46,7 @@ var chat = null  # der Chat (nur online)
 
 
 func _ready() -> void:
+	Spiel.extras = {}   # ein neuer Durchgang beginnt
 	online = Netz.ist_online()
 	zustand = ZustandSkript.new([], Netz.dorf_zufall if online else -1)
 	zustand.ereignis.connect(_bei_ereignis)
@@ -242,6 +243,7 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 		"zum_gericht":
 			Spiel.still()
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
+			Spiel.zeit_dazu(zustand.buch.keys(), zustand.zeit)   # wie lange der Tag gedauert hat
 			get_tree().change_scene_to_file("res://mumie.tscn")
 
 

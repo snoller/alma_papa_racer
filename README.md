@@ -22,6 +22,20 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 - **Zu zweit an einem Rechner:** Split Screen.
 - **Online spielen:** zu zweit über den Server, mit Raum-Code.
 
+## Punkte und Bestenliste
+
+Am Ende zählt Thot die Punkte. Die besten 10 stehen in der „Halle der Ewigen“ auf dem Startbildschirm
+(pro Gerät gespeichert). Einstellbar oben in `totenreich/gericht_ablauf.gd`:
+
+| | Punkte |
+|---|---|
+| Gute Tat | +100 |
+| Böse Tat (auch Schubsen) | −50 |
+| Falsche Antwort (Kanopen, Torwächter) | −25 |
+| Von Krokodil oder Apophis erwischt | −20 |
+| Ins Binsengefilde gekommen | +500 |
+| Zeitbonus (nur im Binsengefilde) | (15 Minuten − Spielzeit) × 2 |
+
 ## Steuerung (Totenreich)
 
 | | Laufen | Sprechen / Weiter | Entscheiden | Schubsen |
