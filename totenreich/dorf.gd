@@ -175,7 +175,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		chat.oeffnen(event is InputEventKey)
 		return
-	# Die LINKE Shift-Taste gehört niemandem (Papa schubst nur mit der rechten)
+	# Die LINKE Shift-Taste gehört niemandem (Spieler 2 schubst nur mit der rechten)
 	if event is InputEventKey and event.keycode == KEY_SHIFT and event.location == KEY_LOCATION_LEFT:
 		return
 	if event.is_action_pressed("start"):

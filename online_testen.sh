@@ -3,7 +3,7 @@
 # startet einen Server (ohne Fenster) und zwei Spiel-Fenster, die sich mit ihm verbinden.
 # Wenn beide Fenster geschlossen sind, wird der Server wieder beendet.
 #
-#   ./online_testen.sh               -> Alma und Papa
+#   ./online_testen.sh               -> Nefertari und Imhotep
 #   ./online_testen.sh Nefertari Ramses
 
 set -euo pipefail
@@ -11,8 +11,8 @@ cd "$(dirname "$0")/totenreich"
 
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 PORT="${PORT:-9080}"
-NAME1="${1:-Alma}"
-NAME2="${2:-Papa}"
+NAME1="${1:-Nefertari}"
+NAME2="${2:-Imhotep}"
 
 "$GODOT" --headless -- --server --port "$PORT" &
 SERVER=$!

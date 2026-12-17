@@ -12,8 +12,8 @@ var titel_text := "Die Reise ins Totenreich"
 var untertitel := "Ein Abenteuer im alten Ägypten"
 # Namensvorschläge für den Controller (mit dem Steuerkreuz durchblättern)
 var namens_vorschlaege := [
-	"Alma", "Papa", "Nefertari", "Ramses", "Kleopatra", "Imhotep",
-	"Hatschepsut", "Tutanchamun", "Nofret", "Echnaton", "Teje", "Merit",
+	"Nefertari", "Imhotep", "Ramses", "Kleopatra", "Merit", "Amenhotep",
+	"Hatschepsut", "Tutanchamun", "Nofret", "Echnaton", "Teje", "Thutmosis",
 ]
 # ================================================================
 
@@ -64,7 +64,7 @@ func _ready() -> void:
 					{"notiz": "Du hast die Katze lieb gestreichelt.", "bekenntnis": "Ich habe keine heilige Katze geärgert.", "gut": true}],
 				Spiel.spieler[1]["name"]: [
 					{"notiz": "Du hast eine Feige geklaut!", "bekenntnis": "Ich habe nicht gestohlen.", "gut": false},
-					{"notiz": "Du hast Alma 3 Mal geschubst!", "bekenntnis": "Ich habe niemanden geschubst.", "gut": false}],
+					{"notiz": "Du hast %s 3 Mal geschubst!" % Spiel.spieler[0]["name"], "bekenntnis": "Ich habe niemanden geschubst.", "gut": false}],
 			}
 		get_tree().change_scene_to_file.call_deferred("res://%s.tscn" % args[args.find("--level") + 1])
 		return

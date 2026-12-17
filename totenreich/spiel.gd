@@ -8,7 +8,7 @@ extends Node
 # ================================================================
 var spieler := [
 	{
-		"name": "Alma",
+		"name": "Nefertari",
 		"farbe": Color(0.95, 0.3, 0.6),
 		"groesse": 0.85,
 		"bart": false,
@@ -16,12 +16,12 @@ var spieler := [
 		"tasten": {"hoch": KEY_W, "runter": KEY_S, "links": KEY_A, "rechts": KEY_D, "aktion": KEY_E, "schubsen": KEY_Q},
 	},
 	{
-		"name": "Papa",
+		"name": "Imhotep",
 		"farbe": Color(0.2, 0.55, 0.95),
 		"groesse": 1.0,
 		"bart": true,
 		"controller": 1,
-		# Papa schubst mit der RECHTEN Shift-Taste
+		# Spieler 2 schubst mit der RECHTEN Shift-Taste
 		"tasten": {"hoch": KEY_UP, "runter": KEY_DOWN, "links": KEY_LEFT, "rechts": KEY_RIGHT, "aktion": KEY_ENTER, "schubsen": KEY_SHIFT},
 	},
 ]
@@ -78,7 +78,7 @@ func info(platz: int) -> Dictionary:
 
 # Thots Buch (wird beim Gang ins Totengericht vom Spielzustand hier abgelegt)
 var buch := {}
-# Was in Mumie und Duat passiert ist (für die Punkte), pro Name, z.B. {"Alma": {"fehler": 2, "erwischt": 1}}
+# Was in Mumie und Duat passiert ist (für die Punkte), pro Name, z.B. {"Nefertari": {"fehler": 2, "erwischt": 1}}
 var extras := {}
 
 
@@ -303,8 +303,8 @@ var stimmen := {
 	"anubis": {"tonhoehe": 1.0, "tempo": 0.9},
 	"kind": {"tonhoehe": 1.0, "tempo": 1.1},
 	"ra": {"tonhoehe": 1.0, "tempo": 0.85},
-	"spieler0": {"tonhoehe": 1.0, "tempo": 1.05},   # Alma
-	"spieler1": {"tonhoehe": 1.0, "tempo": 1.0},   # Papa
+	"spieler0": {"tonhoehe": 1.0, "tempo": 1.05},   # Spieler 1
+	"spieler1": {"tonhoehe": 1.0, "tempo": 1.0},   # Spieler 2
 }
 var _stimme_id := ""
 

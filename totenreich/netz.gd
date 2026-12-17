@@ -10,7 +10,7 @@ extends Node
 # Zum Testen geht es auch mit Startparametern (nach dem "--"):
 #   Server:  Godot --headless --path totenreich -- --server [--port 9080] [--nur-lokal]
 #            (--nur-lokal: nur von diesem Rechner erreichbar, z.B. hinter nginx)
-#   Spieler: Godot --path totenreich -- --verbinden ws://localhost:9080 --name Alma [--figur 1|2]
+#   Spieler: Godot --path totenreich -- --verbinden ws://localhost:9080 --name Nefertari [--figur 1|2]
 #            dazu einer von: --neuer-raum | --beitreten CODE | --raum CODE (beitreten oder anlegen)
 #
 # Siehe auch docs/netzwerk-plan.md
