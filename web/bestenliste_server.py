@@ -109,8 +109,12 @@ class Anfrage(BaseHTTPRequestHandler):
             platz = liste.index(eintrag) + 1 if eintrag in liste else 0
             self._antworte(200, {"platz": platz, "liste": liste[:ANZEIGE]})
 
+    def log_request(self, code="-", size="-") -> None:
+        # Kurzes Protokoll ohne IP-Adressen, z.B. "GET /bestenliste 200" (steht im journalctl)
+        print(f"{self.command} {self.path.split('?')[0]} {code}", flush=True)
+
     def log_message(self, *args) -> None:
-        pass   # kein Protokoll jeder Anfrage
+        pass   # sonst nichts protokollieren
 
 
 def main() -> None:
