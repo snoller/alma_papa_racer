@@ -86,8 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ablauf() -> void:
 	var namen := []
-	for s in Spiel.mitspieler():
-		namen.append(s["name"])
+	namen = Spiel.spiel_namen()   # die Mitspieler und (falls er im Dorf dabei war) Sethi
 	var drehbuch: Array = AblaufSkript.new().erstelle(Spiel.buch, namen, Spiel.extras)
 	if Netz.ist_online():  # online schreibt der Server das Drehbuch
 		drehbuch = Netz.drehbuch
@@ -418,7 +417,7 @@ func _male_pavian(fuss: Vector2) -> void:
 func _male_spieler(fuss: Vector2) -> void:
 	if spieler_nr < 0 or spieler_nr >= Spiel.spieler.size():
 		return
-	var info: Dictionary = Spiel.spieler[spieler_nr]
+	var info: Dictionary = Spiel.info(spieler_nr)
 	var s: float = 2.0 * info["groesse"]
 	var huepf := 0.0
 	if stimmung == "froh":
@@ -772,7 +771,7 @@ func _male_aaru(gehen: float) -> void:
 		draw_circle(Vector2(640 + seite * 430, 694), 9, Color(1, 0.85, 0.9))
 	# Der Spieler geht mit Horus in die Felder hinein (wird dabei kleiner)
 	if gehen > 0.0 and tor_nummer >= 0 and tor_nummer < Spiel.spieler.size():
-		var info: Dictionary = Spiel.spieler[tor_nummer]
+		var info: Dictionary = Spiel.info(tor_nummer)
 		var weg := _weich(gehen)
 		var ort := Vector2(lerpf(560, 600, weg), lerpf(740, 470, weg))
 		var groesse := lerpf(2.2, 0.55, weg) * float(info["groesse"])

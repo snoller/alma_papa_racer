@@ -95,7 +95,7 @@ func _male_spieler(i: int, r: float) -> void:
 		return
 	var ort: Vector2 = _p(s["position"])
 	draw_circle(ort, r + 1.5, Color.WHITE)
-	draw_circle(ort, r, Spiel.spieler[i]["farbe"])
+	draw_circle(ort, r, Spiel.info(i)["farbe"])
 
 
 func _male_haus_zeichen(m: Vector2, hell: bool) -> void:

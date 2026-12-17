@@ -21,6 +21,7 @@ const FigurSkript := preload("res://figur.gd")
 const BegegnungSkript := preload("res://begegnung.gd")
 const ZaehlerSkript := preload("res://zaehler.gd")
 const PunkteSkript := preload("res://punkte_anzeige.gd")
+const SethiSkript := preload("res://sethi_ki.gd")
 const MinikarteSkript := preload("res://dorf_minikarte.gd")
 const MenuSkript := preload("res://spielmenu.gd")
 const ChatSkript := preload("res://chat.gd")
@@ -44,6 +45,7 @@ var schwarz: ColorRect
 var sonne: Control
 var menu         # das Spielmenü (Esc)
 var chat = null  # der Chat (nur online)
+var sethi = null # der Computer-Gegner (nur beim Alleine-Spielen, wenn eingeschaltet)
 
 
 func _ready() -> void:
@@ -65,13 +67,16 @@ func _ready() -> void:
 	menu = MenuSkript.new()
 	add_child(menu)
 	Touch.setze_modus("spiel")
+	if Spiel.mit_sethi():
+		sethi = SethiSkript.new(zustand, Spiel.anzahl)
 	if online:
 		chat = ChatSkript.new()
 		add_child(chat)
 		chat.nachricht.connect(func(platz, text): figuren[platz].sage(text))
 	Spiel.musik("musik_dorf")
 	gross_text.text = "Ägypten, vor etwa 3500 Jahren.\nEin ganz normaler Tag am Nil …\n\nDie Götter sehen alles.\n%s\n\n%s\n[Leertaste / A] Los geht's      [Esc] Menü" % [
-		"Wenn du fertig bist, geh nach Hause schlafen." if Spiel.anzahl == 1 else "Wenn ihr fertig seid, geht nach Hause schlafen.",
+		("Wenn du fertig bist, geh nach Hause schlafen." if Spiel.anzahl == 1 else "Wenn ihr fertig seid, geht nach Hause schlafen.") \
+			+ ("\n\nSethi, der freche Lehrling des Seth, spielt gegen dich!\nWer hat am Ende mehr Punkte?" if Spiel.mit_sethi() else ""),
 		_steuerung_text()]
 
 
@@ -138,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		for i in Spiel.anzahl:
 			zustand.befehl(i, "laufen", _richtung(i))
+	if sethi != null:
+		sethi.denke(delta)   # Sethi überlegt, was er als Nächstes tut
 	zustand.schritt(delta)  # an einem Rechner sind wir selbst der Chef
 
 
@@ -220,6 +227,8 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 					texte.append("%d  %s" % [texte.size() + 1, option["text"]])
 				Touch.zeige_wahl(texte)
 		"gewaehlt":
+			if sethi != null and daten["spieler"] == sethi.platz:
+				figuren[sethi.platz].sage(sethi.spruch(daten["gut"]))
 			if daten["spieler"] == _touch_platz():
 				Touch.verstecke_wahl()
 			begegnung_knoten[daten["begegnung"]].queue_redraw()
@@ -231,6 +240,8 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 			if meins:
 				dialog_labels[daten["spieler"]].visible = false
 		"geschubst":
+			if sethi != null and daten["wer"] == sethi.platz:
+				figuren[sethi.platz].sage("Aus dem Weg!")
 			Spiel.ton("schubs")
 		"schlaeft":
 			if meins:
@@ -244,7 +255,10 @@ func _bei_ereignis(art: String, daten: Dictionary) -> void:
 		"zum_gericht":
 			Spiel.still()
 			Spiel.buch = zustand.buch   # Thots Buch fürs Gericht mitnehmen
-			Spiel.zeit_dazu(zustand.buch.keys(), zustand.zeit)   # wie lange der Tag gedauert hat
+			var menschen := []
+			for s in Spiel.mitspieler():
+				menschen.append(s["name"])
+			Spiel.zeit_dazu(menschen, zustand.zeit)   # wie lange der Tag gedauert hat (Sethi bekommt keinen Zeitbonus)
 			get_tree().change_scene_to_file("res://mumie.tscn")
 
 
@@ -410,8 +424,8 @@ func _baue_bildschirm() -> void:
 
 
 func _setze_figuren() -> void:
-	for i in Spiel.anzahl:
-		var info: Dictionary = Spiel.spieler[i]
+	for i in zustand.spieler.size():   # die Mitspieler und (falls an) Sethi
+		var info: Dictionary = Spiel.info(i)
 		var f = FigurSkript.new()
 		f.zustand = zustand
 		f.nummer = i

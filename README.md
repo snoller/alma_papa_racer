@@ -19,6 +19,9 @@ Godot 4 öffnen, **Importieren**, die Datei `project.godot` im gewünschten Ordn
 
 - **Alleine spielen:** eine Figur im Vollbild; alle Tasten und jeder Controller steuern sie.
   In der Duat rastet jede Hebel-Platte ein paar Sekunden ein, damit man das Tor allein öffnen kann.
+  Auf der Namenskarte lässt sich **Sethi** einschalten, der freche Lehrling des Seth: ein Computer-Gegner,
+  der im Dorf gegen dich um Punkte spielt (Einstellungen oben in `totenreich/sethi_ki.gd`).
+  Sein Herz wird im Gericht mitgewogen; Zeitbonus bekommt er keinen.
 - **Zu zweit an einem Rechner:** Split Screen.
 - **Online spielen:** zu zweit über den Server, mit Raum-Code.
 

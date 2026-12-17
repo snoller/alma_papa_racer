@@ -39,6 +39,8 @@ var online_figur := 0
 var figur_knoepfe := []
 var erster_menu_knopf: Button
 var halle: Control   # Bestenliste ("Halle der Ewigen")
+var tab_hinweis: Label
+var sethi_knopf: Button  # alleine: gegen Sethi spielen?
 var felder := []          # LineEdit pro Spieler
 var bereit := []          # ist der Spieler fertig?
 var bereit_labels := []
@@ -351,10 +353,20 @@ func _baue_namenswahl() -> void:
 		var nummer := namens_vorschlaege.find(Spiel.spieler[i]["name"])
 		vorschlag_nummer.append(maxi(nummer, 0))
 
-	var unten := _neues_label("Tab = zum anderen Feld wechseln", 18, Color(1, 1, 1, 0.7))
-	unten.size = Vector2(1280, 30)
-	unten.position = Vector2(0, 610)
-	namen_ebene.add_child(unten)
+	tab_hinweis = _neues_label("Tab = zum anderen Feld wechseln", 18, Color(1, 1, 1, 0.7))
+	tab_hinweis.size = Vector2(1280, 30)
+	tab_hinweis.position = Vector2(0, 610)
+	namen_ebene.add_child(tab_hinweis)
+
+	# Alleine: Computer-Gegner Sethi ein- oder ausschalten
+	sethi_knopf = _menu_knopf("", Vector2(400, 600), Vector2(480, 56), 22)
+	sethi_knopf.focus_mode = Control.FOCUS_NONE
+	sethi_knopf.pressed.connect(func():
+		Spiel.gegner = "" if Spiel.gegner == "sethi" else "sethi"
+		Spiel.setze_einstellung("gegner", Spiel.gegner)
+		_beschrifte_sethi())
+	namen_ebene.add_child(sethi_knopf)
+	_beschrifte_sethi()
 
 	schwarz = ColorRect.new()
 	schwarz.color = Color(0, 0, 0, 0)
@@ -363,10 +375,16 @@ func _baue_namenswahl() -> void:
 	ebene.add_child(schwarz)
 
 
+func _beschrifte_sethi() -> void:
+	sethi_knopf.text = "Gegner: Sethi spielt gegen dich" if Spiel.gegner == "sethi" else "Gegner: keiner (antippen für Sethi)"
+
+
 # anzahl: 1 = alleine, 2 = zu zweit an einem Rechner
 func _zeige_namenswahl(anzahl := 2) -> void:
 	phase = "namen"
 	Spiel.anzahl = anzahl
+	sethi_knopf.visible = anzahl == 1
+	tab_hinweis.visible = anzahl == 2
 	for i in felder.size():
 		var karte: Control = felder[i].get_parent()
 		karte.visible = i < anzahl

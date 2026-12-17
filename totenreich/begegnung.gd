@@ -101,7 +101,11 @@ func _draw() -> void:
 			draw_circle(Vector2(10, -22), 1.5, Color(0.95, 0.75, 0.2))  # Ohrring
 
 	# Gelbes Ausrufezeichen, solange noch nicht alle hier waren
-	if zustand.begegnungen[nummer]["erledigt_von"].size() < zustand.spieler.size():
+	var noch_offen := false   # Sethi zählt hier nicht mit: das "!" ist für die Menschen
+	for s in Spiel.mitspieler():
+		if not s["name"] in zustand.begegnungen[nummer]["erledigt_von"]:
+			noch_offen = true
+	if noch_offen:
 		draw_circle(Vector2(0, -140), 14, Color(1, 0.85, 0.2))
 		draw_circle(Vector2(0, -140), 14, Color(0.4, 0.25, 0.05), false, 2.0)
 		draw_string(ThemeDB.fallback_font, Vector2(-20, -132), "!", HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(0.3, 0.2, 0.05))

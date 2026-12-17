@@ -50,6 +50,32 @@ func mitspieler() -> Array:
 	return spieler.slice(0, anzahl)
 
 
+# Computer-Gegner beim Alleine-Spielen: "" = keiner, "sethi" = Sethi spielt im Dorf gegen dich
+var gegner := ""
+const SETHI := {"name": "Sethi", "farbe": Color(0.62, 0.12, 0.12), "groesse": 0.95, "bart": false}
+
+
+func mit_sethi() -> bool:
+	return gegner == "sethi" and anzahl == 1 and not Netz.ist_online()
+
+
+# Alle Namen im Spiel: die Mitspieler und (falls an) Sethi
+func spiel_namen() -> Array:
+	var namen := []
+	for s in mitspieler():
+		namen.append(s["name"])
+	if mit_sethi():
+		namen.append(SETHI["name"])
+	return namen
+
+
+# Name, Farbe, Größe und Bart für einen Platz (Sethi sitzt hinter den Mitspielern)
+func info(platz: int) -> Dictionary:
+	if mit_sethi() and platz == anzahl:
+		return SETHI
+	return spieler[platz]
+
+
 # Thots Buch (wird beim Gang ins Totengericht vom Spielzustand hier abgelegt)
 var buch := {}
 # Was in Mumie und Duat passiert ist (für die Punkte), pro Name, z.B. {"Alma": {"fehler": 2, "erwischt": 1}}
@@ -77,6 +103,7 @@ var effekt_spieler := []
 func _ready() -> void:
 	_baue_steuerung()
 	namen_laden()
+	gegner = einstellung("gegner", "")
 	musik_an = einstellung("musik_an", true)
 	toene_an = einstellung("toene_an", true)
 	stimmen_an = einstellung("stimmen_an", true)
