@@ -7,3 +7,4 @@ build/
 .deploy.env
 # entsteht beim Bauen (Versionsnummer für den Startbildschirm)
 */version.txt
+__pycache__/

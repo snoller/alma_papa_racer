@@ -26,7 +26,7 @@
     display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem 1rem; border-radius: 1.4rem;
     background: #ffc92f; color: #3d2000; font-weight: 800; text-decoration: none; text-align: right; line-height: 1.15;
   }
-  main { flex: 1; display: flex; flex-direction: column; }
+  main { flex: 1; min-height: calc(100vh - 9rem); display: flex; flex-direction: column; }
   .spiel {
     flex: 1 1 0; min-height: 15rem; position: relative; overflow: hidden; isolation: isolate;
     display: flex; flex-direction: column; justify-content: flex-end; gap: .3rem;
@@ -47,15 +47,16 @@
   }
   .rekord b { font-size: 1.15rem; font-weight: 800; }
   .rekord[hidden] { display: none; }
+  .zustand { background: #fff; color: #2d1f6a; }
+  .zustand.hilfe { background: #ff4f79; color: #2b0a16; }
   .pokal { flex: none; width: 1.35em; height: 1.35em; }
   .spiel:active img { transform: scale(1.05); }
   .spiel:focus-visible { outline: 5px solid #ffe45c; outline-offset: -5px; }
   @media (hover: hover) { .spiel:hover img { transform: scale(1.05); } }
   @media (orientation: landscape) {
-    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); grid-auto-rows: minmax(13rem, 1fr); }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(14rem, 30%), 1fr)); grid-auto-rows: minmax(13rem, 1fr); }
     .spiel { min-height: 0; }
     .spiel h2 { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
-    .spiel:first-child { grid-column: span 2; }
   }
   @media (orientation: landscape) and (max-height: 480px) {
     header { padding-block: .3rem; }
@@ -114,6 +115,13 @@
   <a class="zu-listen" href="#bestenlisten" hidden><svg class="pokal"><use href="#pokal"/></svg><span>Bestenlisten</span></a>
 </header>
 <main>
+  <a class="spiel" href="/spiele/tier/" style="--farbe:#4a3aa0; --blick:50% 60%">
+    <img src="/tier.jpg" alt="">
+    <div class="rekord zustand" hidden></div>
+    <h2>Familien-Tier</h2>
+    <p>Euer eigenes Tier. Es lebt weiter, auch wenn ihr nicht spielt.</p>
+    <small>Für die ganze Familie, jeder am eigenen Handy</small>
+  </a>
   <a class="spiel" href="/spiele/glibber/" style="--farbe:#a3245c; --blick:0% 35%">
     <img src="/glibber.jpg" alt="">
     <div class="rekord" data-spiel="glibber" hidden></div>
@@ -179,6 +187,7 @@ const SPIELE = [
   ["racer-2", "Racer: Sonnenbucht", "racer", "#1f4a8a"],
   ["racer-3", "Racer: Winternacht", "racer", "#1f4a8a"],
   ["maeuse", "Mäuse-Alarm", "maeuse", "#7a3a12"],
+  ["tier", "Familien-Tier: Pflege der Woche", "tier", "#4a3aa0"],
   ["tisch", "Kein Handy bei Tisch!", "tisch", "#1f5a54"],
   ["totenreich", "Reise ins Totenreich", "totenreich", "#4a2410"],
 ];
@@ -201,7 +210,7 @@ function vorWieLange(s) {
 
 // Der Rekord auf jeder Spielkarte (beim Racer reihum eine andere Strecke)
 function zeigeRekorde(runde) {
-  for (const feld of document.querySelectorAll(".rekord")) {
+  for (const feld of document.querySelectorAll(".rekord[data-spiel]")) {
     const da = SPIELE.filter(s => s[2] === feld.dataset.spiel && liste(s[0], "immer").length);
     feld.hidden = !da.length;
     if (!da.length) continue;
@@ -212,7 +221,7 @@ function zeigeRekorde(runde) {
 
 function zeigeMeister() {
   const punkte = new Map();
-  for (const [spiel] of SPIELE) liste(spiel, zeit).slice(0, 3).forEach((e, i) => {
+  for (const [spiel] of SPIELE) liste(spiel, zeit).filter((e, i, l) => l.findIndex(a => a.name.toLowerCase() === e.name.toLowerCase()) === i).slice(0, 3).forEach((e, i) => {
     const k = e.name.toLowerCase(), m = punkte.get(k) || { name: e.name, p: 0, siege: 0 };
     m.p += 3 - i; m.siege += i === 0; punkte.set(k, m);
   });
@@ -227,7 +236,7 @@ function zeigeListen() {
     const l = liste(spiel, zeit).slice(0, 5);
     const ol = bau("ol", "", ...l.map((e, i) =>
       bau("li", e.name.toLowerCase() === ich ? "ich" : "", bau("span", "nr", i + 1), bau("span", "", e.name), bau("b", "", wert(spiel, e.punkte)))));
-    const los = bau("a", "los", l.length ? "Rekord angreifen" : "Hol dir Platz 1");
+    const los = bau("a", "los", l.length ? (spiel === "tier" ? "Tier besuchen" : "Rekord angreifen") : (spiel === "tier" ? "Tier besuchen" : "Hol dir Platz 1"));
     los.href = "/spiele/" + wo + "/";
     const k = bau("div", "liste", bau("h3", "", titel), l.length ? ol : bau("p", "leer", zeit === "woche" ? "Diese Woche war noch niemand dran." : "Noch kein Eintrag."), los);
     k.style.setProperty("--farbe", farbe);
@@ -266,9 +275,26 @@ async function hole() {
   zeige();
 }
 hole();
+
+// Wie geht es unserem Familien-Tier? (den Code merkt sich das Spiel auf diesem Gerät)
+async function schauTier() {
+  let code = "";
+  try { code = localStorage.getItem("familientier_code") || ""; } catch (e) {}
+  if (!/^[0-9]{4}$/.test(code)) return;
+  try {
+    const a = await fetch("/bestenliste/tier?code=" + code, { cache: "no-store" });
+    const t = a.ok ? await a.json() : {};
+    $(".zustand").hidden = !t.satz;
+    $(".zustand").textContent = t.satz || "";
+    $(".zustand").classList.toggle("hilfe", !!t.hilfe);
+  } catch (e) {}
+}
+schauTier();
+setInterval(() => { if (!document.hidden) schauTier(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) schauTier(); });
 let runde = 0;
 setInterval(() => { if (daten) zeigeRekorde(++runde); }, 5000);
-addEventListener("pageshow", e => { if (e.persisted) hole(); });   // nach dem Spielen zurück: neue Rekorde holen
+addEventListener("pageshow", e => { if (e.persisted) { hole(); schauTier(); } });   // nach dem Spielen zurück: neue Rekorde holen
 </script>
 </body>
 </html>

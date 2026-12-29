@@ -19,6 +19,8 @@ https://totenreich.no-net.de/bestenliste hierher weiter (mit Passwortschutz).
   GET  /bestenliste/alles                  -> alles für die Startseite der Spielekiste
                                               Beim Racer sind die "punkte" Hundertstelsekunden, da ist weniger besser.
 
+  GET/POST /bestenliste/tier               -> das Familien-Tier, siehe tier.py
+
 Gespeichert wird in ~/godot/bestenliste.json (die besten 200), maeuse-tage.json (die letzten 30 Tage)
 und spiele-bestenlisten.json, spiele-wochen.json, spiele-neuigkeiten.json daneben.
 Zum lokalen Ausprobieren:  python3 web/bestenliste_server.py --port 9081 --datei /tmp/liste.json
@@ -32,6 +34,8 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+
+import tier                # das Familien-Tier (tier.py, liegt daneben)
 
 MAX_PUNKTE = 5000          # mehr geht im Spiel nicht (Binsengefilde + alle Taten + voller Zeitbonus)
 MAX_EINTRAEGE = 200
@@ -51,6 +55,7 @@ SPIELE = {
     "glibber": {"von": 0, "bis": 2000, "weniger": False},
     "maeuse": {"von": 0, "bis": 400, "weniger": False},
     "tisch": {"von": 0, "bis": 6000, "weniger": False},
+    "tier": {"von": 1, "bis": 840, "weniger": False},         # Pflegepunkte in einer Woche
     "racer-1": {"von": 800, "bis": 60000, "weniger": True},   # je Strecke eine Liste, schnellste Runde
     "racer-2": {"von": 1000, "bis": 60000, "weniger": True},
     "racer-3": {"von": 1000, "bis": 60000, "weniger": True},
@@ -141,12 +146,27 @@ def spiel_eintragen(eingang: dict) -> dict:
     antwort["woche"] = in_liste(wochen.setdefault(diese_woche(), {}).setdefault(spiel, []), name, punkte, regel["weniger"])
     json_speichern("spiele-wochen.json", dict(sorted(wochen.items())[-WOCHEN:]))
 
-    if antwort["platz"] == 1 and antwort["verbessert"]:   # neuer Rekord: für die Neuigkeiten auf der Startseite
+    # Beim Familien-Tier wächst das Ergebnis mit jedem Füttern: Eine Neuigkeit ist es nur, wenn man jemanden überholt
+    nur_weiter = spiel == "tier" and (erster is None or erster["name"].casefold() == name.casefold())
+    if antwort["platz"] == 1 and antwort["verbessert"] and not nur_weiter:   # neuer Rekord: für die Neuigkeiten auf der Startseite
         neues = json_laden("spiele-neuigkeiten.json", [])
         neues.insert(0, {"zeit": int(time.time()), "spiel": spiel, "name": name, "punkte": punkte,
                          "vor": erster["name"] if erster and erster["name"].casefold() != name.casefold() else ""})
         json_speichern("spiele-neuigkeiten.json", neues[:30])
     return antwort
+
+
+def woche_nachtragen() -> None:
+    """Beim Start: Ergebnisse von dieser Woche, die nur in der Liste "für immer" stehen, kommen auch in die Wochenliste."""
+    wochen, neu = json_laden("spiele-wochen.json", {}), False
+    diese = wochen.setdefault(diese_woche(), {})
+    for spiel, liste in json_laden("spiele-bestenlisten.json", {}).items():
+        for e in liste:
+            jahr, woche, _ = datetime.strptime(e["datum"], "%d.%m.%Y").isocalendar()
+            if spiel in SPIELE and f"{jahr}-{woche:02d}" == diese_woche():
+                neu = in_liste(diese.setdefault(spiel, []), e["name"], e["punkte"], SPIELE[spiel]["weniger"])["verbessert"] or neu
+    if neu:
+        json_speichern("spiele-wochen.json", wochen)
 
 
 def spiel_listen(spiel: str) -> dict:
@@ -248,6 +268,25 @@ class Anfrage(BaseHTTPRequestHandler):
     def _fuer_maeuse(self) -> bool:
         return self.path.split("?")[0].rstrip("/") == "/bestenliste/maeuse"
 
+    def _fuer_tier(self) -> bool:
+        return self.path.split("?")[0].rstrip("/") == "/bestenliste/tier"
+
+    def _tier_post(self) -> None:
+        laenge = int(self.headers.get("Content-Length", "0") or 0)
+        if laenge <= 0 or laenge > 3000:
+            return self._antworte(400, {"fehler": "zu groß"})
+        rohdaten = self.rfile.read(laenge)
+        with sperre:
+            tier.lade(os.path.dirname(datei))
+            try:
+                eingang = json.loads(rohdaten.decode("utf-8"))
+                antwort, eintrag = tier.bearbeite(eingang, self.headers.get("X-Real-IP") or self.client_address[0])
+                if eintrag:
+                    spiel_eintragen(eintrag)
+            except (ValueError, TypeError, AttributeError, KeyError) as fehler:
+                return self._antworte(400, {"fehler": str(fehler) if type(fehler) is ValueError else "ungültig"})
+        self._antworte(200, antwort)
+
     def _zu_viele(self) -> bool:
         """Bremse pro Adresse. Nur mit gehaltener Sperre aufrufen."""
         adresse = self.headers.get("X-Real-IP") or self.client_address[0]
@@ -259,6 +298,10 @@ class Anfrage(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self) -> None:
+        if self._fuer_tier():
+            with sperre:
+                tier.lade(os.path.dirname(datei))
+                return self._antworte(200, tier.kurz(parse_qs(urlsplit(self.path).query).get("code", [""])[0]))
         if self._fuer_maeuse():
             tag = parse_qs(urlsplit(self.path).query).get("tag", [""])[0]
             with sperre:
@@ -306,6 +349,8 @@ class Anfrage(BaseHTTPRequestHandler):
             self._antworte(200, maeuse_eintragen(str(eingang["tag"]), eintrag))
 
     def do_POST(self) -> None:
+        if self._fuer_tier():
+            return self._tier_post()
         if self._fuer_maeuse():
             return self._maeuse_post()
         if self._fuer_spiel():
@@ -342,6 +387,8 @@ class Anfrage(BaseHTTPRequestHandler):
 
     def log_request(self, code="-", size="-") -> None:
         # Kurzes Protokoll ohne IP-Adressen, z.B. "GET /bestenliste 200" (steht im journalctl)
+        if self.path.startswith("/bestenliste/tier") and str(code) in ("200", "HTTPStatus.OK"):
+            return   # das Familien-Tier fragt alle paar Sekunden nach, das würde das Protokoll fluten
         print(f"{self.command} {self.path.split('?')[0]} {code}", flush=True)
 
     def log_message(self, *args) -> None:
@@ -356,6 +403,7 @@ def main() -> None:
     argumente = teile.parse_args()
     datei = os.path.expanduser(argumente.datei)
     os.makedirs(os.path.dirname(datei), exist_ok=True)
+    woche_nachtragen()
     server = ThreadingHTTPServer(("127.0.0.1", argumente.port), Anfrage)
     print(f"Bestenliste läuft auf 127.0.0.1:{argumente.port}, Datei: {datei}", flush=True)
     server.serve_forever()

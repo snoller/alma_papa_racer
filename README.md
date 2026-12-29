@@ -12,6 +12,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 - **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
 - **maeuse/**: Mäuse-Alarm. Familien machen ihr Haus um die Wette mäusefrei, 1–10 Spieler, jeder am eigenen Gerät.
 - **tisch/**: Kein Handy bei Tisch! Partyspiel für 1–10 Leute, jeder am eigenen Gerät.
+- **tier/**: Familien-Tier. Ein Tamagotchi für die ganze Familie, das auf dem Server weiterlebt.
 - **racer/**: Alma & Papa Racer. 3D-Autorennen auf drei Strecken, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
 
 ## Starten
@@ -168,6 +169,20 @@ Drei Gänge, eine Regel. Spielen: https://totenreich.no-net.de/spiele/tisch/ (Ha
 Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und ihre Ausreden), `ansicht.gd` (Ideen für Ausnahmen),
 `maler.gd` (Figuren, `LOOKS` = Frisuren und Kleidung), `kino.gd` (zeichnet Figuren auf Vorrat, damit es auf dem Handy flüssig bleibt).
 Server: Port 9085, `wss://…/netz/tisch`.
+
+## Familien-Tier (tier/)
+
+Ein Tier für die ganze Familie, jeder pflegt es vom eigenen Handy aus (hoch oder quer). Spielen: https://totenreich.no-net.de/spiele/tier/
+
+- Es lebt nach echter Uhrzeit auf dem Server weiter (`web/tier.py`, läuft im Bestenlisten-Dienst mit, Adresse `/bestenliste/tier`).
+  Gespeichert wird in `~/godot/familientiere.json`. Alle Lebens-Regeln stehen oben in `web/tier.py` zum Ausprobieren.
+- Ei warm reiben, dann Baby, Kind (halber Tag), Teenager (3 Tage), erwachsen (6 Tage). Welche der sechs Formen es wird, hängt von der Pflege ab.
+- Rund zwei bis drei Tage ohne Pflege: Es zieht beleidigt ins Zelt. Entschuldigen (Blume, Lied, Essen, Brief) holt es zurück.
+  Kommt dann noch eine Woche lang niemand, stirbt es. „Urlaub: Oma passt auf“ hält alles an.
+- Selbst gestalten: Fell bemalen, Bilder aufhängen, Sätze beibringen, Familienlied komponieren. Für Pflegepunkte gibt es Taler für Hüte, Tapeten und mehr
+  (Preise in `web/tier.py` und `tier/blaetter.gd`, müssen gleich sein).
+- Zum Ausprobieren: `TIER_TEMPO=3600 python3 web/bestenliste_server.py --port 9081 --datei /tmp/tier/liste.json` (eine Stunde pro Sekunde),
+  dann das Spiel mit `-- --tier http://127.0.0.1:9081/bestenliste/tier` starten.
 
 ## Eigener Name und Bestenlisten
 
