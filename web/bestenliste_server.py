@@ -255,6 +255,8 @@ class Anfrage(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        # nginx soll die Antwort nicht packen: Der Browser packt sie schon aus, und Godot versucht es dann noch einmal und scheitert
+        self.send_header("Content-Encoding", "identity")
         self.send_header("Content-Length", str(len(inhalt)))
         self.end_headers()
         self.wfile.write(inhalt)

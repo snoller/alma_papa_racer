@@ -62,6 +62,7 @@ func tue(was: String, daten := {}, danach := Callable()) -> void:
 	inhalt.merge(daten)
 	var anfrage := HTTPRequest.new()
 	anfrage.timeout = 10.0
+	anfrage.accept_gzip = false   # der Browser packt schon selbst aus
 	add_child(anfrage)
 	anfrage.request_completed.connect(func(ergebnis: int, status: int, _kopf: PackedStringArray, roh: PackedByteArray):
 		anfrage.queue_free()
