@@ -41,6 +41,10 @@ var gedrueckt := 0.0           # "Schneller!" wackelt beim Tippen
 var tabelle := []
 var tabelle_uhr := 0.0
 var pause_offen := false
+var tages := false             # Haus des Tages: andere Familien laufen als Geister mit
+var tag := ""
+var rang := {}                 # Antwort der Rangliste nach dem Spiel
+var gemeldet := false
 
 var welt: Node2D
 var figuren: Node2D
@@ -55,6 +59,12 @@ func _ready() -> void:
 	dauer = d["dauer"]
 	uhr = d["uhr"]
 	stand = d["stand"]
+	tages = d.get("tages", false)
+	tag = d.get("tag", "")
+	Rangliste.neu.connect(_rangliste_da)
+	if tages:
+		Rangliste.liste = []
+		Rangliste.hole(tag)
 	welt = Node2D.new()
 	add_child(welt)
 	var haus := Node2D.new()
@@ -79,6 +89,26 @@ func _ready() -> void:
 		if is_inside_tree() and not tabelle.is_empty() and tabelle_uhr > 1.0:
 			_ergebnis_knoepfe())
 	Spiel.musik("musik_spiel")
+
+
+func _rangliste_da(antwort: Dictionary) -> void:
+	if tages and gemeldet:
+		rang = antwort
+
+
+# Ergebnis vom Haus des Tages eintragen. Online macht das nur das Handy vom Chef.
+func _melde_tageshaus() -> void:
+	gemeldet = true
+	var w: Dictionary = tabelle[0]
+	if Spiel.ist_online() and not Netz.bin_chef():
+		get_tree().create_timer(5.0).timeout.connect(func(): Rangliste.hole(tag))   # bis dahin hat der Chef eingetragen
+		return
+	Rangliste.melde({"tag": tag, "name": _familienname(), "leute": clampi(w["leute"].size(), 1, 10), "schnell": w["schnell"],
+		"dauerhaft": w["dauerhaft"], "nett": w["nett"], "schoen": w["schoen"], "kurve": w["kurve"].slice(0, 60)})
+
+
+func _familienname() -> String:
+	return Spiel.familien_name if not Spiel.familien_name.is_empty() else "von " + Spiel.mein_name
 
 
 func _neuer_zustand(neu: Dictionary) -> void:
@@ -112,6 +142,9 @@ func _nachricht(art: String, daten: Dictionary) -> void:
 			auswahl = {}
 			tabelle = daten["tabelle"]
 			tabelle_uhr = 0.0
+			tages = daten.get("tages", false)
+			if tages:
+				_melde_tageshaus()
 			Spiel.ton("gong")
 			get_tree().create_timer(9.0).timeout.connect(_ergebnis_knoepfe)
 
@@ -677,7 +710,7 @@ func _male_hud() -> void:
 	hud.draw_style_box(UI.kasten(Color(0.23, 0.14, 0.09, 0.8), 18, Color.WHITE, 3), Rect2(x - 4, 10, b + 8, 44))
 	var farbe := Color("d8503a").lerp(Color("5fd84f"), sauber / 100.0)
 	hud.draw_style_box(UI.kasten(farbe, 14, farbe.lightened(0.3), 2), Rect2(x + 2, 16, maxf((b - 4) * sauber / 100.0, 28), 32))
-	Maler.text(hud, Vector2(g.x / 2.0, 43), "Familie %s: %d %% sauber" % [Partie.FAMILIEN[familie], sauber], 25, Color.WHITE, b)
+	Maler.text(hud, Vector2(g.x / 2.0, 43), ("Haus des Tages: %d %% sauber" % sauber) if tages else "Familie %s: %d %% sauber" % [Partie.FAMILIEN[familie], sauber], 25, Color.WHITE, b)
 	# Taler
 	var t := Vector2(g.x - 118, 40)
 	hud.draw_circle(t, 21, Color("b87a10"))
@@ -696,6 +729,18 @@ func _male_hud() -> void:
 		hud.draw_rect(Rect2(g.x - 204, y + 32, 178, 9), Color(0, 0, 0, 0.5))
 		hud.draw_rect(Rect2(g.x - 204, y + 32, 178.0 * s["sauber"] / 100.0, 9), Maler.FAMILIEN_FARBEN[f])
 		y += 60.0
+	if tages:   # Die Besten von heute als Geister: So sauber war es bei ihnen nach derselben Zeit
+		for i in mini(Rangliste.liste.size(), 4):
+			var geist: Dictionary = Rangliste.liste[i]
+			var k: Array = geist.get("kurve", [])
+			var s: float = k[clampi(int(maxf(uhr, 0.0) / 5.0), 0, k.size() - 1)] if not k.is_empty() else 0.0
+			var f: Color = Maler.FAMILIEN_FARBEN[i % 5]
+			hud.draw_style_box(UI.kasten(Color(0.23, 0.14, 0.09, 0.6), 12, Color(f, 0.8), 3), Rect2(g.x - 216, y, 202, 52))
+			Maler.text(hud, Vector2(g.x - 204, y + 22), "%d. %s" % [i + 1, geist["name"].left(9)], 18)
+			Maler.text(hud, Vector2(g.x - 70, y + 22), "%d %%" % s, 19, Color("ffe45c"))
+			hud.draw_rect(Rect2(g.x - 204, y + 32, 178, 9), Color(0, 0, 0, 0.5))
+			hud.draw_rect(Rect2(g.x - 204, y + 32, 178.0 * s / 100.0, 9), f)
+			y += 60.0
 	# "Schneller!"
 	if _ich().get("anteil", -1.0) >= 0.0:
 		var o := _schneller_ort(g)
@@ -740,7 +785,12 @@ func _male_ergebnis(g: Vector2) -> void:
 	var spalten := ["schnell", "dauerhaft", "nett", "schoen"]
 	var fertig := t > 5.2
 	var hoch := minf(108.0, 470.0 / tabelle.size())
-	Maler.text(hud, Vector2(g.x / 2.0, 62), "Familie %s gewinnt!" % Partie.FAMILIEN[tabelle[0]["familie"]] if fertig else "Wer hat das schönste Haus?", 54, Color("ffe45c"), g.x)
+	var titel := "Familie %s gewinnt!" % Partie.FAMILIEN[tabelle[0]["familie"]] if fertig else "Wer hat das schönste Haus?"
+	if tages:
+		titel = "Haus des Tages"
+		if fertig and rang.has("platz"):
+			titel = "Platz %d heute!" % rang["platz"] if rang.get("verbessert", true) else "Heute wart ihr schon mal besser!"
+	Maler.text(hud, Vector2(g.x / 2.0, 62), titel, 54, Color("ffe45c"), g.x)
 	for k in 4:
 		Maler.text(hud, Vector2(links + 390 + k * 180, 112), ["Schnell", "Dauerhaft", "Nett", "Schön"][k], 28, Color.WHITE, 180)
 	Maler.text(hud, Vector2(links + 1110, 112), "Punkte", 28, Color("ffe45c"), 180)
@@ -753,7 +803,7 @@ func _male_ergebnis(g: Vector2) -> void:
 		var mitte := y + hoch / 2.0
 		var farbe: Color = Maler.FAMILIEN_FARBEN[w["familie"]]
 		hud.draw_style_box(UI.kasten(Color(farbe.darkened(0.45), 0.92), 18, Color("ffe45c") if i == 0 and fertig else farbe, 5 if w["familie"] == familie else 2), Rect2(links, y, 1200, hoch - 8))
-		Maler.text(hud, Vector2(links + 20, mitte - 4), Partie.FAMILIEN[w["familie"]], 30, Color("ffe45c") if w["familie"] == familie else Color.WHITE)
+		Maler.text(hud, Vector2(links + 20, mitte - 4), Partie.FAMILIEN[w["familie"]] if not tages else "Euer Haus", 30, Color("ffe45c") if w["familie"] == familie else Color.WHITE)
 		for n in mini(w["leute"].size(), 6):
 			Maler.mensch(hud, Vector2(links + 36 + n * 34, y + hoch - 14), minf(hoch / 210.0, 0.45), w["leute"][n]["farbe"], {"zeit": bild_uhr + n, "laeuft": i == 0 and fertig})
 		for k in 4:
@@ -772,10 +822,28 @@ func _male_ergebnis(g: Vector2) -> void:
 			Maler.text(hud, Vector2(x, mitte + 34), satz, 18, Color(1, 1, 1, 0.9), 200)
 		if t > 4.7:
 			Maler.text(hud, Vector2(links + 1110, mitte + 14), str(w["summe"]), 50, Color("ffe45c"), 180)
+	if tages and fertig:
+		_male_rangliste(g)
 	if fertig:
 		for i in 40:
 			var o := Vector2(fposmod(i * 197.0 + sin(bild_uhr + i) * 30.0, g.x), fposmod(bild_uhr * (90.0 + i * 5.0) + i * 83.0, g.y + 40.0) - 20.0)
 			hud.draw_rect(Rect2(o, Vector2(12, 4.0 + 8.0 * absf(sin(bild_uhr * 5.0 + i)))), Maler.FARBEN[i % 10])
+
+
+# Die besten Familien von heute (zwei Spalten)
+func _male_rangliste(g: Vector2) -> void:
+	if Rangliste.liste.is_empty():
+		Maler.text(hud, Vector2(g.x / 2.0, 400), rang.get("fehler", "Ich hole die Rangliste ..."), 34, Color.WHITE, g.x)
+		return
+	for i in mini(Rangliste.liste.size(), 10):
+		var e: Dictionary = Rangliste.liste[i]
+		var o := Vector2(g.x / 2.0 - 600.0 + int(i / 5.0) * 606.0, 262 + (i % 5) * 64.0)
+		var meins: bool = int(rang.get("platz", 0)) == i + 1
+		hud.draw_style_box(UI.kasten(Color(0.3, 0.2, 0.36, 0.95), 14, Color("ffe45c") if meins else Color(1, 1, 1, 0.25), 4 if meins else 2), Rect2(o, Vector2(594, 56)))
+		Maler.text(hud, o + Vector2(18, 38), "%d." % (i + 1), 28)
+		Maler.text(hud, o + Vector2(76, 38), e["name"], 28, Color("ffe45c") if meins else Color.WHITE)
+		Maler.text(hud, o + Vector2(330, 37), "%d %s" % [e["leute"], "Leute" if e["leute"] > 1 else "Person"], 21, Color(1, 1, 1, 0.8))
+		Maler.text(hud, o + Vector2(524, 40), str(int(e["punkte"])), 34, Color("9dff8a"), 120)
 
 
 # =================================================================
@@ -791,7 +859,7 @@ func _ergebnis_knoepfe() -> void:
 	if not is_inside_tree() or tabelle.is_empty():
 		return
 	if knoepfe.get_child_count() == 0:
-		Spiel.ton("sieg" if tabelle[0]["familie"] == familie else "frei")
+		Spiel.ton("sieg" if tages or tabelle[0]["familie"] == familie else "frei")
 	_leere_knoepfe()
 	if Spiel.ist_online():
 		if Netz.bin_chef():

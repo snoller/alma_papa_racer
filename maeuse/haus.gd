@@ -58,6 +58,7 @@ var frei := 0           # freundlich weggebracht
 var erledigt := 0       # Totfalle
 var rueber := 0         # zum Nachbarn geschmuggelt
 var geputzt := 0
+var kurve := []         # alle 5 Sekunden: wie sauber es war (für die "Geister" beim Haus des Tages)
 var sauber_zeit := -1.0 # wann das Haus zum ersten Mal blitzblank war
 
 var ereignisse := []    # was gerade passiert ist (für Töne, Sprüche und Effekte)
@@ -78,8 +79,10 @@ func _init(nr: int, saat: int, anzahl_leute: int) -> void:
 	for i in mini(maeuse_am_anfang + 2 * anzahl_leute, hoechstens_maeuse):
 		var l: Dictionary = loecher[i % loecher.size()]
 		maus_dazu(l["x"], l["e"])
+	var plaetze := range(KOETTEL_ORTE.size())
+	_mische(plaetze)
 	for i in koettel_am_anfang + anzahl_leute:
-		_neuer_koettel(_z.randi_range(0, KOETTEL_ORTE.size() - 1))
+		_neuer_koettel(plaetze[i])
 	ereignisse.clear()
 
 
@@ -249,6 +252,8 @@ func _ort_von(p: Dictionary, a: Dictionary) -> bool:
 
 func schritt(delta: float) -> void:
 	uhr += delta
+	if uhr >= kurve.size() * 5.0:
+		kurve.append(sauberkeit())
 	for nr in leute:
 		_bewege_person(nr, delta)
 	for l in loecher:
@@ -512,7 +517,7 @@ func wertung(dauer: float) -> Dictionary:
 		"dauerhaft": maxi(100 - spaeter * 10, 0),
 		"nett": clampi(30 + frei * 10 - erledigt * 6 - rueber * 15, 0, 100),
 		"schoen": mini(schoen, 100),
-		"spaeter": spaeter, "sauber_zeit": sauber_zeit, "frei": frei, "erledigt": erledigt, "rueber": rueber, "geputzt": geputzt}
+		"spaeter": spaeter, "sauber_zeit": sauber_zeit, "frei": frei, "erledigt": erledigt, "rueber": rueber, "geputzt": geputzt, "kurve": kurve.duplicate()}
 
 
 # =================================================================

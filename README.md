@@ -131,9 +131,12 @@ Spielen: https://totenreich.no-net.de/spiele/maeuse/ (Handy quer halten, alles g
 - **Köttel** an ekligen Orten wegputzen gibt Taler, damit darf man saubere Zimmer schmücken.
 - Zur Halbzeit kommt die Mäuse-Verwandtschaft durch ein neues Loch.
 - Vier Wertungen: schnell, dauerhaft („Eine Woche später …“), nett und schön.
+- **Haus des Tages**: Alle Familien bekommen am selben Tag dasselbe Haus und spielen, wann sie wollen. Die besten
+  Familien laufen als Geister mit, danach kommt man in die Rangliste (pro Familie zählt der beste Versuch).
 
 Zum Basteln: `haus.gd` (alle Regeln und Köttel-Orte), `ki.gd` (Computer-Familien), `partie.gd` (Familiennamen, Zeit),
 `maler.gd` (Farben, Möbel), `ansicht.gd` (Tipps). Server: Port 9084, `wss://…/netz/maeuse`.
+Rangliste: `rangliste.gd` und `web/bestenliste_server.py` (`/bestenliste/maeuse`).
 `netz.gd` kennt keine Spielregeln und lässt sich für neue Spiele kopieren.
 
 ## Kein Handy bei Tisch!

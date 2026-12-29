@@ -18,6 +18,7 @@ signal nachricht_da(art: String, daten: Dictionary)
 
 var mein_name := ""
 var meine_farbe := 0
+var familien_name := ""    # für die Rangliste beim Haus des Tages
 var kennung := ""          # geheime Nummer dieses Geräts, damit man nach einem Abbruch seine Punkte behält
 var musik_an := true
 var toene_an := true
@@ -37,6 +38,7 @@ func _ready() -> void:
 	var c := _lade()
 	mein_name = c.get_value("ich", "name", namen_ideen.pick_random())
 	meine_farbe = clampi(c.get_value("ich", "farbe", randi() % 10), 0, 9)
+	familien_name = c.get_value("ich", "familie", "")
 	kennung = c.get_value("ich", "kennung", "")
 	if kennung.is_empty():
 		kennung = "%08x%08x" % [randi(), randi()]
@@ -63,14 +65,20 @@ func _process(delta: float) -> void:
 
 # ---------- Alleine spielen: gegen Computer-Familien ----------
 
-func starte_alleine(anzahl_familien: int, minuten: int) -> void:
+func starte_alleine(anzahl_familien: int, minuten: int, tages := false) -> void:
 	partie = PartieSkript.new()
 	partie.sende.connect(func(_an, art, daten): bei_nachricht(art, daten))
 	partie.computer_familien = anzahl_familien
 	partie.minuten = minuten
+	partie.tages = tages
 	partie.dazu(1, mein_name, meine_farbe, null)
 	pause = false
 	partie.start()
+
+
+# Haus des Tages alleine: gegen die Rangliste statt gegen Computer
+func starte_tageshaus() -> void:
+	starte_alleine(0, 4, true)
 
 
 func beende_alleine() -> void:
@@ -127,6 +135,7 @@ func speichere() -> void:
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "farbe", meine_farbe)
+	c.set_value("ich", "familie", familien_name)
 	c.set_value("ich", "kennung", kennung)
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)

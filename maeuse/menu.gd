@@ -19,6 +19,8 @@ var code_felder: Label
 var name_feld: LineEdit
 var gegner := 2
 var minuten := 4
+var tages_wunsch := false     # nach dem Verbinden gleich "Haus des Tages" einstellen
+var rang := {}
 var link_info := ""
 var link_uhr := 0.0
 
@@ -36,6 +38,7 @@ func _ready() -> void:
 	_mitte()
 	Netz.raum_neu.connect(_raum_neu)
 	Netz.fehler_da.connect(_zeige_fehler)
+	Rangliste.neu.connect(func(antwort): rang = antwort)
 	Spiel.musik("musik_menu")
 	if not Netz.raum.is_empty():
 		_zeige_lobby()
@@ -112,8 +115,9 @@ func _zeige_start() -> void:
 	else:
 		UI.knopf(inhalt, "Neuer Raum", Rect2(610, 250, 610, 124), PINK, 50, _verbinde.bind(""))
 		UI.knopf(inhalt, "Mitspielen mit Code", Rect2(610, 402, 610, 104), GRUEN, 42, _zeige_code)
-	UI.knopf(inhalt, "Alleine spielen", Rect2(610, 534, 330, 96), BLAU, 36, _zeige_alleine)
-	_ton_knoepfe(inhalt, Rect2(960, 534, 260, 96))
+	UI.knopf(inhalt, "Alleine spielen", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
+	UI.knopf(inhalt, "Haus des Tages", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_tageshaus)
+	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
 			if OS.has_feature("web"):
@@ -167,6 +171,60 @@ func _zeige_alleine() -> void:
 	UI.knopf(inhalt, "Los geht's!", Rect2(570, 520, 470, 110), PINK, 50, func(): Spiel.starte_alleine(gegner, minuten))
 
 
+# ---------- Haus des Tages: dasselbe Haus für alle, jede Familie spielt, wann sie will ----------
+
+func _zeige_tageshaus() -> void:
+	_merke_mich()
+	_neue_seite("tageshaus")
+	rang = {}
+	Rangliste.liste = []
+	Rangliste.hole(Rangliste.heute())
+	UI.schild(inhalt, "Haus des Tages", Rect2(40, 20, 560, 90), 58, Color("ffe45c"), HORIZONTAL_ALIGNMENT_LEFT)
+	UI.schild(inhalt, "Alle Familien bekommen heute dasselbe Haus.\nSpielt, wann ihr wollt!", Rect2(40, 112, 590, 90), 25, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.schild(inhalt, "Euer Familienname", Rect2(40, 218, 540, 44), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+	var feld := LineEdit.new()
+	feld.text = Spiel.familien_name
+	feld.max_length = 14
+	feld.placeholder_text = "Familie ..."
+	feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feld.position = Vector2(40, 268)
+	feld.size = Vector2(540, 86)
+	feld.add_theme_font_size_override("font_size", 40)
+	feld.add_theme_color_override("font_color", Color.WHITE)
+	feld.add_theme_stylebox_override("normal", UI.kasten(Color("3a2416"), 24, Color("ffe45c"), 4))
+	feld.add_theme_stylebox_override("focus", UI.kasten(Color("5a3a24"), 24, Color.WHITE, 6))
+	feld.text_changed.connect(func(t): Spiel.familien_name = t.strip_edges())
+	feld.text_submitted.connect(func(_t): feld.release_focus())
+	inhalt.add_child(feld)
+	UI.knopf(inhalt, "Alleine spielen", Rect2(40, 384, 540, 94), PINK, 40, func():
+		_merke_mich()
+		Spiel.starte_tageshaus())
+	UI.knopf(inhalt, "Zusammen (jeder am Handy)", Rect2(40, 496, 540, 94), GRUEN, 34, func():
+		tages_wunsch = true
+		_verbinde(""))
+	UI.knopf(inhalt, "Zurück", Rect2(40, 610, 220, 84), BLAU, 34, _zeige_start)
+	# Rechts die Rangliste
+	var tafel := Control.new()
+	tafel.position = Vector2(640, 24)
+	tafel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tafel.set_meta("lebt", true)
+	tafel.draw.connect(func():
+		tafel.draw_style_box(UI.kasten(Color(0.23, 0.14, 0.09, 0.88), 30), Rect2(0, 0, 600, 668))
+		Maler.text(tafel, Vector2(300, 56), "Rangliste von heute", 36, Color("ffe45c"), 580)
+		if Rangliste.liste.is_empty():
+			var t: String = rang.get("fehler", "Noch niemand. Ihr seid die Ersten!" if not rang.is_empty() else "Moment ...")
+			Maler.text(tafel, Vector2(300, 330), t, 28, Color.WHITE, 580)
+		for i in mini(Rangliste.liste.size(), 10):
+			var e: Dictionary = Rangliste.liste[i]
+			var y := 110.0 + i * 57.0
+			var meins: bool = e["name"].to_lower() == Spiel.familien_name.to_lower()
+			Maler.text(tafel, Vector2(26, y), "%d." % (i + 1), 28)
+			Maler.text(tafel, Vector2(84, y), e["name"], 28, Color("ffe45c") if meins else Color.WHITE)
+			Maler.text(tafel, Vector2(340, y), "%d %s" % [e["leute"], "Leute" if e["leute"] > 1 else "Person"], 20, Color(1, 1, 1, 0.75))
+			Maler.text(tafel, Vector2(530, y), str(int(e["punkte"])), 32, Color("9dff8a"), 120))
+	inhalt.add_child(tafel)
+
+
 # ---------- Code eintippen (eigene Zifferntasten, damit keine Handy-Tastatur nötig ist) ----------
 
 func _zeige_code() -> void:
@@ -203,7 +261,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ziffer(str(event.keycode - KEY_0))
 		elif event.keycode == KEY_BACKSPACE:
 			_ziffer("")
-	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "fehler"]:
+	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "tageshaus", "fehler"]:
 		_zeige_start()
 
 
@@ -239,6 +297,9 @@ func _zeige_abbruch() -> void:
 
 func _raum_neu() -> void:
 	if is_inside_tree() and seite in ["warten", "lobby"]:
+		if tages_wunsch and Netz.bin_chef():
+			tages_wunsch = false
+			Netz.wuensche("tages", 1)
 		_zeige_lobby()
 
 
@@ -255,7 +316,10 @@ func _zeige_lobby() -> void:
 
 	# Fünf Familien nebeneinander: antippen und einziehen
 	var laeuft: bool = r["phase"] == "spiel"
-	for f in Partie.FAMILIEN.size():
+	var tages: bool = r.get("tages", false)
+	if tages:
+		_male_tages_lobby(r, ich)
+	for f in 0 if tages else Partie.FAMILIEN.size():
 		var b := UI.knopf(inhalt, "", Rect2(32 + f * 246, 176, 232, 392), Maler.FAMILIEN_FARBEN[f].darkened(0.25), 30, func(): Netz.wuensche("familie", f))
 		b.disabled = laeuft
 		UI.schild(inhalt, Partie.FAMILIEN[f], Rect2(32 + f * 246, 184, 232, 60), 32)
@@ -282,17 +346,34 @@ func _zeige_lobby() -> void:
 	if laeuft:
 		UI.schild(inhalt, "Das Spiel läuft gerade. Nächstes Mal bist du dabei!", Rect2(0, 590, 1280, 90), 42, Color("ffe45c"))
 	elif Netz.bin_chef():
-		UI.schild(inhalt, "Minuten", Rect2(40, 592, 180, 90), 32)
-		UI.knopf(inhalt, "-", Rect2(220, 596, 90, 84), LILA, 50, func(): Netz.wuensche("minuten", r["minuten"] - 1))
-		UI.schild(inhalt, str(r.get("minuten", 4)), Rect2(315, 592, 80, 90), 56, Color("ffe45c"))
-		UI.knopf(inhalt, "+", Rect2(400, 596, 90, 84), LILA, 46, func(): Netz.wuensche("minuten", r["minuten"] + 1))
-		UI.knopf(inhalt, "Los geht's!", Rect2(560, 586, 420, 104), PINK, 52, func(): Netz.wuensche("start"))
+		if not tages:
+			UI.schild(inhalt, "Minuten", Rect2(20, 592, 130, 90), 28)
+			UI.knopf(inhalt, "-", Rect2(150, 596, 76, 84), LILA, 50, func(): Netz.wuensche("minuten", r["minuten"] - 1))
+			UI.schild(inhalt, str(r.get("minuten", 4)), Rect2(228, 592, 60, 90), 52, Color("ffe45c"))
+			UI.knopf(inhalt, "+", Rect2(290, 596, 76, 84), LILA, 46, func(): Netz.wuensche("minuten", r["minuten"] + 1))
+		UI.knopf(inhalt, "Haus des\nTages" if not tages else "Familien-\nDuell", Rect2(394, 596, 170, 84), ORANGE, 25, func(): Netz.wuensche("tages", 0 if tages else 1))
+		UI.knopf(inhalt, "Los geht's!", Rect2(590, 586, 410, 104), PINK, 52, func(): Netz.wuensche("start"))
 		UI.knopf(inhalt, "Aussehen", Rect2(1030, 596, 220, 84), GRUEN, 32, _farbe_wuenschen)
 	else:
 		var chef: String = r["spieler"].get(r["chef"], {"name": "der Chef"})["name"]
 		UI.schild(inhalt, "Warte, bis %s startet ..." % chef, Rect2(60, 590, 920, 90), 40)
 		UI.knopf(inhalt, "Aussehen", Rect2(1030, 596, 220, 84), GRUEN, 32, _farbe_wuenschen)
-	UI.schild(inhalt, link_info if link_uhr > 0.0 else "In welche Familie gehörst du? Tippe sie an!", Rect2(0, 118, 1280, 50), 30, Color("9dff8a") if link_uhr > 0.0 else Color.WHITE)
+	UI.schild(inhalt, link_info if link_uhr > 0.0 else ("In welche Familie gehörst du? Tippe sie an!" if not tages else "Haus des Tages: Ihr räumt alle zusammen auf und kommt in die Rangliste."), Rect2(0, 118, 1280, 50), 30, Color("9dff8a") if link_uhr > 0.0 else Color.WHITE)
+
+
+# Beim Haus des Tages sind alle im Raum eine Familie
+func _male_tages_lobby(r: Dictionary, ich: int) -> void:
+	var nummern: Array = r["spieler"].keys()
+	for i in nummern.size():
+		var nr: int = nummern[i]
+		var s: Dictionary = r["spieler"][nr]
+		var bild := Control.new()
+		bild.position = Vector2(640.0 + (i - (nummern.size() - 1) / 2.0) * minf(200.0, 1180.0 / nummern.size()), 460)
+		bild.set_meta("lebt", true)
+		bild.draw.connect(func():
+			Maler.mensch(bild, Vector2.ZERO, 2.2 if nummern.size() < 6 else 1.4, s["farbe"], {"zeit": uhr + i, "arbeitet": fmod(uhr + i, 4.0) < 1.5})
+			Maler.text(bild, Vector2(0, 46), s["name"], 27 if nummern.size() < 6 else 19, Color("ffe45c") if nr == ich else Color.WHITE, 220))
+		inhalt.add_child(bild)
 
 
 func _farbe_wuenschen() -> void:
