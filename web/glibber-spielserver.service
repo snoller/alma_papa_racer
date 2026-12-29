@@ -1,0 +1,18 @@
+# Spielserver für Glibber-Galopp (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-spielserver.sh glibber nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9082; nginx reicht wss://totenreich.no-net.de/netz/glibber dorthin durch.
+#
+#   systemctl --user status glibber-spielserver
+#   journalctl --user -u glibber-spielserver -f
+
+[Unit]
+Description=Glibber-Galopp Spielserver (Godot ohne Grafik)
+After=network.target
+
+[Service]
+ExecStart=/home/snoller/godot/Godot_v4.3-stable_linux.x86_64 --headless --path /home/snoller/projects/alma_papa_racer/glibber -- --server --port 9082 --nur-lokal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

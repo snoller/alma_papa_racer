@@ -9,6 +9,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
   Zum Schluss das Totengericht (Herz gegen Feder).
   Die Texte werden vorgelesen (Sprachausgabe; im Spielmenü abschaltbar).
   Zum Ausprobieren direkt in ein Level: `godot --path totenreich -- --level mumie` (oder `duat`).
+- **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
 - **racer/**: Rennspiel von oben, Alma gegen Papa, Split Screen.
 
 ## Starten
@@ -87,6 +88,23 @@ automatisch, aber nur wenn sich in diesem Ordner etwas geändert hat:
 
 Ein neues Spiel bekommt einen Web-Export, indem man `racer/export_presets.cfg` kopiert und
 `export_path` auf `../build/spiele/<ordner>/index.html` setzt. Lokal: `./web_export.sh <ordner> testen`.
+
+## Glibber-Galopp
+
+Götterspeisen flitzen durch eine Riesenküche, hinter ihnen her ist ein gigantischer Löffel.
+Spielen: https://totenreich.no-net.de/spiele/glibber/ (Handy quer halten)
+
+- **Neuer Raum** → „Freunde einladen“ (Link) oder den 4-stelligen Code sagen. **Alleine üben** geht gegen 0–9 Computer.
+- Links/rechts mit dem linken Daumen, springen (auch doppelt) rechts, lila Knopf = Überraschung.
+  Am Computer: Pfeile oder WASD, Leertaste, E.
+- Anderen auf den Kopf hüpfen macht sie platt. Punkte gibt es für den Platz und für Sterne.
+
+Zum Basteln (oben in jeder Datei „HIER DARFST DU AUSPROBIEREN!“): `koerper.gd` (Laufen, Springen),
+`strecke.gd` (Küche, Löffel), `turnier.gd` (Punkte, Runden), `rennen.gd` (Überraschungen), `maler.gd` (Farben).
+Klänge: `python3 werkzeuge/sounds_erzeugen.py` oder eigene .wav in `sounds/` legen.
+
+Technik: Jedes Handy berechnet die eigene Figur selbst und meldet nur, wo sie ist (`netz.gd`). Der Server
+(Port 9082, `wss://…/netz/glibber`) leitet das Turnier. Einrichten: `sudo bash web/setup-spielserver.sh glibber`.
 
 ## Browser-Version
 

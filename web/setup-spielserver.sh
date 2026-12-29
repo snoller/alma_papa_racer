@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Einmalig auf dem Server ausführen, um das Online-Spielen einzurichten:
-#   sudo bash web/setup-spielserver.sh
+#   sudo bash web/setup-spielserver.sh            (Totenreich)
+#   sudo bash web/setup-spielserver.sh glibber    (Glibber-Galopp)
 #
 # Was passiert:
 #  1. Der Spielserver wird ein systemd-Dienst des Benutzers snoller (startet auch nach einem Neustart).
@@ -17,7 +18,11 @@ NUTZER_ID=$(id -u "$NUTZER")
 DOMAIN=totenreich.no-net.de
 SITE_CONF=/etc/nginx/conf.d/totenreich.conf
 GODOT=/home/$NUTZER/godot/Godot_v4.3-stable_linux.x86_64
-DIENST=totenreich-spielserver
+SPIEL="${1:-totenreich}"
+DIENST="$SPIEL-spielserver"
+PFAD=/netz
+if [ "$SPIEL" != totenreich ]; then PFAD="/netz/$SPIEL"; fi
+[ -f "$WEB_DIR/$DIENST.service" ] || { echo "Für $SPIEL gibt es keinen Spielserver ($DIENST.service fehlt)." >&2; exit 1; }
 
 [ -x "$GODOT" ] || { echo "Godot fehlt: $GODOT" >&2; exit 1; }
 
@@ -39,7 +44,7 @@ als_nutzer systemctl --user is-active --quiet "$DIENST" || {
 }
 echo "Spielserver läuft."
 
-echo "==> nginx mit /netz-Weiterleitung"
+echo "==> nginx mit $PFAD-Weiterleitung"
 cp "$SITE_CONF" "$SITE_CONF.bak-spielserver"
 cp "$WEB_DIR/nginx-totenreich-site.conf" "$SITE_CONF"
 if ! nginx -t; then
@@ -54,9 +59,9 @@ for versuch in {1..10}; do
     antwort=$(curl -s -o /dev/null -w "%{http_code}" --http1.1 --max-time 3 \
         -H "Connection: Upgrade" -H "Upgrade: websocket" \
         -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
-        "https://$DOMAIN/netz" || true)
-    [ "$antwort" = 101 ] && { echo "wss://$DOMAIN/netz -> 101 (WebSocket funktioniert)"; break; }
-    [ "$versuch" -eq 10 ] && { echo "FEHLER: wss://$DOMAIN/netz antwortet mit $antwort statt 101" >&2; exit 1; }
+        "https://$DOMAIN$PFAD" || true)
+    [ "$antwort" = 101 ] && { echo "wss://$DOMAIN$PFAD -> 101 (WebSocket funktioniert)"; break; }
+    [ "$versuch" -eq 10 ] && { echo "FEHLER: wss://$DOMAIN$PFAD antwortet mit $antwort statt 101" >&2; exit 1; }
     sleep 1
 done
 echo "==> fertig"

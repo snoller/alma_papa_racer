@@ -7,7 +7,7 @@
 #   totenreich/      -> build/web/              (https://totenreich.no-net.de/)
 #   <anderes spiel>/ -> build/spiele/<spiel>/   (https://totenreich.no-net.de/spiele/<spiel>/)
 # Schlägt ein Build fehl, bleibt die alte Version online. Log: ~/godot/totenreich-deploy.log
-# Hat sich das Totenreich geändert, wird auch der Spielserver (Online-Spielen) neu gestartet,
+# Hat ein geändertes Spiel einen Spielserver (Online-Spielen), wird auch der neu gestartet,
 # damit Browser-Version und Server zusammenpassen. Laufende Online-Spiele werden dabei beendet.
 #
 # Alles steht in einem { }-Block: bash liest ihn komplett ein, bevor er läuft.
@@ -95,12 +95,15 @@ if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py | grep -q . 
     && systemctl --user cat totenreich-bestenliste > /dev/null 2>&1; then
     systemctl --user restart totenreich-bestenliste && log "Bestenliste neu gestartet"
 fi
-if [[ " $GEAENDERT " == *" totenreich "* ]] && systemctl --user cat totenreich-spielserver > /dev/null 2>&1; then
-    if systemctl --user restart totenreich-spielserver; then
-        log "Spielserver neu gestartet"
-    else
-        log "FEHLER: Spielserver-Neustart fehlgeschlagen"
+# Hat ein neu gebautes Spiel einen eigenen Spielserver (<spiel>-spielserver), dann neu starten.
+for spiel in $GEAENDERT; do
+    if systemctl --user cat "$spiel-spielserver" > /dev/null 2>&1; then
+        if systemctl --user restart "$spiel-spielserver"; then
+            log "Spielserver von $spiel neu gestartet"
+        else
+            log "FEHLER: Spielserver-Neustart von $spiel fehlgeschlagen"
+        fi
     fi
-fi
+done
 exit 0
 }
