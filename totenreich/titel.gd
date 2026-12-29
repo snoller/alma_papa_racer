@@ -4,6 +4,7 @@ extends Node2D
 # 2. Namenswahl: Beide Spieler geben ihren Namen ein (Tastatur oder Controller).
 
 const Zeichnen := preload("res://zeichnen.gd")
+const Anleitung := preload("res://anleitung.gd")
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
@@ -21,7 +22,7 @@ const TITEL_START := 2.6     # ab dann fallen die Buchstaben
 const ANIMATION_ENDE := 6.5  # ab dann ist alles da
 
 var zeit := 0.0
-var phase := "intro"   # intro -> namen -> los
+var phase := "intro"   # intro -> (anleitung) -> menu -> namen -> los
 var gong_gespielt := false
 var sterne := []       # je [Ort, Funkel-Versatz, Größe]
 var staub := []        # je [Ort, Geschwindigkeit]
@@ -424,6 +425,9 @@ func _baue_menu() -> void:
 		var alle := _menu_knopf("Alle Spiele", Vector2(24, 24), Vector2(180, 52), 20)
 		alle.pressed.connect(func(): JavaScriptBridge.eval("location.href = '/'"))
 		menu_ebene.add_child(alle)
+	var erklaerung := _menu_knopf("So geht's", Vector2(220 if OS.has_feature("web") else 24, 24), Vector2(180, 52), 20)
+	erklaerung.pressed.connect(_zeige_anleitung)
+	menu_ebene.add_child(erklaerung)
 	var hilfe := _neues_label("Pfeiltasten / Steuerkreuz und Enter / A", 18, Color(1, 1, 1, 0.75))
 	hilfe.size = Vector2(1280, 30)
 	hilfe.position = Vector2(0, 606)
@@ -505,7 +509,24 @@ func _fuelle_halle(liste: Array, wer: String) -> void:
 		halle.add_child(klein)
 
 
+# Die Spiel-Erklärung (anleitung.gd). Danach geht es ins Menü.
+func _zeige_anleitung() -> void:
+	phase = "anleitung"
+	menu_ebene.visible = false
+	var ebene := CanvasLayer.new()
+	ebene.layer = 10
+	add_child(ebene)
+	var a = Anleitung.new()
+	a.fertig.connect(func():
+		ebene.queue_free()
+		_zeige_menu())
+	ebene.add_child(a)
+
+
 func _zeige_menu() -> void:
+	if not Spiel.einstellung("erklaert", false):   # beim allerersten Mal kommt zuerst die Erklärung
+		_zeige_anleitung()
+		return
 	phase = "menu"
 	namen_ebene.visible = false
 	online_ebene.visible = false

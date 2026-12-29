@@ -5,6 +5,8 @@ extends CanvasLayer
 
 signal geschlossen
 
+const Anleitung := preload("res://anleitung.gd")
+
 var offen := false
 var musik_knopf: Button
 var toene_knopf: Button
@@ -33,7 +35,7 @@ func _ready() -> void:
 	stil.set_border_width_all(5)
 	stil.set_corner_radius_all(20)
 	kasten.add_theme_stylebox_override("panel", stil)
-	var hoehe := 560.0 if OS.has_feature("web") else 632.0
+	var hoehe := 608.0 if OS.has_feature("web") else 676.0
 	kasten.size = Vector2(460, hoehe)
 	kasten.position = Vector2((1280 - 460) / 2.0, (720 - hoehe) / 2.0)
 	flaeche.add_child(kasten)
@@ -48,8 +50,10 @@ func _ready() -> void:
 	kasten.add_child(titel)
 
 	var y := 88.0
-	var abstand := 72.0
+	var abstand := 68.0
 	erster_knopf = _knopf(kasten, "Weiterspielen", y, schliessen)
+	y += abstand
+	_knopf(kasten, "So geht's", y, _zeige_anleitung)
 	y += abstand
 	musik_knopf = _knopf(kasten, "", y, func(): Spiel.setze_musik(not Spiel.musik_an); _beschrifte())
 	y += abstand
@@ -103,6 +107,15 @@ func _andere_stimme() -> void:
 		Spiel.setze_stimmen(true)
 		_beschrifte()
 	Spiel.sprich("Hallo, ich bin %s. Soll ich vorlesen?" % Spiel.stimmen_name())
+
+
+# Die Spiel-Erklärung über dem Pause-Menü
+func _zeige_anleitung() -> void:
+	var a = Anleitung.new()
+	a.fertig.connect(func():
+		a.queue_free()
+		erster_knopf.grab_focus())
+	flaeche.add_child(a)
 
 
 func oeffnen() -> void:
