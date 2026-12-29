@@ -49,6 +49,8 @@ done
 [ "$NEU_AUF_GITHUB" = 1 ] || [ "$FEHLT" = 1 ] || exit 0
 
 VORHER=$(git rev-parse HEAD)
+# Godot 4.3 schreibt beim Bauen .import-Dateien um. Zurücksetzen, sonst könnte der Merge scheitern.
+git checkout -q -- '*.import' || true
 if [ "$NEU_AUF_GITHUB" = 1 ] && ! git merge -q --ff-only origin/main; then
     log "FEHLER: git merge --ff-only nicht möglich (lokale Änderungen auf dem Server?)"
     exit 1
