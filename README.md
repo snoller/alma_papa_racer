@@ -137,6 +137,7 @@ Spielen: https://totenreich.no-net.de/spiele/maeuse/ (Handy quer halten, alles g
 Zum Basteln: `haus.gd` (alle Regeln und Köttel-Orte), `ki.gd` (Computer-Familien), `partie.gd` (Familiennamen, Zeit),
 `maler.gd` (Farben, Möbel), `ansicht.gd` (Tipps). Server: Port 9084, `wss://…/netz/maeuse`.
 Rangliste: `rangliste.gd` und `web/bestenliste_server.py` (`/bestenliste/maeuse`).
+Die Spiel-Erklärung („So geht's“, kommt beim ersten Öffnen von selbst) steht in jedem Handy-Spiel in `anleitung_seiten.gd`.
 `netz.gd` kennt keine Spielregeln und lässt sich für neue Spiele kopieren.
 
 ## Kein Handy bei Tisch!

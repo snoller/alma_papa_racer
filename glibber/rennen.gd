@@ -1081,30 +1081,7 @@ func _male_loeffel(c: Node2D) -> void:
 	var m := Vector2(x - 150.0, 430.0 + sin(bild_uhr * 5.0) * 26.0)
 	if holt:
 		m += Vector2(randf_range(-7, 7), randf_range(-7, 7))
-	c.draw_line(m + Vector2(-40, -200), m + Vector2(-330, -1100), Color("8f9bb5"), 74)
-	c.draw_line(m + Vector2(-50, -200), m + Vector2(-340, -1100), Color("dfe7f5"), 34)
-	c.draw_set_transform(m, 0.12, Vector2(0.62, 1.0))
-	c.draw_circle(Vector2.ZERO, 262, Color("6f7b96"))
-	c.draw_circle(Vector2.ZERO, 246, Color("c7d1e4"))
-	c.draw_circle(Vector2(22, 18), 200, Color("9aa6bf"))
-	c.draw_arc(Vector2.ZERO, 215, PI * 0.95, PI * 1.45, 20, Color.WHITE, 20)
-	c.draw_set_transform(Vector2.ZERO)
-	# Sein hungriges Gesicht
-	var boese: bool = holt or strecke.angriff_seit(uhr) >= 0.0
-	for d in [-1.0, 1.0]:
-		var auge := m + Vector2(38 + d * 46, -70)
-		c.draw_circle(auge, 38, Maler.DUNKEL)
-		c.draw_circle(auge, 32, Color.WHITE if not boese else Color("ffd0c0"))
-		c.draw_circle(auge + Vector2(13, 6), 14 if not boese else 10, Color("3b1645") if not boese else Color("ff1f2f"))
-		c.draw_line(auge + Vector2(-34, -44 if d > 0 else -58), auge + Vector2(34, -58 if d > 0 else -44) + Vector2(0, 18 if d < 0 else 0), Maler.DUNKEL, 13)
-	var maul := m + Vector2(42, 62)
-	var auf := 26.0 + 14.0 * absf(sin(bild_uhr * 7.0)) + (34.0 if boese else 0.0)
-	c.draw_set_transform(maul, 0.0, Vector2(1.0, auf / 70.0))
-	c.draw_circle(Vector2.ZERO, 74, Maler.DUNKEL)
-	c.draw_circle(Vector2(0, 18), 48, Color("ff4f79"))
-	c.draw_set_transform(Vector2.ZERO)
-	for d in [-34.0, 10.0]:
-		c.draw_colored_polygon(PackedVector2Array([maul + Vector2(d, -auf * 0.9), maul + Vector2(d + 26, -auf * 0.9), maul + Vector2(d + 13, -auf * 0.9 + 26)]), Color.WHITE)
+	Maler.loeffel(c, m, 1.0, bild_uhr, holt or strecke.angriff_seit(uhr) >= 0.0)
 
 
 # =================================================================
@@ -1236,6 +1213,10 @@ func _male_touch(g: Vector2) -> void:
 	hud.draw_colored_polygon(PackedVector2Array([s + Vector2(0, -56), s + Vector2(50, 4), s + Vector2(-50, 4)]), Color.WHITE)
 	hud.draw_rect(Rect2(s + Vector2(-20, 2), Vector2(40, 46)), Color.WHITE)
 	_male_ding_feld(_ding_ort(), 66.0)
+	if uhr < 1.5 and Spiel.runde_daten["runde"] == 1:   # am Anfang steht dran, was die Knöpfe machen
+		Maler.text(hud, Vector2(200, g.y - 212), "laufen", 34, Color.WHITE, 260)
+		Maler.text(hud, s - Vector2(0, 126), "springen", 34, Color.WHITE, 260)
+		Maler.text(hud, _ding_ort() - Vector2(20, 84), "Überraschung", 26, Color.WHITE, 260)
 
 
 func _male_ansage(g: Vector2) -> void:

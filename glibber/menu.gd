@@ -3,6 +3,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Anleitung := preload("res://anleitung.gd")
 const LILA := Color("8b46d8")
 const PINK := Color("ff4f79")
 const GRUEN := Color("38b449")
@@ -39,6 +40,8 @@ func _ready() -> void:
 		_zeige_lobby()
 	elif not Netz.letzter_fehler.is_empty():
 		_zeige_abbruch()
+	elif not Spiel.erklaert:   # beim allerersten Mal kommt zuerst die Erklärung
+		_zeige_anleitung()
 	else:
 		_zeige_start()
 
@@ -61,6 +64,21 @@ func _process(delta: float) -> void:
 	uhr += delta
 	link_uhr -= delta
 	queue_redraw()
+
+
+# ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
+
+func _zeige_anleitung() -> void:
+	_neue_seite("anleitung")
+	var a = Anleitung.new()
+	a.fertig.connect(func():
+		Spiel.erklaert = true
+		Spiel.speichere()
+		if Netz.raum.is_empty():
+			_zeige_start()
+		else:
+			_zeige_lobby())
+	inhalt.add_child(a)
 
 
 # ---------- Start ----------
@@ -117,6 +135,7 @@ func _zeige_start() -> void:
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
 			if OS.has_feature("web"):
 				JavaScriptBridge.eval("location.href = '/'"))
+	UI.knopf(inhalt, "So geht's", Rect2(16, 92, 176, 62), GRUEN, 27, _zeige_anleitung)
 
 
 func _ton_knoepfe(eltern: Node, r: Rect2) -> void:
@@ -242,7 +261,8 @@ func _zeige_lobby() -> void:
 	UI.knopf(inhalt, "Raus", Rect2(30, 24, 150, 80), BLAU, 32, func():
 		Netz.trenne()
 		_zeige_start())
-	UI.schild(inhalt, "Raum-Code", Rect2(220, 18, 260, 90), 38)
+	UI.knopf(inhalt, "?", Rect2(196, 24, 76, 80), GRUEN, 46, _zeige_anleitung)
+	UI.schild(inhalt, "Raum-Code", Rect2(270, 18, 216, 90), 36)
 	UI.schild(inhalt, r["code"], Rect2(480, 8, 330, 110), 96, Color("ffe45c"))
 	UI.knopf(inhalt, "Freunde einladen", Rect2(860, 24, 390, 80), ORANGE, 38, _einladen)
 

@@ -284,8 +284,7 @@ func _schneller_ort(g: Vector2) -> Vector2:
 func _schneller() -> void:
 	if _ich().get("anteil", -1.0) >= 0.0:
 		Spiel.tue("tipp")
-		gedrueckt = 1.0
-		Spiel.ton("klick", randf_range(1.2, 1.6))
+		gedrueckt = 1.0   # nur der Knopf wackelt, ein Ton bei jedem Tippen nervt
 
 
 func _ich() -> Dictionary:
@@ -503,12 +502,12 @@ func _arbeits_ton(delta: float) -> void:
 	var l := _ich()
 	if arbeits_uhr > 0.0 or l.is_empty() or l["anteil"] < 0.0:
 		return
-	arbeits_uhr = 0.33
+	arbeits_uhr = 0.45
 	var art: String = ["lappen", "brett", "putzen", "wischen", "falle", "holen", "leeren", "deko", "freilassen", "geh"][l["arbeit"]]
 	if art == "brett":
-		Spiel.ton("hammer", randf_range(0.9, 1.1))
+		Spiel.ton("hammer", randf_range(0.9, 1.1), -9.0)
 	elif art in ["putzen", "wischen", "leeren"]:
-		Spiel.ton("schrubb", randf_range(0.9, 1.2))
+		Spiel.ton("schrubb", randf_range(0.9, 1.1), -9.0)
 		var o := Vector2(l["p"].x + l["blick"] * 22.0, boden(l["p"].y) - 40.0)
 		for i in 3:
 			_teil(o, Vector2(randf_range(-60, 60), randf_range(-90, -20)), Color(1, 1, 1, 0.9), randf_range(4, 9), 0.7, "blase")

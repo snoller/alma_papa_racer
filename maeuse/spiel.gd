@@ -19,6 +19,7 @@ signal nachricht_da(art: String, daten: Dictionary)
 var mein_name := ""
 var meine_farbe := 0
 var familien_name := ""    # für die Rangliste beim Haus des Tages
+var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
 var kennung := ""          # geheime Nummer dieses Geräts, damit man nach einem Abbruch seine Punkte behält
 var musik_an := true
 var toene_an := true
@@ -42,6 +43,7 @@ func _ready() -> void:
 	kennung = c.get_value("ich", "kennung", "")
 	if kennung.is_empty():
 		kennung = "%08x%08x" % [randi(), randi()]
+	erklaert = c.get_value("ich", "erklaert", false)
 	musik_an = c.get_value("ton", "musik", true)
 	toene_an = c.get_value("ton", "toene", true)
 	speichere()
@@ -137,6 +139,7 @@ func speichere() -> void:
 	c.set_value("ich", "farbe", meine_farbe)
 	c.set_value("ich", "familie", familien_name)
 	c.set_value("ich", "kennung", kennung)
+	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)
 	c.save(SPEICHER)
@@ -155,7 +158,7 @@ func rekord(punkte: int) -> bool:
 # ---------- Ton ----------
 # Alle Klänge liegen in sounds/. Man kann sie durch eigene .wav-Dateien mit gleichem Namen ersetzen!
 
-func ton(name: String, hoehe := 1.0) -> void:
+func ton(name: String, hoehe := 1.0, leiser := 0.0) -> void:   # leiser: in Dezibel, z.B. -9
 	if not toene_an or _toene.is_empty():
 		return
 	var klang = load("res://sounds/%s.wav" % name)
@@ -168,6 +171,7 @@ func ton(name: String, hoehe := 1.0) -> void:
 			break
 	spieler.stream = klang
 	spieler.pitch_scale = hoehe
+	spieler.volume_db = effekt_lautstaerke + leiser
 	spieler.play()
 
 

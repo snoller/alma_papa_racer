@@ -161,3 +161,32 @@ static func ding(ci: CanvasItem, m: Vector2, s: float, was: String) -> void:
 			ci.draw_rect(Rect2(m - Vector2(20, 20) * s, Vector2(40, 40) * s), Color("a35cff"))
 			ci.draw_rect(Rect2(m - Vector2(20, 20) * s, Vector2(40, 40) * s), Color.WHITE, false, 4 * s)
 			text(ci, m + Vector2(0, 12) * s, "?", int(34 * s), Color("ffe45c"), 40 * s)
+
+
+# Der gierige Riesenlöffel (m = Mitte der Löffelschale)
+static func loeffel(c: CanvasItem, m: Vector2, s: float, zeit: float, boese: bool) -> void:
+	c.draw_line(m + Vector2(-40, -200) * s, m + Vector2(-330, -1100) * s, Color("8f9bb5"), 74 * s)
+	c.draw_line(m + Vector2(-50, -200) * s, m + Vector2(-340, -1100) * s, Color("dfe7f5"), 34 * s)
+	oval(c, m, Vector2(163, 262) * s, Color("6f7b96"))
+	oval(c, m, Vector2(153, 246) * s, Color("c7d1e4"))
+	oval(c, m + Vector2(14, 18) * s, Vector2(124, 200) * s, Color("9aa6bf"))
+	# Sein hungriges Gesicht
+	for d in [-1.0, 1.0]:
+		var auge := m + Vector2(38 + d * 46, -70) * s
+		c.draw_circle(auge, 38 * s, DUNKEL)
+		c.draw_circle(auge, 32 * s, Color.WHITE if not boese else Color("ffd0c0"))
+		c.draw_circle(auge + Vector2(13, 6) * s, (14 if not boese else 10) * s, DUNKEL if not boese else Color("ff1f2f"))
+		c.draw_line(auge + Vector2(-34, -44 if d > 0 else -58) * s, auge + Vector2(34, -58 if d > 0 else -26) * s, DUNKEL, 13 * s)
+	var maul := m + Vector2(42, 62) * s
+	var auf := 26.0 + 14.0 * absf(sin(zeit * 7.0)) + (34.0 if boese else 0.0)
+	oval(c, maul, Vector2(74, 74 * auf / 70.0) * s, DUNKEL)
+	oval(c, maul + Vector2(0, 18 * auf / 70.0) * s, Vector2(48, 48 * auf / 70.0) * s, Color("ff4f79"))
+	for d in [-34.0, 10.0]:
+		c.draw_colored_polygon(PackedVector2Array([maul + Vector2(d, -auf * 0.9) * s, maul + Vector2(d + 26, -auf * 0.9) * s, maul + Vector2(d + 13, -auf * 0.9 + 26) * s]), Color.WHITE)
+
+
+static func oval(ci: CanvasItem, m: Vector2, r: Vector2, farbe: Color) -> void:
+	var p := PackedVector2Array()
+	for i in 32:
+		p.append(m + Vector2(cos(i * TAU / 32.0) * r.x, sin(i * TAU / 32.0) * r.y))
+	ci.draw_colored_polygon(p, farbe)
