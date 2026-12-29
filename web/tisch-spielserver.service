@@ -1,0 +1,18 @@
+# Spielserver für Kein Handy bei Tisch (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-spielserver.sh tisch nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9085; nginx reicht wss://totenreich.no-net.de/netz/tisch dorthin durch.
+#
+#   systemctl --user status tisch-spielserver
+#   journalctl --user -u tisch-spielserver -f
+
+[Unit]
+Description=Kein Handy bei Tisch Spielserver (Godot ohne Grafik)
+After=network.target
+
+[Service]
+ExecStart=/home/snoller/godot/Godot_v4.3-stable_linux.x86_64 --headless --path /home/snoller/projects/alma_papa_racer/tisch -- --server --port 9085 --nur-lokal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

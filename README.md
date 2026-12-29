@@ -11,6 +11,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
   Zum Ausprobieren direkt in ein Level: `godot --path totenreich -- --level mumie` (oder `duat`).
 - **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
 - **maeuse/**: Mäuse-Alarm. Familien machen ihr Haus um die Wette mäusefrei, 1–10 Spieler, jeder am eigenen Gerät.
+- **tisch/**: Kein Handy bei Tisch! Partyspiel für 1–10 Leute, jeder am eigenen Gerät.
 - **racer/**: Rennspiel von oben, Alma gegen Papa, Split Screen.
 
 ## Starten
@@ -134,6 +135,20 @@ Spielen: https://totenreich.no-net.de/spiele/maeuse/ (Handy quer halten, alles g
 Zum Basteln: `haus.gd` (alle Regeln und Köttel-Orte), `ki.gd` (Computer-Familien), `partie.gd` (Familiennamen, Zeit),
 `maler.gd` (Farben, Möbel), `ansicht.gd` (Tipps). Server: Port 9084, `wss://…/netz/maeuse`.
 `netz.gd` kennt keine Spielregeln und lässt sich für neue Spiele kopieren.
+
+## Kein Handy bei Tisch!
+
+Drei Gänge, eine Regel. Spielen: https://totenreich.no-net.de/spiele/tisch/ (Handy quer halten, am lustigsten alle in einem Raum)
+
+- **Happs!** tippen isst den Teller leer (sichere Punkte). Ein ganzer Gang ohne heimliches Handy gibt den „Brav!“-Bonus.
+- **Handy halten** gibt immer mehr Punkte, aber das Gesicht leuchtet immer blauer. Sicher sind die Punkte erst beim Weglegen.
+- **Erwischen**: jemanden antippen, der heimlich spickt. Falscher Verdacht kostet Punkte. Oma guckt auch herum, sagt aber vorher „Hm?“.
+- **Ausnahme!**: Ausrede schreiben, der Familienrat stimmt ab. Genehmigt = Pluspunkte, 12 Sekunden offizielle Handyzeit
+  und ein Platz auf der Regeltafel. „Für alle“ bringt weniger Punkte, aber leichter ein Ja.
+- Stromausfall: Im Dunkeln sieht man jedes Handy leuchten.
+
+Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und ihre Ausreden), `ansicht.gd` (Ideen für Ausnahmen).
+Server: Port 9085, `wss://…/netz/tisch`.
 
 ## Browser-Version
 
