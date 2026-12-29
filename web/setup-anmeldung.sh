@@ -57,10 +57,10 @@ pruefe() {   # Adresse, erwarteter Code
     echo "$1 -> $code"
     [ "$code" = "$2" ] || zurueck "$1 antwortet mit $code statt $2"
 }
-for pfad in / /spiele/totenreich/ /spiele/glibber/ /spiele/glibber/index.pck /bestenliste; do pruefe "$pfad" 401; done
+for pfad in / /spiele/totenreich/ /spiele/glibber/ /spiele/glibber/index.pck /spiele/racer/ /bestenliste; do pruefe "$pfad" 401; done
 curl -s --max-time 5 "https://$DOMAIN/" | grep -q 'id="passwort"' || zurueck "Die Anmeldeseite erscheint nicht"
 if curl -s -D - -o /dev/null --max-time 5 "https://$DOMAIN/" | grep -qi '^www-authenticate'; then zurueck "Das Browser-Fenster käme immer noch"; fi
-for pfad in /netz /netz/glibber; do
+for pfad in /netz /netz/glibber /netz/maeuse /netz/tisch /netz/port9086; do
     code=$(curl -s -o /dev/null -w "%{http_code}" --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" \
         -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" "https://$DOMAIN$pfad" || true)
     echo "$pfad -> $code"
