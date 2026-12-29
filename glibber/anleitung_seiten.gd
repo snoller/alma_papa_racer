@@ -77,10 +77,10 @@ func male(c: CanvasItem, nr: int, zeit: float, touch: bool) -> void:
 			_boden(c, 4, 1112)
 			var t := fposmod(zeit, 2.2)
 			var zu := t > 1.4
-			c.draw_set_transform(Vector2(80 + 300, 100 + 302), 0.0, Vector2(1.0, 0.26))
+			c.draw_set_transform(Vector2(300, 302), 0.0, Vector2(1.0, 0.26))
 			c.draw_circle(Vector2.ZERO, 50 + 60 * minf(t / 1.4, 1.0), Color(0.6, 0, 0.15, 0.5))
 			c.draw_arc(Vector2.ZERO, 112, 0, TAU, 36, Color(1, 0.1, 0.2, 0.9), 10)
-			c.draw_set_transform(Vector2(80, 100))
+			c.draw_set_transform(Vector2.ZERO)
 			var y := 300.0 if zu else 96.0 + sin(zeit * 30.0) * 4.0
 			c.draw_line(Vector2(320, y - 16), Vector2(320 + (y - 8) * 0.22, 8), Color("e0574f"), 20)
 			c.draw_rect(Rect2(200, y - 28, 200, 28), Color("3b1645"))

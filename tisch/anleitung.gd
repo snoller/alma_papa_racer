@@ -22,6 +22,14 @@ func _ready() -> void:
 	size = Vector2(1280, 720)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
+	var bild := Control.new()   # Bildfläche: 1120 breit, 370 hoch
+	bild.position = Vector2(80, 100)
+	bild.size = Vector2(1120, 370)
+	bild.clip_contents = true
+	bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bild.set_meta("lebt", true)
+	bild.draw.connect(func(): seiten.male(bild, nr, uhr, touch))
+	add_child(bild)
 	titel = UI.schild(self, "", Rect2(200, 14, 880, 80), 54, Color("ffe45c"))
 	text = UI.schild(self, "", Rect2(60, 478, 1160, 110), 34)
 	zurueck = UI.knopf(self, "Zurück", Rect2(80, 606, 250, 92), Color("2f8fe0"), 36, _blaettere.bind(-1))
@@ -59,10 +67,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# Bildfläche: 1120 breit, 370 hoch. Die Seiten malen darin ab der linken oberen Ecke.
 	draw_style_box(UI.kasten(seiten.hintergrund, 30), Rect2(80, 100, 1120, 370))
-	draw_set_transform(Vector2(80, 100))
-	seiten.male(self, nr, uhr, touch)
-	draw_set_transform(Vector2.ZERO)
 	for i in seiten.seiten.size():
 		draw_circle(Vector2(570 + (i - (seiten.seiten.size() - 1) / 2.0) * 38.0, 652), 11 if i == nr else 7, Color("ffe45c") if i == nr else Color(1, 1, 1, 0.5))

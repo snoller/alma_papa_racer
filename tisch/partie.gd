@@ -32,7 +32,8 @@ var antraege_pro_gang := 3       # so oft tagt der Familienrat pro Gang (jeder d
 var rat_zeit := 25.0
 var oma_warnt := 0.95            # so lange hebt Oma erst den Kopf, bevor sie guckt
 var oma_guckt := 1.5
-const GAST_NAMEN := ["Onkel Bert", "Tante Inge", "Cousin Kalle", "Opa Kurt", "Cousine Pia", "Tante Uschi", "Onkel Rolf", "Oma Nr. 2", "Cousin Tim"]
+const GAST_NAMEN := [["Onkel Bert", 2], ["Tante Inge", 9], ["Cousin Kalle", 6], ["Opa Kurt", 8], ["Cousine Pia", 5],
+	["Tante Uschi", 0], ["Onkel Rolf", 4], ["Cousine Mia", 3], ["Cousin Tim", 7]]   # Name und Aussehen (0 bis 9)
 # ================================================================
 
 const HOECHSTENS := 10
@@ -136,7 +137,7 @@ func start() -> void:
 	namen.shuffle()
 	var dazu_gaeste := clampi(computer_gaeste, maxi(3 - tisch.size(), 0), mini(HOECHSTENS - tisch.size(), namen.size()))
 	for i in dazu_gaeste:
-		var g := _neuer_gast(0, namen[i], randi() % 10)
+		var g := _neuer_gast(0, namen[i][0], namen[i][1])
 		g["kopf"] = _neuer_kopf()
 		tisch.append(g)
 	gang = 0
@@ -214,7 +215,10 @@ func tue(platz: int, art: String, daten: Dictionary) -> void:
 				for a in tisch:   # Familienrat: alle Handys weg!
 					_handy_weg(a)
 				antrag = {"platz": platz, "text": text, "alle": bool(daten.get("alle", false)), "uhr": rat_zeit, "stimmen": {}, "fertig": false}
-				_alle("antrag", {"platz": platz, "text": text, "alle": antrag["alle"], "zeit": rat_zeit})
+				for a in tisch:   # Computer überlegen auch erst mal
+					if a["kopf"] != null:
+						a["kopf"]._denkt = randf_range(2.0, 6.0)
+				_alle("antrag", {"platz": platz, "text": text, "alle": antrag["alle"], "zeit": rat_zeit, "waehler": _wie_viele_stimmen()})
 
 
 static func sauberer_text(t: String) -> String:
@@ -368,16 +372,30 @@ func _klingel(delta: float) -> void:
 		sende.emit(g["nr"], "klingel", {"zeit": 6.0})
 
 
+# Über Ausnahmen entscheiden die Menschen am Tisch. Computer-Gäste stimmen nur ab, wenn sonst niemand da ist.
+func _darf_stimmen(platz: int) -> bool:
+	if platz == antrag["platz"]:
+		return false
+	for i in tisch.size():
+		if i != antrag["platz"] and tisch[i]["kopf"] == null:
+			return tisch[platz]["kopf"] == null
+	return true
+
+
+func _wie_viele_stimmen() -> int:
+	return range(tisch.size()).filter(_darf_stimmen).size()
+
+
 func _familienrat(delta: float) -> void:
 	antrag["uhr"] -= delta
 	for i in tisch.size():
-		if tisch[i]["kopf"] != null:
+		if tisch[i]["kopf"] != null and _darf_stimmen(i):
 			tisch[i]["kopf"].stimme(self, i, delta)
 	if antrag["fertig"]:
 		if antrag["uhr"] <= 0.0:
 			antrag = {}
 		return
-	if antrag["uhr"] > 0.0 and antrag["stimmen"].size() < tisch.size() - 1:
+	if antrag["uhr"] > 0.0 and antrag["stimmen"].size() < _wie_viele_stimmen():
 		return
 	# Auszählen: mehr Ja als Nein = genehmigt
 	antrag["fertig"] = true

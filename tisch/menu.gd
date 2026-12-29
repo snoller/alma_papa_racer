@@ -3,6 +3,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Kino := preload("res://kino.gd")
 const Anleitung := preload("res://anleitung.gd")
 const LILA := Color("6a5ad0")
 const PINK := Color("ff4f79")
@@ -267,6 +268,8 @@ func _zeige_lobby() -> void:
 
 	# Alle Mitspieler (bis zu zehn, zwei Reihen)
 	var nummern: Array = r["spieler"].keys()
+	var kino = Kino.new(maxi(nummern.size(), 1))
+	inhalt.add_child(kino)
 	for i in nummern.size():
 		var nr: int = nummern[i]
 		var s: Dictionary = r["spieler"][nr]
@@ -276,10 +279,16 @@ func _zeige_lobby() -> void:
 		bild.position = Vector2(640.0 + ((i % 5) - (in_reihe - 1) / 2.0) * 230.0, 300.0 + int(i / 5.0) * 200.0 if viele else 410.0)
 		bild.set_meta("lebt", true)
 		bild.draw.connect(func():
-			Maler.gast(bild, Vector2.ZERO, 1.05 if viele else 1.5, s["farbe"], {"zeit": uhr + i, "handy": fmod(uhr + i * 1.3, 7.0) - 5.0, "blick": sin(uhr + i)})
 			Maler.text(bild, Vector2(0, 50 if viele else 74), s["name"] + (" (Chef)" if nr == r["chef"] else ""), 26, Color("ffe45c") if nr == ich else Color.WHITE, 240)
 			if s["siege"] > 0:
 				Maler.text(bild, Vector2(0, 74 if viele else 102), "%d gewonnen" % s["siege"], 19, Color("9dff8a"), 240))
+		var figur := Control.new()   # kommt aus dem Kino, das spart Kraft (siehe kino.gd)
+		figur.position = bild.position
+		figur.material = Kino.klebstoff()
+		figur.set_meta("lebt", true)
+		figur.draw.connect(func(): kino.zeige(figur, i, Vector2.ZERO, 1.05 if viele else 1.5))
+		kino.setze(i, func(c, o, teil): Maler.gast(c, o, 1.0, s["farbe"], {"zeit": uhr + i, "handy": fmod(uhr + i * 1.3, 7.0) - 5.0, "blick": sin(uhr + i), "teil": teil}))
+		inhalt.add_child(figur)
 		inhalt.add_child(bild)
 
 	if r["phase"] == "spiel":

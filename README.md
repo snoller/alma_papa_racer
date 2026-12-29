@@ -148,10 +148,11 @@ Drei Gänge, eine Regel. Spielen: https://totenreich.no-net.de/spiele/tisch/ (Ha
 - **Handy halten** gibt immer mehr Punkte, aber das Gesicht leuchtet immer blauer. Sicher sind die Punkte erst beim Weglegen.
 - **Erwischen**: jemanden antippen, der heimlich spickt. Falscher Verdacht kostet Punkte. Oma guckt auch herum, sagt aber vorher „Hm?“.
 - **Ausnahme!**: Ausrede schreiben, der Familienrat stimmt ab. Genehmigt = Pluspunkte, 12 Sekunden offizielle Handyzeit
-  und ein Platz auf der Regeltafel. „Für alle“ bringt weniger Punkte, aber leichter ein Ja.
+  und ein Platz auf der Regeltafel. Sitzt noch ein anderer Mensch am Tisch, entscheiden nur die Menschen. „Für alle“ bringt weniger Punkte, aber leichter ein Ja.
 - Stromausfall: Im Dunkeln sieht man jedes Handy leuchten.
 
-Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und ihre Ausreden), `ansicht.gd` (Ideen für Ausnahmen).
+Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und ihre Ausreden), `ansicht.gd` (Ideen für Ausnahmen),
+`maler.gd` (Figuren, `LOOKS` = Frisuren und Kleidung), `kino.gd` (zeichnet Figuren auf Vorrat, damit es auf dem Handy flüssig bleibt).
 Server: Port 9085, `wss://…/netz/tisch`.
 
 ## Browser-Version

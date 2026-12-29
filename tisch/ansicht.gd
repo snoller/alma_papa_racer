@@ -4,6 +4,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Kino := preload("res://kino.gd")
 const Partie := preload("res://partie.gd")
 
 # ================================================================
@@ -58,6 +59,10 @@ var schreibt := false
 var entwurf := ""              # angefangene Ausrede (falls der Familienrat dazwischenkommt)
 var video := 0
 
+var welt: Node2D
+var ebenen := {}               # siehe _baue_welt()
+var kino                       # malt die Figuren, siehe kino.gd (die letzte Nummer ist Oma)
+var hud_figuren: Control
 var hud: Control
 var knoepfe: Control
 var antrag_knopf: Button
@@ -71,12 +76,18 @@ func _ready() -> void:
 	gang_dauer = d["gang_dauer"]
 	for g in gaeste:
 		werte.append({"punkte": 0, "teller": 0.0, "geschafft": 0, "handy": -1.0, "korb": 0.0, "erlaubt": 0.0, "isst": 0.0})
+	_baue_welt()
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
 	hud = Control.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.draw.connect(_male_hud)
 	ebene.add_child(hud)
+	hud_figuren = Control.new()
+	hud_figuren.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_figuren.material = Kino.klebstoff()
+	hud_figuren.draw.connect(_male_hud_figuren)
+	ebene.add_child(hud_figuren)
 	knoepfe = Control.new()
 	knoepfe.size = Vector2(1280, 720)
 	knoepfe.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -159,7 +170,7 @@ func _nachricht(art: String, d: Dictionary) -> void:
 				_sage_an("%s verdächtigt dich!" % gaeste[d["wer"]]["name"], Color.WHITE)
 		"antrag":
 			_handy(false)
-			antrag = {"platz": d["platz"], "text": d["text"], "alle": d["alle"], "uhr": d["zeit"], "gestimmt": {}, "urteil": {}}
+			antrag = {"platz": d["platz"], "text": d["text"], "alle": d["alle"], "uhr": d["zeit"], "waehler": d["waehler"], "gestimmt": {}, "urteil": {}}
 			Spiel.ton("gong")
 			_rat_knoepfe()
 		"gestimmt":
@@ -201,6 +212,8 @@ func _nachricht(art: String, d: Dictionary) -> void:
 			tabelle = d["tabelle"]
 			regeln = d["regeln"]
 			tabelle_uhr = 0.0
+			for i in tabelle.size():
+				kino.setze(i, func(c, o, teil): Maler.gast(c, o, 1.0, tabelle[i]["farbe"], {"zeit": bild_uhr + i, "jubel": i == 0, "handy": -1.0, "teil": teil}))
 			Spiel.ton("gong")
 			get_tree().create_timer(4.5).timeout.connect(_ergebnis_knoepfe)
 
@@ -417,7 +430,11 @@ func _process(delta: float) -> void:
 		antrag_knopf.disabled = kein_antrag or uhr < 0.0
 	hud.size = get_viewport_rect().size
 	knoepfe.position = _rand()
-	queue_redraw()
+	welt.position = _rand() + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * wackeln
+	for name in ebenen:
+		if not name in ["raum", "tisch"]:   # die bewegen sich nicht
+			ebenen[name].queue_redraw()
+	hud_figuren.queue_redraw()
 	hud.queue_redraw()
 
 
@@ -456,115 +473,346 @@ func _zaehle_an() -> void:
 # =================================================================
 #  MALEN: ESSZIMMER UND TISCH
 # =================================================================
+# Von hinten nach vorne, jedes ist ein eigener Knoten:
+#   raum (Wand, Möbel) -> hinten (Fenster, Tafel, Lampe) -> koerper (Oma, Gäste mit Stuhl) -> tisch (Decke, Deko)
+#   -> arme (mit Teller) -> vorne (Namen, Kerzen, mein Platz) -> dunkelheit
+# raum und tisch bewegen sich nicht: Sie werden nur einmal auf eine Leinwand gemalt. Die Figuren kommen aus dem Kino.
 
-func _draw() -> void:
-	var g := get_viewport_rect().size
-	var o := _rand() + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * wackeln
-	draw_rect(Rect2(Vector2.ZERO, g), Color("3f8f86"))
-	for i in int(g.x / 60.0) + 2:   # Streifentapete
-		draw_rect(Rect2(i * 60.0, 0, 30, g.y), Color("479a90"))
-	draw_rect(Rect2(0, o.y + 330, g.x, 14), Color("e8dcc0"))
-	draw_rect(Rect2(0, o.y + 344, g.x, g.y), Color("2f6f68"))
-	draw_set_transform(o)
-	_male_regeltafel(Vector2(872, 82))
-	draw_rect(Rect2(110, 60, 210, 130), Color("f4e8d0"))   # Fenster
-	var himmel := Color("ffc98a").lerp(Color("2a2a5a"), clampf((gang + maxf(uhr, 0.0) / gang_dauer) / 3.0, 0.0, 1.0))
-	draw_rect(Rect2(120, 70, 190, 110), himmel)
-	draw_rect(Rect2(211, 70, 8, 110), Color("f4e8d0"))
-	# Lampe über dem Tisch
-	draw_line(Vector2(640, -40), Vector2(640, 20), Maler.DUNKEL, 5)
+const BUEHNE := Rect2(-460, -40, 2200, 800)   # so viel vom Zimmer passt auch auf das breiteste Handy
+
+func _baue_welt() -> void:
+	kino = Kino.new(gaeste.size() + 1)
+	add_child(kino)
+	for i in gaeste.size():
+		kino.setze(i, _male_gast.bind(i))
+	kino.setze(gaeste.size(), _male_oma)
+	welt = Node2D.new()
+	add_child(welt)
+	var fein := clampf(get_window().size.y / 720.0, 1.0, 1.6)
+	for name in ["raum", "hinten", "koerper", "tisch", "arme", "vorne"]:
+		var n := Node2D.new()
+		welt.add_child(n)
+		ebenen[name] = n
+		if name in ["raum", "tisch"]:
+			var malen: Callable = _male_raum if name == "raum" else _male_tisch
+			var bild: SubViewport = Kino.leinwand(self, BUEHNE.size, fein, func(c):
+				c.position = -BUEHNE.position * fein
+				malen.call(c))
+			n.draw.connect(func(): n.draw_texture_rect(bild.get_texture(), BUEHNE, false))
+		else:
+			n.draw.connect(Callable(self, "_male_" + name).bind(n))
+		if name in ["raum", "koerper", "tisch", "arme"]:
+			n.material = Kino.klebstoff()
+	var schatten := Node2D.new()
+	schatten.draw.connect(_male_dunkelheit.bind(schatten))
+	add_child(schatten)
+	ebenen["dunkelheit"] = schatten
+
+
+func _male_raum(c: Node2D) -> void:
+	var l := -700.0   # der Raum ist breiter als jeder Bildschirm
+	var b := 2680.0
+	c.draw_polygon(PackedVector2Array([Vector2(l, -400), Vector2(l + b, -400), Vector2(l + b, 340), Vector2(l, 340)]),
+		PackedColorArray([Color("2f7d78"), Color("2f7d78"), Color("4fa598"), Color("4fa598")]))
+	for i in int(b / 64.0):   # Tapete mit Streifen und kleinen Ranken
+		var x := l + i * 64.0
+		c.draw_rect(Rect2(x, -400, 32, 740), Color(1, 1, 1, 0.045))
+		for k in 7:
+			var m := Vector2(x + 48.0, -90.0 + k * 64.0 + (i % 2) * 32.0)
+			for d in [-1.0, 1.0]:
+				Maler.ovalflaeche(c, m + Vector2(d * 5.0, 0), Vector2(4.6, 2.4), Color(1, 1, 1, 0.16), 0.0, 0.0)
+			c.draw_line(m + Vector2(0, -9), m + Vector2(0, 9), Color(1, 1, 1, 0.14), 1.6)
+	# Holzvertäfelung unten
+	c.draw_rect(Rect2(l, 322, b, 500), Color("7a4a34"))
+	c.draw_rect(Rect2(l, 322, b, 12), Color("c08a60"))
+	c.draw_rect(Rect2(l, 334, b, 5), Color("55301f"))
+	for i in int(b / 130.0):
+		c.draw_rect(Rect2(l + 12 + i * 130, 352, 106, 240), Color("8a583e"))
+		c.draw_rect(Rect2(l + 12 + i * 130, 352, 106, 240), Color("55301f"), false, 3.0)
+	# Schrank mit Geschirr (sieht man auf breiten Handys)
+	for x in [-205.0, 1345.0]:
+		_male_schrank(c, Vector2(x, 340))
+	# Familienfotos
+	for f in [[420, 92, 0, 2], [505, 74, 5, 4], [1090, 146, 8, 6], [1172, 128, 3, 7]]:
+		var r := Rect2(f[0] - 34, f[1] - 30, 68, 62)
+		Maler.weich(c, r.get_center() + Vector2(5, 9), Vector2(52, 48), Color(0, 0, 0, 0.3))
+		c.draw_rect(r.grow(5), Color("8a5a1f"))
+		c.draw_rect(r.grow(3), Color("d8a040"))
+		c.draw_rect(r, Color("f4ead2"))
+		for k in 2:
+			Maler.gast(c, Vector2(f[0] - 13 + k * 26, f[1] + 34), 0.36, f[2 + k], {"zeit": 1.0, "teil": "koerper"})
+		c.draw_rect(Rect2(r.position.x - 5, r.end.y, 78, 5), Color("8a5a1f"))
+	# Vorhänge am Fenster (das Fenster selbst malt _male_hinten, weil es Abend wird)
+	c.draw_line(Vector2(78, 34), Vector2(352, 34), Color("d8a040"), 7.0, true)
+	for x in [78.0, 352.0]:
+		Maler.scheibe(c, Vector2(x, 34), 8, Color("f0c050"))
+	Maler.weich(c, Vector2(640, 90), Vector2(520, 330), Color(1, 0.9, 0.6, 0.3))   # Lampenschein an der Wand
+
+
+func _male_schrank(c: Node2D, o: Vector2) -> void:
+	Maler.weich(c, o + Vector2(10, -120), Vector2(150, 190), Color(0, 0, 0, 0.3))
+	c.draw_rect(Rect2(o + Vector2(-98, -262), Vector2(196, 272)), Color("6a3a22"))
+	c.draw_rect(Rect2(o + Vector2(-88, -250), Vector2(176, 150)), Color("3a1f14"))
+	c.draw_rect(Rect2(o + Vector2(-106, -272), Vector2(212, 16)), Color("8a5232"))
+	for k in 2:
+		c.draw_rect(Rect2(o + Vector2(-88, -178 + k * 74), Vector2(176, 7)), Color("8a5232"))
+		for i in 4:
+			var m := o + Vector2(-64 + i * 43, -200 + k * 74)
+			Maler.ovalflaeche(c, m, Vector2(17, 19), [Color("fdfdff"), Color("bcd8f0")][(i + k) % 2], 1.5)
+			c.draw_arc(m, 11, 0, TAU, 20, Color("5a8fd0"), 1.8, true)
+	for d in [-1.0, 1.0]:
+		c.draw_rect(Rect2(o + Vector2(-46 + d * 44 - 40, -90), Vector2(82, 92)), Color("8a5232"))
+		c.draw_rect(Rect2(o + Vector2(-46 + d * 44 - 40, -90), Vector2(82, 92)), Color("4a2616"), false, 2.5)
+		Maler.scheibe(c, o + Vector2(d * 8, -44), 4.5, Color("f0c050"))
+
+
+func _male_fenster(c: Node2D) -> void:
+	var spaet := clampf((gang + maxf(uhr, 0.0) / gang_dauer) / 3.0, 0.0, 1.0)
+	var oben := Color("7fc4ee").lerp(Color("1b1c4a"), spaet)
+	var unten := Color("ffe0a8").lerp(Color("5a3f7a"), spaet)
+	c.draw_rect(Rect2(108, 50, 214, 146), Color("f4e8d0"))
+	c.draw_polygon(PackedVector2Array([Vector2(118, 60), Vector2(312, 60), Vector2(312, 186), Vector2(118, 186)]), PackedColorArray([oben, oben, unten, unten]))
+	Maler.scheibe(c, Vector2(268, 88 + 70 * minf(spaet * 1.6, 1.0)), 15, Color(Color("fff0a0"), 1.0 - spaet))
+	if spaet > 0.45:   # Mond und Sterne
+		var a := (spaet - 0.45) / 0.55
+		Maler.scheibe(c, Vector2(160, 92), 14, Color(1, 1, 0.85, a))
+		Maler.scheibe(c, Vector2(166, 88), 12, Color(oben, a))
+		for i in 9:
+			Maler.scheibe(c, Vector2(130 + (i * 53) % 172, 70 + (i * 29) % 70), 1.4 + 0.7 * sin(bild_uhr * 3.0 + i), Color(1, 1, 0.9, a))
+	for i in 3:   # Hügel
+		Maler.oval(c, Vector2(150 + i * 66, 192), Vector2(52, 26 + i * 5), Color("5a9a4a").lerp(Color("1f2f4a"), spaet).darkened(i * 0.08))
+	c.draw_rect(Rect2(108, 184, 214, 14), Color("fff6e4"))
+	c.draw_rect(Rect2(211, 58, 8, 128), Color("f4e8d0"))
+	c.draw_rect(Rect2(116, 118, 198, 6), Color("f4e8d0"))
+	for d in [-1.0, 1.0]:   # Vorhänge
+		var x: float = 215.0 + d * 112.0
+		var p := PackedVector2Array([Vector2(x + d * 24, 36), Vector2(x - d * 42, 36), Vector2(x - d * 28, 90), Vector2(x - d * 4, 142), Vector2(x - d * 14, 206), Vector2(x + d * 26, 206)])
+		Maler.form(c, p, Color("d8503f"), 2.0, 0.12)
+		for i in 3:
+			c.draw_line(Vector2(x + d * (14 - i * 14), 40), Vector2(x + d * (16 - i * 7), 200), Color(0.4, 0.08, 0.08, 0.35), 3.0, true)
+		c.draw_line(Vector2(x - d * 5, 142), Vector2(x + d * 25, 136), Color("f0c050"), 6.0, true)
+
+
+func _male_hinten(c: Node2D) -> void:
+	_male_fenster(c)
+	_male_regeltafel(c, Vector2(872, 82))
+	# Lampe über dem Tisch, sie schwingt ein bisschen
+	var schwing := sin(bild_uhr * 0.9) * 0.03 + (sin(bild_uhr * 24.0) * 0.05 if dunkel > 8.0 else 0.0)
+	var haken := Vector2(640, -60)
+	var la := haken + Vector2(0, 92).rotated(schwing)
+	c.draw_line(haken, la, Color("3a2a22"), 4.0, true)
 	if dunkel <= 0.0:
-		draw_circle(Vector2(640, 46), 60, Color(1, 0.95, 0.7, 0.22))
-	draw_colored_polygon(PackedVector2Array([Vector2(610, 18), Vector2(670, 18), Vector2(705, 50), Vector2(575, 50)]), Color("e8503a"))
+		Maler.weich(c, la + Vector2(0, 26), Vector2(190, 120), Color(1, 0.93, 0.65, 0.55))
+	Maler.flaeche(c, la, 1.0, [Vector2(-14, -16), Vector2(14, -16), Vector2(36, 6), Vector2(62, 24), Vector2(0, 30), Vector2(-62, 24), Vector2(-36, 6)], Color("e8503a"), 2.4)
+	Maler.ovalflaeche(c, la + Vector2(0, 26), Vector2(58, 7), Color("fff2b8") if dunkel <= 0.0 else Color("4a4048"), 0.0, 0.0)
 
-	# Oma und die Gäste
+
+# Das malt das Kino: Stuhl und Körper kommen hinter den Tisch, Teller und Arme davor
+func _male_gast(c: Node2D, o: Vector2, teil: String, i: int) -> void:
+	if i == platz:
+		return
+	if teil == "koerper":
+		_male_stuhl(c, o, 1.08)
+	elif antrag.is_empty():   # im Familienrat ohne Teller
+		var w: Dictionary = werte[i]
+		Maler.teller(c, o + Vector2(0, 43), 0.74, gang, 1.0 - w["teller"] / 100.0 if w["geschafft"] < regel.portionen else 0.0, bild_uhr + i)
+	Maler.gast(c, o, 1.0, gaeste[i]["farbe"], _aussehen(i, teil))
+
+
+func _male_oma(c: Node2D, o: Vector2, teil: String) -> void:
+	if teil == "koerper":
+		_male_stuhl(c, o, 1.25)
+	else:
+		Maler.teller(c, o + Vector2(0, 42), 0.72, gang, 0.6, bild_uhr)
+		Maler.glas(c, o + Vector2(62, 46), 0.8)
+	if oma_phase != 3:   # sonst ist sie gerade kurz weg, nur der Stuhl ist da
+		Maler.oma(c, o, 1.0, oma_phase, oma_blick, bild_uhr, teil)
+
+
+func _male_koerper(c: Node2D) -> void:
+	kino.zeige(c, gaeste.size(), _oma_ort(), 1.0, "koerper")
+	for i in gaeste.size():
+		if i != platz:
+			kino.zeige(c, i, _ort(i), 0.92, "koerper")
+
+
+func _male_arme(c: Node2D) -> void:
+	for i in gaeste.size():
+		if i != platz:
+			kino.zeige(c, i, _ort(i), 0.92, "arme")
+	kino.zeige(c, gaeste.size(), _oma_ort(), 1.0, "arme")
+
+
+func _male_stuhl(c: Node2D, o: Vector2, s: float) -> void:
+	for d in [-1.0, 1.0]:
+		c.draw_line(o + Vector2(d * 39, 10) * s, o + Vector2(d * 36, -62) * s, Color("4a2616"), 9.0 * s, true)
+		c.draw_line(o + Vector2(d * 39, 10) * s, o + Vector2(d * 36, -62) * s, Color("9a6038"), 5.5 * s, true)
+	Maler.flaeche(c, o + Vector2(0, -56) * s, s, [Vector2(-42, -4), Vector2(0, -16), Vector2(42, -4), Vector2(38, 10), Vector2(0, 2), Vector2(-38, 10)], Color("a86a3e"), 2.0 * s)
+
+
+# Wie ein Gast gerade aussieht (siehe Maler.gast)
+func _aussehen(i: int, teil: String) -> Dictionary:
+	var w: Dictionary = werte[i]
+	return {"zeit": bild_uhr + i * 1.7, "handy": w["handy"], "erlaubt": w["erlaubt"] > 0.0, "isst": w["isst"] > 0.0, "tisch": true, "teil": teil,
+		"traurig": w["korb"] > 0.0, "blick": sin(bild_uhr * 0.6 + i * 2.0) * 0.8, "dunkel": dunkel > 0.0, "essen": Maler.ESSEN_FARBEN[mini(gang, 2)]}
+
+
+func _male_tisch(c: Node2D) -> void:
+	Maler.weich(c, TISCH + Vector2(0, 40), TISCH_R * 1.12, Color(0.12, 0.05, 0.05, 0.55))
+	Maler.ovalflaeche(c, TISCH + Vector2(0, 16), TISCH_R, Color("a89ab4"), 0.0)
+	Maler.ovalflaeche(c, TISCH, TISCH_R, Color("fbf6ec"), 2.0, 0.035)
+	# Karierte Bordüre, die dem Tischrand folgt
+	for ring in 2:
+		for i in 96:
+			if (i + ring) % 2:
+				continue
+			var a := TAU * i / 96.0
+			var e := TAU * (i + 1) / 96.0
+			var r1 := TISCH_R - Vector2(16 + ring * 17, 9 + ring * 10)
+			var r2 := TISCH_R - Vector2(33 + ring * 17, 19 + ring * 10)
+			c.draw_colored_polygon(PackedVector2Array([TISCH + Vector2(cos(a), sin(a)) * r1, TISCH + Vector2(cos(e), sin(e)) * r1,
+				TISCH + Vector2(cos(e), sin(e)) * r2, TISCH + Vector2(cos(a), sin(a)) * r2]), Color(0.86, 0.26, 0.2, 0.72))
+	Maler.weich(c, Vector2(640, 420), Vector2(520, 170), Color(1, 0.95, 0.75, 0.6))   # Lampenlicht auf der Decke
+	_male_brotkorb(c, Vector2(475, 432))
+	# Kerzen und Wasserkrug
+	var k := Vector2(800, 424)
+	Maler.weich(c, k + Vector2(4, 6), Vector2(36, 13), Color(0.25, 0.15, 0.3, 0.4))
+	Maler.flaeche(c, k, 1.0, [Vector2(-13, -52), Vector2(13, -52), Vector2(12, -40), Vector2(22, -14), Vector2(18, 4), Vector2(-18, 4), Vector2(-22, -14), Vector2(-12, -40)], Color("7fb8e8"), 2.2, 0.25)
+	c.draw_arc(k + Vector2(22, -26), 12, -PI / 2.0, PI / 2.0, 12, Color("4a80b8"), 5.0, true)
+	c.draw_line(k + Vector2(-11, -34), k + Vector2(-13, -8), Color(1, 1, 1, 0.7), 4.0, true)
+
+
+func _male_brotkorb(c: Node2D, o: Vector2) -> void:
+	Maler.weich(c, o + Vector2(4, 9), Vector2(62, 17), Color(0.25, 0.15, 0.3, 0.42))
+	for i in 3:
+		var m := o + Vector2(-22 + i * 22, -15 - (6 if i == 1 else 0))
+		Maler.flaeche(c, m, 1.0, [Vector2(-19, 3), Vector2(-12, -9), Vector2(0, -12), Vector2(12, -9), Vector2(19, 3), Vector2(0, 9)], Color("d8924a"), 2.0, 0.24)
+		for d in [-7.0, 0.0, 7.0]:
+			c.draw_line(m + Vector2(d - 3, -5), m + Vector2(d + 3, 0), Color("f8d8a0"), 2.6, true)
+	_male_geflecht(c, o, 46.0)
+
+
+# Korb aus Weidenruten
+func _male_geflecht(c: Node2D, o: Vector2, b: float) -> void:
+	Maler.flaeche(c, o, 1.0, [Vector2(-b, -9), Vector2(b, -9), Vector2(b * 0.82, 13), Vector2(0, 17), Vector2(-b * 0.82, 13)], Color("b87a42"), 2.2)
+	for r in 3:
+		for i in int(b / 5.5):
+			var x := -b * 0.86 + i * 10.6 + (r % 2) * 5.0
+			if absf(x) < b * (0.86 - r * 0.05):
+				c.draw_arc(o + Vector2(x, -2 + r * 6.5), 5.0, PI, TAU, 6, Color("e0a868") if (i + r) % 2 else Color("8a5628"), 2.4, true)
+	c.draw_line(o + Vector2(-b, -9), o + Vector2(b, -9), Color("e0a868"), 4.0, true)
+
+
+func _male_vorne(c: Node2D) -> void:
 	var om := _oma_ort()
-	if oma_phase == 3:
-		draw_rect(Rect2(om + Vector2(-44, -140), Vector2(88, 150)), Color("7a4a2a"))   # leerer Stuhl
-		draw_rect(Rect2(om + Vector2(-34, -128), Vector2(68, 60)), Color("a86a3a"))
-	else:
-		if oma_phase == 2 and oma_wen >= 0:   # strenger Blick als Lichtkegel
-			var von := om - Vector2(0, 86)
-			var nach := _oder_ich(oma_wen) - Vector2(0, 50 if oma_wen != platz else -40)
-			var quer := (nach - von).normalized().orthogonal() * 66.0
-			draw_colored_polygon(PackedVector2Array([von, nach + quer, nach - quer]), Color(1, 0.25, 0.2, 0.28))
-		Maler.oma(self, om, 1.0, oma_phase, oma_blick, bild_uhr)
-		if oma_phase == 1:
-			Maler.text(self, om - Vector2(0, 150), "Hm?", 34, Color("ffe45c"), 200)
 	for i in gaeste.size():
 		if i == platz:
 			continue
-		var w: Dictionary = werte[i]
 		var p := _ort(i)
-		Maler.gast(self, p, 0.92, gaeste[i]["farbe"], {"zeit": bild_uhr + i * 1.7, "handy": w["handy"], "erlaubt": w["erlaubt"] > 0.0, "isst": w["isst"] > 0.0,
-			"traurig": w["korb"] > 0.0, "blick": sin(bild_uhr * 0.6 + i * 2.0) * 0.8, "dunkel": dunkel > 0.0})
-	# Tisch
-	Maler.oval(self, TISCH + Vector2(0, 14), TISCH_R, Color("b9b2c8"))
-	Maler.oval(self, TISCH, TISCH_R, Color("fbf7ef"))
-	for i in 40:   # Karomuster am Rand der Tischdecke
-		var a := PI + i * PI / 39.0
-		draw_circle(TISCH + Vector2(cos(a) * (TISCH_R.x - 12), sin(a) * (TISCH_R.y - 8)), 5, Color("e8503a"))
-	Maler.teller(self, om + Vector2(0, 40), 0.72, gang, 0.5)
-	for i in gaeste.size():
-		if i == platz:
-			continue
-		var w: Dictionary = werte[i]
-		var p := _ort(i)
-		Maler.teller(self, p + Vector2(0, 38), 0.72, gang, 1.0 - w["teller"] / 100.0 if w["geschafft"] < regel.portionen else 0.0)
-		Maler.text(self, p + Vector2(0, 82), gaeste[i]["name"], 20, Color.WHITE, 170)
-		Maler.text(self, p + Vector2(0, 104), str(w["punkte"]), 18, Color("ffe45c"), 100)
-		if w["erlaubt"] > 0.0:
-			Maler.text(self, p - Vector2(0, 118), "erlaubt", 20, Color("9dff8a"), 120)
-	_male_korb(Vector2(640, 392))
-	# Mein Teller, ganz groß
+		Maler.text(c, p + Vector2(0, 84), gaeste[i]["name"], 20, Color.WHITE, 170)
+		Maler.text(c, p + Vector2(0, 106), str(werte[i]["punkte"]), 18, Color("ffe45c"), 100)
+		if werte[i]["erlaubt"] > 0.0:
+			Maler.text(c, p - Vector2(0, 122), "erlaubt", 20, Color("9dff8a"), 120)
+	if oma_phase == 2 and oma_wen >= 0:   # strenger Blick als Lichtkegel
+		var von := om - Vector2(0, 88)
+		var nach := _oder_ich(oma_wen) - Vector2(0, 50 if oma_wen != platz else -40)
+		var quer := (nach - von).normalized().orthogonal() * 66.0
+		c.draw_polygon(PackedVector2Array([von, nach + quer, nach - quer]), PackedColorArray([Color(1, 0.3, 0.2, 0.5), Color(1, 0.2, 0.15, 0.12), Color(1, 0.2, 0.15, 0.12)]))
+	if oma_phase == 1:
+		Maler.text(c, om - Vector2(0, 158), "Hm?", 36, Color("ffe45c"), 200)
+	_male_kerze(c, Vector2(562, 428))
+	_male_kerze(c, Vector2(718, 428))
+	_male_korb(c, Vector2(640, 424))
+	_male_meinen_platz(c)
+
+
+func _male_kerze(c: Node2D, o: Vector2) -> void:
+	Maler.weich(c, o + Vector2(3, 4), Vector2(22, 8), Color(0.25, 0.15, 0.3, 0.4))
+	Maler.ovalflaeche(c, o, Vector2(13, 5), Color("d8a040"), 1.6)
+	c.draw_rect(Rect2(o + Vector2(-4.5, -36), Vector2(9, 36)), Color("fff6e4"))
+	c.draw_rect(Rect2(o + Vector2(1.5, -36), Vector2(3, 36)), Color("e4d4bc"))
+	var f := o + Vector2(sin(bild_uhr * 7.0 + o.x) * 1.4, -46)
+	Maler.weich(c, f, Vector2(34, 34), Color(1, 0.75, 0.3, 0.4 + 0.08 * sin(bild_uhr * 11.0 + o.x)))
+	Maler.flaeche(c, f, 1.0, [Vector2(0, -12), Vector2(5, 1), Vector2(0, 8), Vector2(-5, 1)], Color("ffa52f"), 0.0)
+	Maler.scheibe(c, f + Vector2(0, 3), 2.6, Color("fff6c8"))
+
+
+# Mein eigener Teller, ganz groß, und meine Hand mit dem Löffel
+func _male_meinen_platz(c: Node2D) -> void:
 	var mein: Dictionary = werte[platz]
-	Maler.teller(self, Vector2(640, 612), 2.35, gang, 1.0 - mein["teller"] / 100.0 if mein["geschafft"] < regel.portionen else 0.0)
-	if happs_druck > 0.0:
-		var weg := sin(happs_druck * PI)
-		draw_line(Vector2(760 - 60 * weg, 600 - 60 * weg), Vector2(850, 740), Color("dfe6ee"), 14)
-		Maler.oval(self, Vector2(752 - 60 * weg, 590 - 60 * weg), Vector2(26, 17), Color("dfe6ee"))
-	else:
-		draw_line(Vector2(850, 560), Vector2(866, 690), Color("cfd6e0"), 12)
-		Maler.oval(self, Vector2(848, 548), Vector2(18, 26), Color("cfd6e0"))
-	draw_set_transform(Vector2.ZERO)
-	if dunkel > 0.0:   # Stromausfall: nur die Handys leuchten
-		draw_rect(Rect2(Vector2.ZERO, g), Color(0.02, 0.02, 0.12, minf(dunkel, 0.8) * 0.95))
-		draw_set_transform(o)
-		for i in gaeste.size():
-			if i != platz and werte[i]["handy"] >= 0.0:
-				for r in 4:
-					draw_circle(_ort(i) - Vector2(0, 55), 60.0 - r * 13.0, Color(0.45, 0.8, 1.0, 0.13))
-		draw_set_transform(Vector2.ZERO)
+	var o := Vector2(640, 612)
+	# Serviette mit Gabel
+	Maler.weich(c, Vector2(440, 560), Vector2(66, 62), Color(0.25, 0.15, 0.3, 0.3))
+	Maler.form(c, PackedVector2Array([Vector2(400, 520), Vector2(462, 512), Vector2(474, 588), Vector2(410, 598)]), Color("e8604a"), 2.0, 0.12)
+	c.draw_polyline(PackedVector2Array([Vector2(406, 527), Vector2(456, 520), Vector2(466, 582), Vector2(416, 590)]), Color(1, 1, 1, 0.5), 2.0, true)
+	c.draw_line(Vector2(434, 596), Vector2(426, 546), Color("7f8ba0"), 8.0, true)
+	c.draw_line(Vector2(434, 596), Vector2(426, 546), Color("e6ecf4"), 5.0, true)
+	for i in 4:
+		c.draw_line(Vector2(416 + i * 6, 546 - i), Vector2(413 + i * 6, 522 - i), Color("7f8ba0"), 5.0, true)
+		c.draw_line(Vector2(416 + i * 6, 546 - i), Vector2(413 + i * 6, 522 - i), Color("e6ecf4"), 2.8, true)
+	c.draw_line(Vector2(414, 545), Vector2(437, 541), Color("d8e0ea"), 7.0, true)
+	Maler.teller(c, o, 2.35, gang, 1.0 - mein["teller"] / 100.0 if mein["geschafft"] < regel.portionen else 0.0, bild_uhr)
+	Maler.glas(c, Vector2(838, 552), 2.0)
+	var sorte := posmod(gaeste[platz]["farbe"], 10)
+	var haut: Color = Maler.HAUT[sorte]
+	var eintauchen := sin(clampf(happs_druck, 0.0, 1.0) * PI)
+	var h := Vector2(868 - 92 * eintauchen, 668 - 34 * eintauchen)
+	if haelt_handy:   # die Hand ist gerade unterm Tisch
+		Maler.loeffel(c, Vector2(852, 660), Vector2(806, 600), 2.3)
+		return
+	Maler.arm(c, Vector2(1010, 860), h, 2.6, Maler.FARBEN[sorte], haut, 1.0, 0.55)
+	Maler.loeffel(c, h, h + Vector2(-62, -46 + 22 * eintauchen), 2.4, Maler.ESSEN_FARBEN[mini(gang, 2)] if eintauchen > 0.4 else Color.TRANSPARENT)
+	Maler.hand(c, h, Vector2(-0.8, -0.6), 2.6, haut, "faust")
+
+
+func _male_dunkelheit(c: Node2D) -> void:
+	var g := get_viewport_rect().size
+	var o := welt.position
+	# Die Ecken sind immer etwas dunkler, das macht es gemütlich
+	for ecke in [Vector2.ZERO, Vector2(g.x, 0)]:
+		Maler.weich(c, ecke, Vector2(g.x * 0.42, g.y * 0.7), Color(0.08, 0.02, 0.12, 0.5))
+	if dunkel <= 0.0:
+		return
+	# Stromausfall: nur die Handys und die Kerzen leuchten
+	c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.02, 0.02, 0.12, minf(dunkel, 0.8) * 0.95))
+	for x in [562.0, 718.0]:
+		Maler.weich(c, o + Vector2(x, 382), Vector2(110, 90), Color(1, 0.65, 0.25, 0.34 + 0.05 * sin(bild_uhr * 9.0 + x)))
+	for i in gaeste.size():
+		if i != platz and werte[i]["handy"] >= 0.0:
+			Maler.weich(c, o + _ort(i) - Vector2(0, 55), Vector2(92, 92), Color(0.45, 0.82, 1.0, 0.85))
 
 
 # Das Handy-Körbchen in der Tischmitte
-func _male_korb(o: Vector2) -> void:
+func _male_korb(c: Node2D, o: Vector2) -> void:
 	var drin := 0
 	for w in werte:
 		if w["korb"] > 0.0:
 			drin += 1
+	Maler.weich(c, o + Vector2(4, 10), Vector2(80, 19), Color(0.25, 0.15, 0.3, 0.42))
 	for i in drin:
-		Maler.handybild(self, o + Vector2((i - (drin - 1) / 2.0) * 22.0, -20), 0.62)
-	Maler.oval(self, o + Vector2(0, 8), Vector2(62, 20), Color("a86a3a"))
-	draw_rect(Rect2(o + Vector2(-60, -8), Vector2(120, 18)), Color("c98c4a"))
-	for i in 9:
-		draw_line(o + Vector2(-54 + i * 13.5, -8), o + Vector2(-48 + i * 12.0, 22), Color("8a5a2a"), 3)
+		Maler.handybild(c, o + Vector2((i - (drin - 1) / 2.0) * 22.0, -22), 0.62)
+	_male_geflecht(c, o, 60.0)
 	if drin == 0:
-		Maler.text(self, o + Vector2(0, 8), "Handys", 17, Color("fff4e0"), 120)
+		Maler.text(c, o + Vector2(0, 9), "Handys", 18, Color("fff4e0"), 120)
 
 
-func _male_regeltafel(o: Vector2) -> void:
-	draw_rect(Rect2(o + Vector2(-152, -44), Vector2(304, 176)), Color("8a5a2a"))
-	draw_rect(Rect2(o + Vector2(-144, -36), Vector2(288, 160)), Color("2c4a3c"))
+func _male_regeltafel(c: Node2D, o: Vector2) -> void:
+	Maler.weich(c, o + Vector2(6, 54), Vector2(200, 124), Color(0, 0, 0, 0.32))
+	c.draw_rect(Rect2(o + Vector2(-154, -46), Vector2(308, 180)), Color("6a3a1f"))
+	c.draw_rect(Rect2(o + Vector2(-151, -43), Vector2(302, 174)), Color("b87a42"))
+	c.draw_polygon(PackedVector2Array([o + Vector2(-144, -36), o + Vector2(144, -36), o + Vector2(144, 124), o + Vector2(-144, 124)]),
+		PackedColorArray([Color("3a6450"), Color("2c4a3c"), Color("243e32"), Color("2f5242")]))
+	Maler.weich(c, o + Vector2(-40, 60), Vector2(120, 40), Color(1, 1, 1, 0.07))   # weggewischte Kreide
+	c.draw_line(o + Vector2(60, 128), o + Vector2(92, 128), Color.WHITE, 5.0, true)
 	var schrift := ThemeDB.fallback_font
-	draw_string(schrift, o + Vector2(-144, -10), "KEIN HANDY BEI TISCH!", HORIZONTAL_ALIGNMENT_CENTER, 288, 21, Color("ffd0c0"))
+	c.draw_string(schrift, o + Vector2(-144, -10), "KEIN HANDY BEI TISCH!", HORIZONTAL_ALIGNMENT_CENTER, 288, 21, Color("ffd0c0"))
 	if regeln.is_empty():
-		draw_string(schrift, o + Vector2(-144, 26), "Ausnahmen: keine.", HORIZONTAL_ALIGNMENT_CENTER, 288, 18, Color(1, 1, 1, 0.8))
+		c.draw_string(schrift, o + Vector2(-144, 26), "Ausnahmen: keine.", HORIZONTAL_ALIGNMENT_CENTER, 288, 18, Color(1, 1, 1, 0.8))
 	else:
-		draw_string(schrift, o + Vector2(-144, 16), "Außer:", HORIZONTAL_ALIGNMENT_CENTER, 288, 18, Color("ffe45c"))
+		c.draw_string(schrift, o + Vector2(-144, 16), "Außer:", HORIZONTAL_ALIGNMENT_CENTER, 288, 18, Color("ffe45c"))
 		var letzte: Array = regeln.slice(-2)
 		for i in letzte.size():
-			draw_multiline_string(schrift, o + Vector2(-134, 38 + i * 42), letzte[i], HORIZONTAL_ALIGNMENT_LEFT, 270, 16, 2, Color.WHITE)
+			c.draw_multiline_string(schrift, o + Vector2(-134, 38 + i * 42), letzte[i], HORIZONTAL_ALIGNMENT_LEFT, 270, 16, 2, Color.WHITE)
 
 
 # =================================================================
@@ -709,7 +957,7 @@ func _male_familienrat(g: Vector2, o: Vector2) -> void:
 	hud.draw_multiline_string(schrift, o + Vector2(330, 218), "„" + antrag["text"] + "“", HORIZONTAL_ALIGNMENT_CENTER, 800, 42 if antrag["text"].length() < 44 else 32, 3, Maler.DUNKEL)
 	var u: Dictionary = antrag["urteil"]
 	if u.is_empty():
-		Maler.text(hud, Vector2(g.x / 2.0, 392), "%d von %d haben abgestimmt  (%d s)" % [antrag["gestimmt"].size(), gaeste.size() - 1, maxi(int(ceil(antrag["uhr"])), 0)], 28, Color.WHITE, g.x)
+		Maler.text(hud, Vector2(g.x / 2.0, 392), "%d von %d haben abgestimmt  (%d s)" % [antrag["gestimmt"].size(), antrag["waehler"], maxi(int(ceil(antrag["uhr"])), 0)], 28, Color.WHITE, g.x)
 		if antrag["platz"] == platz:
 			Maler.text(hud, Vector2(g.x / 2.0, 540), "Überzeuge die anderen!", 46, Color("9dff8a"), g.x)
 		elif antrag["gestimmt"].has(platz):
@@ -718,14 +966,32 @@ func _male_familienrat(g: Vector2, o: Vector2) -> void:
 	# Urteil: wer hat wie gestimmt?
 	var i := 0
 	for p in u["stimmen"]:
-		var m := o + Vector2(640 + (i - (u["stimmen"].size() - 1) / 2.0) * 120.0, 470)
+		var m := o + Vector2(640 + (i - (u["stimmen"].size() - 1) / 2.0) * minf(120.0, 1100.0 / u["stimmen"].size()), 470)
 		var ja: bool = u["stimmen"][p]
-		Maler.gast(hud, m, 0.6, gaeste[p]["farbe"], {"zeit": bild_uhr + i, "handy": -1.0})
+		if p == platz:
+			Maler.gast(hud, m - Vector2(0, 8), 0.62, gaeste[p]["farbe"], {"zeit": bild_uhr, "handy": -1.0})
 		Maler.text(hud, m + Vector2(0, 44), "Ja" if ja else "Nein", 27, Color("9dff8a") if ja else Color("ff8a7a"), 110)
 		i += 1
 	Maler.text(hud, Vector2(g.x / 2.0, 600), "GENEHMIGT!  +%d" % u["plus"] if u["genehmigt"] else "ABGELEHNT!", 76, Color("9dff8a") if u["genehmigt"] else Color("ff7a6a"), g.x)
 	var folge := ("Alle dürfen jetzt %d Sekunden ans Handy!" % regel.erlaubt_zeit if u["alle"] else "%s darf jetzt %d Sekunden ans Handy." % [wer["name"], regel.erlaubt_zeit]) if u["genehmigt"] else "Oma sagt: „Papperlapapp!“"
 	Maler.text(hud, Vector2(g.x / 2.0, 652), folge, 32, Color.WHITE, g.x)
+
+
+# Die kleinen Figuren auf Abstimmung und Ergebnis (über dem hud, aus dem Kino)
+func _male_hud_figuren() -> void:
+	var g := hud.size
+	if not tabelle.is_empty():
+		var hoch := minf(78.0, 500.0 / tabelle.size())
+		for i in tabelle.size():
+			var da := clampf(tabelle_uhr * 3.0 - (tabelle.size() - 1 - i) * 0.5, 0.0, 1.0)
+			if da > 0.0:
+				kino.zeige(hud_figuren, i, Vector2(g.x / 2.0 - 522.0 - (1.0 - da) * 700.0, 92.0 + (i + 1) * hoch - 22.0), hoch / 170.0)
+	elif not antrag.is_empty() and not antrag["urteil"].is_empty():
+		var stimmen: Array = antrag["urteil"]["stimmen"].keys()
+		for i in stimmen.size():
+			if stimmen[i] == platz:   # mich selbst malt das Kino am Tisch nicht mit
+				continue
+			kino.zeige(hud_figuren, stimmen[i], _rand() + Vector2(640 + (i - (stimmen.size() - 1) / 2.0) * minf(120.0, 1100.0 / stimmen.size()), 462), 0.62)
 
 
 func _male_ergebnis(g: Vector2) -> void:
@@ -748,7 +1014,6 @@ func _male_ergebnis(g: Vector2) -> void:
 		hud.draw_style_box(UI.kasten(Color(Maler.FARBEN[posmod(t["farbe"], 10)].darkened(0.35), 0.95), 16, Color("ffe45c") if meins else Color(1, 1, 1, 0.3), 4 if meins else 2), Rect2(x, y, breit, hoch - 6))
 		var m := y + hoch / 2.0
 		Maler.text(hud, Vector2(x + 16, m + 7), "%d." % (i + 1), 28)
-		Maler.gast(hud, Vector2(x + 88, y + hoch - 10), hoch / 150.0, t["farbe"], {"zeit": bild_uhr + i, "jubel": i == 0, "handy": -1.0})
 		var preise: String = ", ".join(t["preise"])
 		Maler.text(hud, Vector2(x + 130, m + (7 if preise.is_empty() else -2)), t["name"], 27)
 		if not preise.is_empty():
