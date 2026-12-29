@@ -7,6 +7,7 @@ const UI := preload("res://ui.gd")
 const StreckeSkript := preload("res://strecke.gd")
 const KoerperSkript := preload("res://koerper.gd")
 const BotSkript := preload("res://bot.gd")
+const Kino := preload("res://kino.gd")   # hier nur für die Leinwände
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
@@ -33,6 +34,7 @@ var ich_dabei := true
 
 var welt: Node2D             # wird mit der Kamera verschoben
 var ebene_hinten: Node2D
+var hintergrund := {}        # die Küche im Hintergrund, siehe _baue_hintergrund()
 var ebene_vorne: Node2D
 var hud: Control
 var kamera := Vector2(0, 360)
@@ -90,6 +92,7 @@ func _ready() -> void:
 		dunkel.fill_from = Vector2(0.5, 0.5)
 		dunkel.fill_to = Vector2(1.0, 0.5)
 
+	_baue_hintergrund()
 	welt = Node2D.new()
 	add_child(welt)
 	ebene_hinten = Node2D.new()
@@ -633,7 +636,9 @@ func _process(delta: float) -> void:
 		tabelle_uhr += delta
 	hud.size = get_viewport_rect().size
 	knoepfe.position = (hud.size - Vector2(1280, 720)) / 2.0
-	queue_redraw()
+	hintergrund["wand"].queue_redraw()
+	hintergrund["motive"].queue_redraw()
+	hintergrund["dunst"].queue_redraw()
 	ebene_hinten.queue_redraw()
 	ebene_vorne.queue_redraw()
 	hud.queue_redraw()
@@ -770,61 +775,201 @@ func _bewege_teilchen(delta: float) -> void:
 #  MALEN: DIE KÜCHE
 # =================================================================
 
-func _draw() -> void:   # Hintergrund: Kacheln, Fenster und Regale (bewegen sich langsamer als vorne)
+# Die Wand hinten bewegt sich langsamer als vorne, das gibt Tiefe. Alles, was sich nicht verändert, liegt
+# als fertiges Bild auf einer Leinwand (siehe kino.gd).
+#   wand (Farbverlauf und Kacheln) -> motive (Fenster, Regal, Pfannen) -> reihe (Töpfe und Flaschen weiter vorne)
+const MOTIV := Vector2(560, 470)
+const REIHE := Vector2(1400, 330)
+
+func _baue_hintergrund() -> void:
+	var fein := clampf(get_window().size.y / 720.0, 1.0, 1.5)
+	hintergrund["kacheln"] = Kino.leinwand(self, Vector2(220, 220), 1.0, _male_kacheln)
+	for i in 3:
+		hintergrund[i] = Kino.leinwand(self, MOTIV, fein, _male_motiv.bind(i))
+	hintergrund["reihe_bild"] = Kino.leinwand(self, REIHE, fein, _male_reihe)
+	for name in ["wand", "motive", "dunst"]:
+		var n := Node2D.new()
+		add_child(n)
+		n.draw.connect(Callable(self, "_male_" + name).bind(n))
+		if name == "motive":
+			n.material = Kino.klebstoff()
+			n.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		hintergrund[name] = n
+
+
+func _abend() -> bool:
+	return strecke.motto in ["mond", "nacht"]
+
+
+func _wandfarben() -> Array:
+	return {"mond": [Color("4a3f9c"), Color("a468c4")], "nacht": [Color("4a3f9c"), Color("a468c4")],
+		"turbo": [Color("ffb84f"), Color("ff6a5a")], "butter": [Color("fff0a8"), Color("ffc068")]}.get(strecke.motto, [Color("ffe2b4"), Color("ff9fb8")])
+
+
+func _male_kacheln(c: Node2D) -> void:
+	for x in 2:
+		for y in 2:
+			var o := Vector2(x * 110, y * 110)
+			c.draw_rect(Rect2(o + Vector2(3, 3), Vector2(104, 104)), Color(1, 1, 1, 0.1))
+			c.draw_line(o + Vector2(5, 5), o + Vector2(105, 5), Color(1, 1, 1, 0.3), 2.0)
+			c.draw_line(o + Vector2(5, 5), o + Vector2(5, 105), Color(1, 1, 1, 0.22), 2.0)
+			c.draw_line(o + Vector2(106, 8), o + Vector2(106, 106), Color(0.3, 0.05, 0.2, 0.07), 3.0)
+			c.draw_line(o + Vector2(8, 106), o + Vector2(106, 106), Color(0.3, 0.05, 0.2, 0.07), 3.0)
+	for k in 4:   # Blümchenkachel
+		Maler.scheibe(c, Vector2(55, 55) + Vector2.from_angle(k * TAU / 4.0) * 15.0, 11.0, Color(1, 1, 1, 0.16))
+	Maler.scheibe(c, Vector2(55, 55), 8.0, Color(1, 1, 1, 0.26))
+
+
+func _male_wand(c: Node2D) -> void:
 	var g := get_viewport_rect().size
-	var abend: bool = strecke.motto in ["mond", "nacht"]
-	var farben: Array = {"mond": [Color("5a4fa8"), Color("a86fc0")], "nacht": [Color("5a4fa8"), Color("a86fc0")],
-		"turbo": [Color("ffb84f"), Color("ff6f5a")], "butter": [Color("fff0a8"), Color("ffc86a")]}.get(strecke.motto, [Color("ffd9a8"), Color("ff9fb2")])
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]),
-		PackedColorArray([farben[0], farben[0], farben[1], farben[1]]))
-	var x0 := -fposmod(kamera.x * 0.25, 110.0)
-	for i in int(g.x / 110.0) + 3:
-		draw_line(Vector2(x0 + i * 110.0, 0), Vector2(x0 + i * 110.0, g.y), Color(1, 1, 1, 0.22), 4)
-	var y0 := -fposmod(kamera.y * 0.25, 110.0)
-	for i in int(g.y / 110.0) + 3:
-		draw_line(Vector2(0, y0 + i * 110.0), Vector2(g.x, y0 + i * 110.0), Color(1, 1, 1, 0.22), 4)
-	var weite := 760.0
+	var farben := _wandfarben()
+	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]), PackedColorArray([farben[0], farben[0], farben[1], farben[1]]))
+	Maler.weich(c, Vector2(g.x * 0.5, -40), Vector2(g.x * 0.7, g.y * 0.8), Color(1, 1, 0.9, 0.35 if not _abend() else 0.12))
+
+
+# Ein Schleier in Wandfarbe über allem: So sieht man sofort, was Hintergrund ist und worauf man springen kann
+func _male_dunst(c: Node2D) -> void:
+	var g := get_viewport_rect().size
+	var f := _wandfarben()
+	var a := 0.5 if not _abend() else 0.42
+	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]), PackedColorArray([Color(f[0], a), Color(f[0], a), Color(f[1], a), Color(f[1], a)]))
+
+
+func _male_motive(c: Node2D) -> void:
+	var g := get_viewport_rect().size
+	var weg := Vector2(kamera.x * 0.25, kamera.y * 0.25)
+	c.draw_texture_rect_region(hintergrund["kacheln"].get_texture(), Rect2(Vector2.ZERO, g), Rect2(Vector2(fposmod(weg.x, 220.0), fposmod(weg.y, 220.0)), g))
+	var weite := 820.0
 	var start := int(floor(kamera.x * 0.45 / weite)) - 1
 	for i in range(start, start + int(g.x / weite) + 3):
-		var x := i * weite - kamera.x * 0.45 + 120.0
-		var y := g.y / 2.0 - 60.0 - (kamera.y - 360.0) * 0.45
-		match posmod(i, 3):
-			0:   # Fenster
-				draw_rect(Rect2(x, y - 190, 300, 250), Color("fff6e0"))
-				draw_rect(Rect2(x + 16, y - 174, 268, 218), Color("9fe0ff") if not abend else Color("1d1a4f"))
-				draw_circle(Vector2(x + 205, y - 110), 36, Color("fff2a0"))
-				if abend:   # Mondkrater und Sterne
-					draw_circle(Vector2(x + 195, y - 118), 8, Color("e0cf78"))
-					draw_circle(Vector2(x + 215, y - 98), 6, Color("e0cf78"))
-					for k in 5:
-						draw_circle(Vector2(x + 40 + k * 22, y - 150 + (k * 53) % 130), 3, Color.WHITE)
-				else:
-					draw_circle(Vector2(x + 90, y - 60), 26, Color.WHITE)
-					draw_circle(Vector2(x + 122, y - 68), 34, Color.WHITE)
-				draw_rect(Rect2(x + 144, y - 174, 12, 218), Color("fff6e0"))
-			1:   # Regal mit Einmachgläsern
-				draw_rect(Rect2(x - 30, y + 20, 430, 22), Color("b9714a"))
-				for k in 4:
-					var f: Color = Maler.FARBEN[(i * 3 + k * 2) % 10]
-					draw_rect(Rect2(x + k * 98, y - 74, 74, 94), Color(f.lightened(0.25), 0.85))
-					draw_rect(Rect2(x + k * 98 + 4, y - 92, 66, 20), Color("e0574f") if k % 2 else Color("4f9be0"))
-			2:   # Hängende Kochlöffel und Pfanne
-				draw_line(Vector2(x - 20, y - 180), Vector2(x + 380, y - 180), Color("9a6a55"), 10)
-				for k in 3:
-					var o := Vector2(x + 40 + k * 130, y - 176)
-					var schwing := sin(bild_uhr * 1.4 + k) * 0.05
-					draw_set_transform(o, schwing)
-					draw_line(Vector2.ZERO, Vector2(0, 130), Color("8c5a48"), 9)
+		var o := Vector2(i * weite - kamera.x * 0.45 + 60.0, g.y / 2.0 - 300.0 - (kamera.y - 360.0) * 0.45)
+		c.draw_texture_rect(hintergrund[posmod(i, 3)].get_texture(), Rect2(o, MOTIV), false)
+	var x := -fposmod(kamera.x * 0.68, REIHE.x)
+	while x < g.x:
+		c.draw_texture_rect(hintergrund["reihe_bild"].get_texture(), Rect2(Vector2(x, g.y - REIHE.y + 46.0 - (kamera.y - 360.0) * 0.68), REIHE), false, Color(1, 1, 1, 0.9))
+		x += REIHE.x
+
+
+func _male_motiv(c: Node2D, nr: int) -> void:
+	match nr:
+		0:   # Fenster mit Gardinen und Kräutern
+			var abend := _abend()
+			Maler.weich(c, Vector2(270, 200), Vector2(270, 220), Color(1, 1, 0.85, 0.5) if not abend else Color(0.6, 0.7, 1, 0.35))
+			Maler.kiste(c, Rect2(100, 50, 340, 290), Color("fff8e8"), 3.0)
+			var oben := Color("6fc4f4") if not abend else Color("141238")
+			var unten := Color("dcf4ff") if not abend else Color("4a3f8a")
+			c.draw_polygon(PackedVector2Array([Vector2(118, 68), Vector2(422, 68), Vector2(422, 322), Vector2(118, 322)]), PackedColorArray([oben, oben, unten, unten]))
+			if abend:
+				Maler.weich(c, Vector2(340, 130), Vector2(80, 80), Color(1, 0.95, 0.7, 0.6))
+				Maler.ovalflaeche(c, Vector2(340, 130), Vector2(34, 34), Color("fff4c0"), 0.0)
+				for p in [[-10, -8, 6], [9, 6, 5], [-4, 13, 4]]:
+					Maler.scheibe(c, Vector2(340 + p[0], 130 + p[1]), p[2], Color("e4d28a"))
+				for i in 16:
+					Maler.stern(c, Vector2(130 + (i * 83) % 280, 80 + (i * 47) % 170), 3.0 + i % 3, Color(1, 1, 0.9))
+			else:
+				Maler.weich(c, Vector2(350, 130), Vector2(80, 80), Color(1, 0.95, 0.5, 0.9))
+				Maler.ovalflaeche(c, Vector2(350, 130), Vector2(32, 32), Color("fff0a0"), 0.0)
+				for w in [[170, 160, 1.0], [300, 210, 0.75]]:
+					for k in 4:
+						Maler.weich(c, Vector2(w[0] + k * 22 * w[2], w[1] - (12 if k in [1, 2] else 0)), Vector2(34, 28) * w[2], Color(1, 1, 1, 0.95))
+			for huegel in [[190, 110, 62, Color("8fd070"), Color("2f3a5a")], [360, 120, 72, Color("76bc5a"), Color("26304e")]]:
+				var form := PackedVector2Array()
+				for i in 25:   # nur der Teil, den man durchs Fenster sieht
+					var w := PI + i * PI / 24.0
+					form.append(Vector2(clampf(huegel[0] + cos(w) * huegel[1], 118, 422), 322 + sin(w) * (huegel[2] - 24)))
+				c.draw_colored_polygon(form, huegel[3] if not abend else huegel[4])
+			Maler.kiste(c, Rect2(262, 60, 16, 268), Color("fff8e8"), 2.0)
+			Maler.kiste(c, Rect2(112, 188, 316, 14), Color("fff8e8"), 2.0)
+			Maler.kiste(c, Rect2(84, 326, 372, 24), Color("fffaf0"), 3.0)
+			for d in [-1.0, 1.0]:   # Gardinen
+				var x: float = 270.0 + d * 176.0
+				Maler.flaeche_eckig(c, [Vector2(x + d * 24, 34), Vector2(x - d * 74, 34), Vector2(x - d * 52, 130), Vector2(x - d * 6, 210), Vector2(x - d * 20, 320), Vector2(x + d * 28, 320)], Color("ff7f9a"), 2.6)
+				for i in 4:
+					c.draw_line(Vector2(x + d * (16 - i * 20), 40), Vector2(x + d * (18 - i * 9), 312), Color(0.6, 0.1, 0.25, 0.22), 5.0, true)
+				c.draw_line(Vector2(x - d * 8, 212), Vector2(x + d * 28, 200), Color("ffe45c"), 9.0, true)
+			c.draw_line(Vector2(60, 34), Vector2(480, 34), Color("c98c4a"), 10.0, true)
+			for i in 3:   # Kräutertöpfe
+				var o := Vector2(180 + i * 92, 326)
+				for k in 7:
+					Maler.ovalflaeche(c, o + Vector2(-20 + k * 6.6, -40 - (k * 7) % 15), Vector2(9, 7), Color("5ab84a") if k % 2 else Color("3f9a3a"), 1.4)
+				Maler.flaeche_eckig(c, [o + Vector2(-20, -32), o + Vector2(20, -32), o + Vector2(14, 0), o + Vector2(-14, 0)], Color("d8703c"), 2.2)
+		1:   # Regal mit Einmachgläsern
+			for reihe in 2:
+				var y := 200.0 + reihe * 170.0
+				Maler.weich(c, Vector2(280, y + 26), Vector2(300, 22), Color(0.3, 0.05, 0.15, 0.4))
+				for k in 5 - reihe:
+					var o := Vector2(62 + k * 104 + reihe * 48, y)
+					var f: Color = Maler.FARBEN[(reihe * 4 + k * 3) % 10]
+					Maler.flaeche(c, o + Vector2(0, -48), 1.0, [Vector2(-34, -44), Vector2(34, -44), Vector2(40, -30), Vector2(40, 40), Vector2(30, 48), Vector2(-30, 48), Vector2(-40, 40), Vector2(-40, -30)], Color(f.lightened(0.15), 0.94), 2.8, 0.2)
+					for i in 6:   # Früchte im Glas
+						Maler.ovalflaeche(c, o + Vector2(-22 + (i % 3) * 22, -18 - int(i / 3.0) * 26), Vector2(12, 11), f.darkened(0.1), 1.2)
+					Maler.weich(c, o + Vector2(-24, -52), Vector2(9, 40), Color(1, 1, 1, 0.85))
+					Maler.kiste(c, Rect2(o + Vector2(-36, -112), Vector2(72, 22)), Color("ef6a5a") if k % 2 else Color("5aa8ec"), 2.6)
+					Maler.kiste(c, Rect2(o + Vector2(-22, -50), Vector2(44, 24)), Color("fffaf0"), 1.6)
+					c.draw_line(o + Vector2(-14, -38), o + Vector2(14, -38), Color("8a6a5a"), 2.4, true)
+				Maler.holz(c, Rect2(6, y, 548, 22), Color("c07a4a"))
+				for x in [60.0, 480.0]:
+					Maler.flaeche_eckig(c, [Vector2(x, y + 22), Vector2(x + 18, y + 22), Vector2(x + 4, y + 58), Vector2(x, y + 58)], Color("8a5232"), 2.0)
+		2:   # Stange mit Pfannen und Kellen
+			c.draw_line(Vector2(20, 60), Vector2(540, 60), Color("5a3a4a"), 15.0, true)
+			c.draw_line(Vector2(20, 57), Vector2(540, 57), Color("d8c0c8"), 7.0, true)
+			for x in [20.0, 540.0]:
+				Maler.scheibe(c, Vector2(x, 60), 13, Color("5a3a4a"))
+				Maler.scheibe(c, Vector2(x - 2, 57), 9, Color("e8d8dc"))
+			for k in 4:
+				var o := Vector2(92 + k * 126, 64)
+				c.draw_arc(o + Vector2(0, 6), 9, PI, TAU + 1.2, 10, Color("4a3040"), 5.0, true)
+				if k % 2 == 0:   # Pfanne
+					c.draw_line(o + Vector2(0, 14), o + Vector2(0, 138), Color("3a2636"), 17.0, true)
+					c.draw_line(o + Vector2(-2, 16), o + Vector2(-2, 134), Color("7a5468"), 7.0, true)
+					Maler.ovalflaeche(c, o + Vector2(0, 204), Vector2(66, 66), Color("3f3a55"), 3.4, 0.2)
+					Maler.ovalflaeche(c, o + Vector2(0, 204), Vector2(53, 53), Color("6a6488") if k == 0 else Color("b86a4a"), 2.0, -0.2)
+					Maler.weich(c, o + Vector2(-22, 180), Vector2(22, 18), Color(1, 1, 1, 0.6))
+				else:   # Schöpfkelle und Schneebesen
+					c.draw_line(o + Vector2(0, 14), o + Vector2(0, 170), Color("56617a"), 11.0, true)
+					c.draw_line(o + Vector2(-1.5, 14), o + Vector2(-1.5, 170), Color("dfe6f2"), 5.0, true)
 					if k == 1:
-						draw_circle(Vector2(0, 170), 52, Color("6d5a78"))
-						draw_circle(Vector2(0, 170), 40, Color("857194"))
+						Maler.flaeche(c, o + Vector2(0, 200), 1.0, [Vector2(-40, -26), Vector2(40, -26), Vector2(34, 10), Vector2(0, 30), Vector2(-34, 10)], Color("c4cfe2"), 3.0, 0.26)
+						Maler.ovalflaeche(c, o + Vector2(0, 174), Vector2(40, 10), Color("8a97b2"), 2.0)
 					else:
-						draw_set_transform(o + Vector2(0, 150).rotated(schwing), schwing, Vector2(0.7, 1.0))
-						draw_circle(Vector2.ZERO, 36, Color("a56a52"))
-					draw_set_transform(Vector2.ZERO)
+						for i in 5:
+							var b := 8.0 + i * 8.0
+							c.draw_polyline(PackedVector2Array([o + Vector2(-4, 160), o + Vector2(-b, 200), o + Vector2(-b * 0.7, 240), o + Vector2(0, 252), o + Vector2(b * 0.7, 240), o + Vector2(b, 200), o + Vector2(4, 160)]), Color("8a97b2"), 4.0, true)
 
 
-# Platten werden nur einmal gemalt (jede als eigener Knoten), das spart Kraft auf dem Handy
+# Töpfe, Flaschen und Dosen als sanfte Schatten zwischen Wand und Strecke
+func _male_reihe(c: Node2D) -> void:
+	var f: Color = _wandfarben()[1].lerp(Color("a04a78") if not _abend() else Color("2a1f5a"), 0.42)
+	var hell := f.lightened(0.14)
+	c.draw_rect(Rect2(0, 270, REIHE.x, 60), f)
+	c.draw_rect(Rect2(0, 266, REIHE.x, 9), hell)
+	for i in 7:
+		var x := 90.0 + i * 200.0
+		match i % 4:
+			0:   # Topf mit Deckel
+				Maler.flaeche(c, Vector2(x, 218), 1.0, [Vector2(-74, -44), Vector2(74, -44), Vector2(72, 40), Vector2(56, 50), Vector2(-56, 50), Vector2(-72, 40)], f, 0.0, 0.1)
+				Maler.flaeche(c, Vector2(x, 168), 1.0, [Vector2(-76, 6), Vector2(-46, -16), Vector2(46, -16), Vector2(76, 6)], hell, 0.0, 0.1)
+				Maler.scheibe(c, Vector2(x, 144), 12, hell)
+				for d in [-1.0, 1.0]:
+					c.draw_arc(Vector2(x + d * 80, 200), 14, 0, TAU, 14, f, 9.0, true)
+			1:   # Flaschen
+				for k in 3:
+					var o := Vector2(x - 48 + k * 46, 268)
+					var h := 120.0 + (k * 37) % 60
+					Maler.flaeche(c, o, 1.0, [Vector2(-18, 0), Vector2(-18, -h * 0.58), Vector2(-7, -h * 0.76), Vector2(-7, -h), Vector2(7, -h), Vector2(7, -h * 0.76), Vector2(18, -h * 0.58), Vector2(18, 0)], hell if k == 1 else f, 0.0, 0.1)
+			2:   # Kochlöffel im Krug
+				for k in 4:
+					var e := Vector2(x - 44 + k * 30, 96 + (k % 2) * 18)
+					c.draw_line(Vector2(x - 12 + k * 8, 200), e, f, 9.0, true)
+					Maler.oval(c, e, Vector2(15, 22), f)
+				Maler.flaeche(c, Vector2(x, 228), 1.0, [Vector2(-42, -46), Vector2(42, -46), Vector2(48, 0), Vector2(38, 40), Vector2(-38, 40), Vector2(-48, 0)], hell, 0.0, 0.1)
+			3:   # Küchenmaschine
+				Maler.flaeche(c, Vector2(x, 180), 1.0, [Vector2(-60, -50), Vector2(50, -56), Vector2(66, -34), Vector2(60, -14), Vector2(-24, -14), Vector2(-24, 84), Vector2(-64, 84)], f, 0.0, 0.1)
+				Maler.flaeche(c, Vector2(x + 26, 228), 1.0, [Vector2(-40, -34), Vector2(40, -34), Vector2(30, 34), Vector2(-30, 34)], hell, 0.0, 0.1)
+
+
+# ---------- Arbeitsplatten, Bretter und Ziel (jede als eigener Knoten, wird nur einmal gemalt) ----------
+
 func _baue_kueche() -> void:
 	for nr in strecke.platten.size():
 		var p: Dictionary = strecke.platten[nr]
@@ -844,55 +989,115 @@ func _baue_kueche() -> void:
 	welt.add_child(ziel)
 
 
+# Ein Küchenschrank mit Arbeitsplatte. Jeder zweite hat eine andere Farbe
 func _male_boden(n: Node2D, g: Vector2, nr: int) -> void:
-	n.draw_rect(Rect2(0, 0, g.x, g.y), Color("c0653f"))
-	var schrank: Color = [Color("ef8354"), Color("e8744a")][nr % 2]
-	var x := 12.0
-	while x < g.x - 30.0:   # Schranktüren
-		var b := minf(190.0, g.x - 12.0 - x)
-		n.draw_rect(Rect2(x, 52, b - 12, 420), schrank)
-		n.draw_rect(Rect2(x + 14, 68, maxf(b - 40, 4), 388), schrank.lightened(0.1))
-		n.draw_circle(Vector2(x + b - 34, 200), 8, Color("ffe9b8"))
-		x += 190.0
-	n.draw_rect(Rect2(0, 0, g.x, 34), Color("fff1d6"))      # Arbeitsplatte
-	n.draw_rect(Rect2(0, 26, g.x, 10), Color("d9b48c"))
-	n.draw_rect(Rect2(0, 0, g.x, 7), Color.WHITE)
+	var farbe: Color = [Color("f08a5c"), Color("5fbfb4"), Color("f0b84f"), Color("e87f96")][nr % 4]
+	if _abend():
+		farbe = farbe.lerp(Color("5a4a9a"), 0.35)
+	var tief := farbe.darkened(0.45)
+	n.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(g.x, 0), Vector2(g.x, 560), Vector2(0, 560)]), PackedColorArray([farbe.darkened(0.12), farbe.darkened(0.12), tief, tief]))
+	for d in [0.0, 1.0]:
+		n.draw_rect(Rect2(d * (g.x - 6.0), 24, 6, 540), Color(0.2, 0.03, 0.1, 0.35))
+	var anzahl := maxi(int(g.x / 185.0), 1)
+	var b := (g.x - 12.0) / anzahl
+	for i in anzahl:
+		var x := 6.0 + i * b
+		if b < 60.0:
+			break
+		if (nr * 3 + i) % 5 == 2 and b > 120.0:   # Backofen mit Glut
+			Maler.kiste(n, Rect2(x + 7, 50, b - 14, 168), Color("e8ecf4"), 2.6)
+			Maler.kiste(n, Rect2(x + 22, 92, b - 44, 108), Color("2a2436"), 2.4)
+			Maler.weich(n, Vector2(x + b / 2.0, 152), Vector2(b * 0.36, 48), Color(1, 0.5, 0.12, 0.75))
+			for k in 4:
+				Maler.ovalflaeche(n, Vector2(x + b * (0.24 + k * 0.17), 70), Vector2(7, 7), Color("4a5262"), 1.6)
+			n.draw_line(Vector2(x + 28, 88), Vector2(x + b - 28, 88), Color("8a94a8"), 7.0, true)
+			Maler.kiste(n, Rect2(x + 7, 228, b - 14, 216), farbe.lightened(0.05), 2.6)
+			n.draw_line(Vector2(x + b / 2.0 - 18, 256), Vector2(x + b / 2.0 + 18, 256), Color("ffe9b8"), 6.0, true)
+		else:   # Schublade und Tür
+			Maler.kiste(n, Rect2(x + 7, 50, b - 14, 54), farbe.lightened(0.1), 2.6)
+			n.draw_line(Vector2(x + b / 2.0 - 18, 78), Vector2(x + b / 2.0 + 18, 78), Color("5a3a22"), 9.0, true)
+			n.draw_line(Vector2(x + b / 2.0 - 17, 76.5), Vector2(x + b / 2.0 + 17, 76.5), Color("ffe9b8"), 5.0, true)
+			Maler.kiste(n, Rect2(x + 7, 114, b - 14, 330), farbe.lightened(0.05), 2.6)
+			n.draw_rect(Rect2(x + 22, 130, b - 44, 298), Color(farbe.darkened(0.28), 0.55), false, 4.0)
+			n.draw_rect(Rect2(x + 25, 133, b - 50, 292), Color(1, 1, 1, 0.12))
+			Maler.ovalflaeche(n, Vector2(x + (b - 26 if i % 2 == 0 else 26.0), 206), Vector2(7, 7), Color("ffe9b8"), 2.0)
+			if (nr + i) % 4 == 1 and b > 110.0:   # Geschirrtuch
+				Maler.flaeche_eckig(n, [Vector2(x + b / 2.0 - 24, 80), Vector2(x + b / 2.0 + 24, 80), Vector2(x + b / 2.0 + 26, 182), Vector2(x + b / 2.0 - 22, 188)], Color("fffaf0"), 2.0)
+				for k in 3:
+					n.draw_line(Vector2(x + b / 2.0 - 23, 118 + k * 22), Vector2(x + b / 2.0 + 25, 115 + k * 22), Color("ff5f7a"), 6.0, true)
+	Maler.weich(n, Vector2(g.x / 2.0, 34), Vector2(g.x * 0.62, 24), Color(0.2, 0.03, 0.1, 0.5))
+	# Arbeitsplatte aus hellem Stein mit runder Kante
+	n.draw_rect(Rect2(-7, 1, g.x + 14, 31), Color("7a5a4a"))
+	n.draw_polygon(PackedVector2Array([Vector2(-5, 0), Vector2(g.x + 5, 0), Vector2(g.x + 5, 29), Vector2(-5, 29)]), PackedColorArray([Color("fffaf0"), Color("fffaf0"), Color("dcc2a4"), Color("dcc2a4")]))
+	n.draw_rect(Rect2(-5, 0, g.x + 10, 6), Color.WHITE)
+	for i in int(g.x / 26.0):   # Sprenkel im Stein
+		Maler.scheibe(n, Vector2(12 + i * 26 + (i * 37 + nr * 5) % 14, 12 + (i * 23 + nr * 7) % 13), 1.6 + i % 2, Color(0.55, 0.4, 0.35, 0.35))
 	if strecke.motto == "butter":   # alles voller Butter
-		n.draw_rect(Rect2(0, 0, g.x, 13), Color("ffdf4f"))
-		n.draw_rect(Rect2(0, 0, g.x, 4), Color("fff6b0"))
+		n.draw_rect(Rect2(-6, -2, g.x + 12, 15), Color("c89a10"))
+		n.draw_rect(Rect2(-6, -2, g.x + 12, 13), Color("ffdc48"))
 		for i in int(g.x / 58.0):
-			var tief := 14.0 + (i * 37 + nr * 13) % 22
-			n.draw_rect(Rect2(20 + i * 58, 10, 16, tief), Color("ffdf4f"))
-			n.draw_circle(Vector2(28 + i * 58, 10 + tief), 8, Color("ffdf4f"))
+			var tief_y := 14.0 + (i * 37 + nr * 13) % 26
+			n.draw_line(Vector2(28 + i * 58, 8), Vector2(28 + i * 58, 10 + tief_y), Color("ffdc48"), 17.0, true)
+			Maler.scheibe(n, Vector2(28 + i * 58, 10 + tief_y), 8.5, Color("ffdc48"))
+			Maler.scheibe(n, Vector2(25 + i * 58, 8 + tief_y), 2.6, Color(1, 1, 1, 0.9))
+		n.draw_rect(Rect2(-6, -2, g.x + 12, 4), Color("fffbd0"))
 
 
-func _male_brett(n: Node2D, g: Vector2) -> void:
-	n.draw_rect(Rect2(0, 6, g.x, g.y), Color("8a4b2a"))
-	n.draw_rect(Rect2(0, 0, g.x, g.y - 2), Color("e0a060"))
-	n.draw_rect(Rect2(0, 0, g.x, 6), Color("f6c98c"))
-	n.draw_circle(Vector2(g.x - 18, 13), 5, Color("8a4b2a"))
+func _male_brett(n: Node2D, g: Vector2) -> void:   # Schneidebrett
+	Maler.weich(n, Vector2(g.x / 2.0, g.y + 12), Vector2(g.x * 0.56, 13), Color(0.2, 0.03, 0.1, 0.4))
+	Maler.flaeche(n, Vector2(g.x / 2.0, g.y / 2.0 + 1), 1.0, [Vector2(-g.x / 2.0, -9), Vector2(-g.x / 2.0 + 8, -13), Vector2(0, -13), Vector2(g.x / 2.0 - 8, -13), Vector2(g.x / 2.0, -9), Vector2(g.x / 2.0, 9), Vector2(g.x / 2.0 - 8, 13), Vector2(0, 13), Vector2(-g.x / 2.0 + 8, 13), Vector2(-g.x / 2.0, 9)], Color("dc9a58"), 2.8)
+	Maler._maserung(n, Rect2(8, 5, g.x - 16, g.y - 8), Color("dc9a58"))
+	n.draw_line(Vector2(6, 2), Vector2(g.x - 6, 2), Color("ffdcaa"), 4.0, true)
+	Maler.scheibe(n, Vector2(g.x - 18, 13), 6, Color("6a3a1c"))
 
 
 func _male_ziel(n: Node2D) -> void:
-	n.draw_rect(Rect2(-9, -330, 18, 330), Color("fff1d6"))
-	n.draw_rect(Rect2(171, -330, 18, 330), Color("fff1d6"))
+	for x in [0.0, 180.0]:   # Zuckerstangen
+		n.draw_line(Vector2(x, 0), Vector2(x, -330), Color("8a1f3a"), 25.0, true)
+		n.draw_line(Vector2(x, 0), Vector2(x, -330), Color("fffaf4"), 19.0, true)
+		for i in 9:
+			n.draw_line(Vector2(x - 9, -14 - i * 36), Vector2(x + 9, -30 - i * 36), Color("ff4f6a"), 11.0, true)
+		Maler.ovalflaeche(n, Vector2(x, -344), Vector2(17, 17), Color("ffe45c"), 2.8)
+	Maler.weich(n, Vector2(90, -310), Vector2(190, 90), Color(1, 0.95, 0.6, 0.6))
+	Maler.kiste(n, Rect2(-14, -346, 208, 66), Color.WHITE, 3.0)
 	for i in 10:
 		for k in 3:
-			n.draw_rect(Rect2(-10 + i * 20, -340 + k * 20, 20, 20), Color.WHITE if (i + k) % 2 == 0 else Maler.DUNKEL)
-	Maler.text(n, Vector2(90, -360), "ZIEL", 64, Color("ffe45c"), 300)
+			if (i + k) % 2:
+				n.draw_rect(Rect2(-10 + i * 20, -343 + k * 20, 20, 20), Maler.DUNKEL)
+	for i in 9:   # Wimpel
+		Maler.flaeche_eckig(n, [Vector2(-8 + i * 22, -280), Vector2(12 + i * 22, -280), Vector2(2 + i * 22, -256)], Maler.FARBEN[(i * 3) % 9], 1.8)
+	Maler.text(n, Vector2(90, -372), "ZIEL", 64, Color("ffe45c"), 300)
 
 
 func _male_hinten() -> void:
 	var c := ebene_hinten
-	var links := kamera.x - get_viewport_rect().size.x / 2.0 - 100.0
-	var rechts := kamera.x + get_viewport_rect().size.x / 2.0 + 100.0
-	# Spülwasser mit Schaumwellen
-	c.draw_rect(Rect2(links, strecke.WASSER_Y - 45.0, rechts - links, 900), Color("3fa9e8"))
-	var x := floorf(links / 70.0) * 70.0
-	while x < rechts:
-		c.draw_circle(Vector2(x + sin(bild_uhr * 1.5) * 14.0, strecke.WASSER_Y - 40.0 + sin(x * 0.02 + bild_uhr * 3.0) * 6.0), 30, Color("e6f8ff"))
-		x += 70.0
-	# Fahrende Bretter und Kekse
+	var halb := get_viewport_rect().size.x / 2.0 / zoom + 100.0
+	var links := kamera.x - halb
+	var rechts := kamera.x + halb
+	var y: float = strecke.WASSER_Y
+	# Spülwasser mit Schaum, aufsteigenden Seifenblasen und Quietscheentchen
+	var hell := Color("5fc4f4") if not _abend() else Color("4a6ad8")
+	var tief := Color("1f6fb8") if not _abend() else Color("1a2468")
+	c.draw_polygon(PackedVector2Array([Vector2(links, y - 45), Vector2(rechts, y - 45), Vector2(rechts, y + 260), Vector2(links, y + 260)]), PackedColorArray([hell, hell, tief, tief]))
+	var e := floorf(links / 1150.0) * 1150.0 + 420.0
+	while e < rechts + 60.0:
+		_male_ente(c, Vector2(e + sin(bild_uhr * 0.5 + e) * 40.0, y - 62.0 + sin(bild_uhr * 2.0 + e) * 6.0), sin(bild_uhr * 1.6 + e) * 0.1)
+		e += 1150.0
+	for reihe in 2:
+		var x := floorf(links / 58.0) * 58.0
+		while x < rechts:
+			var o := Vector2(x + reihe * 29.0 + sin(bild_uhr * 1.5 + reihe) * 12.0, y - 47.0 + reihe * 17.0 + sin(x * 0.02 + bild_uhr * 3.0 + reihe) * 6.0)
+			var r := 27.0 + absf(sin(x * 1.7 + reihe)) * 11.0
+			Maler.ovalflaeche(c, o, Vector2(r, r * 0.86), Color("f4fcff") if not _abend() else Color("c8d4ff"), 0.0)
+			Maler.scheibe(c, o + Vector2(-r * 0.3, -r * 0.3), r * 0.24, Color.WHITE)
+			x += 58.0
+	for i in 12:
+		var t := fposmod(bild_uhr * (0.1 + i % 4 * 0.03) + i * 0.137, 1.0)
+		var o := Vector2(links + fposmod(i * 211.0 - links * 1.0, rechts - links), y - 60.0 - t * 420.0)
+		var r := 7.0 + i % 4 * 4.0
+		c.draw_texture_rect(Maler._bild("ring"), Rect2(o - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 0.55 * (1.0 - t)))
+		Maler.scheibe(c, o + Vector2(-r * 0.4, -r * 0.4), r * 0.2, Color(1, 1, 1, 0.9 * (1.0 - t)))
+	# Schwämme (fahren) und Kekse (zerbröseln)
 	var mein_koerper = figuren[ich]["k"] if ich_dabei else null
 	for nr in strecke.platten.size():
 		var art: String = strecke.platten[nr]["art"]
@@ -902,18 +1107,39 @@ func _male_hinten() -> void:
 		if r.end.x < links or r.position.x > rechts:
 			continue
 		if art == "fahr":
-			c.draw_rect(Rect2(r.position + Vector2(0, 6), r.size), Color("1c7f8f"))
-			c.draw_rect(Rect2(r.position, r.size - Vector2(0, 2)), Color("35c4d6"))
-			c.draw_rect(Rect2(r.position, Vector2(r.size.x, 6)), Color("a5f3ff"))
+			var m := r.get_center() + Vector2(0, 5)
+			var b := r.size.x / 2.0
+			Maler.weich(c, m + Vector2(0, 26), Vector2(b * 1.1, 12), Color(0.2, 0.03, 0.1, 0.4))
+			Maler.flaeche(c, m, 1.0, [Vector2(-b, -8), Vector2(-b + 5, -16), Vector2(-b + 24, -17), Vector2(b - 24, -17), Vector2(b - 5, -16), Vector2(b, -8), Vector2(b, 12), Vector2(b - 5, 19), Vector2(b - 24, 20), Vector2(-b + 24, 20), Vector2(-b + 5, 19), Vector2(-b, 12)], Color("ffd23f"), 2.8, 0.2)
+			c.draw_rect(Rect2(r.position + Vector2(2, 0), Vector2(r.size.x - 4, 9)), Color("3fae5a"))
+			c.draw_rect(Rect2(r.position + Vector2(2, 0), Vector2(r.size.x - 4, 3)), Color("9af0a0"))
+			for k in 11:
+				Maler.oval(c, r.position + Vector2(12 + k * 15 + (k * 7) % 5, 15 + (k * 11) % 9), Vector2(3.4, 2.4 + k % 2), Color("d89a10"))
 		else:
 			var kaputt: float = mein_koerper.keks_kaputt(nr, uhr) if mein_koerper != null else 0.0
 			if kaputt >= 1.0:
 				continue
 			var z := Vector2(randf_range(-3, 3) if kaputt > 0.0 else 0.0, kaputt * 6.0)
-			c.draw_rect(Rect2(r.position + z + Vector2(0, 5), r.size), Color("9c5f2c"))
-			c.draw_rect(Rect2(r.position + z, r.size - Vector2(0, 2)), Color("dc9a4e"))
-			for k in 4:
-				c.draw_circle(r.position + z + Vector2(16 + k * 25, 8 + (k % 2) * 6), 5, Color("5c3018"))
+			var m := r.get_center() + z + Vector2(0, 2)
+			var b := r.size.x / 2.0
+			Maler.weich(c, m + Vector2(0, 22), Vector2(b, 10), Color(0.2, 0.03, 0.1, 0.4))
+			Maler.flaeche(c, m, 1.0, [Vector2(-b, -3), Vector2(-b + 7, -14), Vector2(-b * 0.4, -14), Vector2(b * 0.4, -14), Vector2(b - 7, -14), Vector2(b, -3), Vector2(b - 5, 10), Vector2(b * 0.3, 14), Vector2(-b * 0.35, 13), Vector2(-b + 5, 10)], Color("e0a052"), 2.8, 0.22)
+			for k in 6:
+				Maler.ovalflaeche(c, r.position + z + Vector2(12 + k * 16, 8 + (k * 7) % 9), Vector2(5.4, 4.2), Color("5a2f16"), 1.2)
+			if kaputt > 0.0:   # Risse
+				for k in 3:
+					var x := r.position.x + z.x + r.size.x * (0.25 + k * 0.25)
+					c.draw_polyline(PackedVector2Array([Vector2(x, r.position.y + z.y), Vector2(x + 5, r.position.y + z.y + 9), Vector2(x - 3, r.position.y + z.y + 22)]), Color("6a3a16"), 2.6, true)
+
+
+func _male_ente(c: Node2D, o: Vector2, schief: float) -> void:
+	Maler.flaeche(c, o, 1.0, [Vector2(-36, -6), Vector2(-24, 2), Vector2(-4, -8), Vector2(16, -6), Vector2(30, 6), Vector2(20, 24), Vector2(-18, 24), Vector2(-32, 12)], Color("ffd93a"), 2.8, 0.2)
+	var k := o + Vector2(18, -22).rotated(schief)
+	Maler.ovalflaeche(c, k, Vector2(17, 16), Color("ffd93a"), 2.6)
+	Maler.flaeche(c, k + Vector2(17, 3), 1.0, [Vector2(-3, -5), Vector2(8, -4), Vector2(14, 0), Vector2(7, 5), Vector2(-3, 5)], Color("ff8a2a"), 2.0)
+	Maler.scheibe(c, k + Vector2(6, -4), 3.4, Maler.DUNKEL)
+	Maler.scheibe(c, k + Vector2(5, -5.4), 1.3, Color.WHITE)
+	Maler.weich(c, k + Vector2(-6, -8), Vector2(7, 5), Color(1, 1, 1, 0.8))
 
 
 # =================================================================
@@ -933,18 +1159,15 @@ func _male_vorne() -> void:
 	for i in strecke.sterne.size():
 		var s: Vector2 = strecke.sterne[i]
 		if absf(s.x - kamera.x) < halb and (mk == null or not mk.hat_stern(i)):
-			Maler.stern(c, s, 19, Color("c9791a"), sin(bild_uhr * 2.0 + s.x) * 0.3)
-			Maler.stern(c, s, 14, Color("ffe45c"), sin(bild_uhr * 2.0 + s.x) * 0.3)
+			Maler.zuckerstern(c, s, bild_uhr)
 	for i in strecke.kisten.size():
 		var o: Vector2 = strecke.kisten[i]
 		if absf(o.x - kamera.x) < halb and (mk == null or not mk.hat_kiste(i)):
 			Maler.ding(c, o + Vector2(0, sin(bild_uhr * 3.0 + i) * 7.0), 1.1, "?")
 	for g in gummis:
 		if absf(g["p"].x - kamera.x) < halb:
-			c.draw_set_transform(g["p"] + Vector2(0, -3), 0.0, Vector2(1.0, 0.35))
-			c.draw_circle(Vector2.ZERO, 30, Color("ff8fd6"))
-			c.draw_circle(Vector2(-8, -8), 9, Color("ffd0ee"))
-			c.draw_set_transform(Vector2.ZERO)
+			Maler.flaeche(c, g["p"] + Vector2(0, -3), 1.0, [Vector2(-33, 2), Vector2(-18, -7), Vector2(0, -11), Vector2(17, -7), Vector2(34, 1), Vector2(16, 6), Vector2(-14, 6)], Color("ff8fd6"), 2.4, 0.2)
+			Maler.oval(c, g["p"] + Vector2(-9, -8), Vector2(9, 2.8), Color(1, 1, 1, 0.75))
 
 	for kl in klatschen:
 		if absf(kl["x"] - kamera.x) < halb:
@@ -965,9 +1188,9 @@ func _male_vorne() -> void:
 			"konfetti":
 				c.draw_rect(Rect2(t["p"], Vector2(t["r"] * 1.6, t["r"] * absf(sin(t["zeit"] * 9.0)) + 2.0)), Color(t["farbe"], a))
 			"staub":
-				c.draw_circle(t["p"], t["r"] * (1.6 - a * 0.6), Color(t["farbe"], a * 0.7))
+				Maler.scheibe(c, t["p"], t["r"] * (1.6 - a * 0.6), Color(t["farbe"], a * 0.7))
 			_:
-				c.draw_circle(t["p"], t["r"] * a, t["farbe"])
+				Maler.scheibe(c, t["p"], t["r"] * a, t["farbe"])
 	for s in sprueche:
 		var auf: float = minf(s["zeit"] * 8.0, 1.0)
 		Maler.text(c, s["p"] - Vector2(0, s["zeit"] * 60.0), s["text"], int(20 + 26 * auf), Color(s["farbe"], minf((1.0 - s["zeit"]) * 3.0, 1.0)), 400)
@@ -975,11 +1198,17 @@ func _male_vorne() -> void:
 
 
 func _male_toaster(c: Node2D, f: Vector2) -> void:
-	c.draw_rect(Rect2(f + Vector2(-46, -30), Vector2(92, 30)), Color("d94f4f"))
-	c.draw_rect(Rect2(f + Vector2(-46, -30), Vector2(92, 8)), Color("ff8a7a"))
-	c.draw_rect(Rect2(f + Vector2(-34, -34), Vector2(68, 8)), Maler.DUNKEL)
 	var h := absf(sin(bild_uhr * 3.0)) * 10.0
-	c.draw_colored_polygon(PackedVector2Array([f + Vector2(0, -78 - h), f + Vector2(20, -52 - h), f + Vector2(-20, -52 - h)]), Color("ffe45c"))
+	Maler.weich(c, f, Vector2(66, 10), Color(0.2, 0.03, 0.1, 0.45))
+	for d in [-17.0, 17.0]:   # Toastscheiben gucken heraus
+		Maler.flaeche(c, f + Vector2(d, -38 - h * 0.5), 1.0, [Vector2(-13, 10), Vector2(-14, -5), Vector2(-9, -11), Vector2(9, -11), Vector2(14, -5), Vector2(13, 10)], Color("e8b060"), 2.2)
+	Maler.flaeche(c, f + Vector2(0, -16), 1.0, [Vector2(-50, -9), Vector2(-42, -17), Vector2(42, -17), Vector2(50, -9), Vector2(51, 15), Vector2(-51, 15)], Color("e8484a"), 2.8, 0.24)
+	c.draw_line(f + Vector2(-36, -31), f + Vector2(36, -31), Color("4a1a22"), 6.0, true)
+	Maler.weich(c, f + Vector2(-26, -20), Vector2(20, 8), Color(1, 1, 1, 0.75))
+	Maler.ovalflaeche(c, f + Vector2(34, -11), Vector2(6, 6), Color("ffe9b8"), 1.8)
+	c.draw_line(f + Vector2(53, -24), f + Vector2(53, -8), Maler.DUNKEL, 5.0, true)
+	Maler.weich(c, f + Vector2(0, -76 - h), Vector2(30, 30), Color(1, 0.9, 0.3, 0.6))
+	Maler.eckig(c, f + Vector2(0, -68 - h), [Vector2(0, -20), Vector2(20, 4), Vector2(8, 4), Vector2(8, 16), Vector2(-8, 16), Vector2(-8, 4), Vector2(-20, 4)], Color("ffe45c"), 2.6)
 
 
 func _male_gefahr(c: Node2D, g: Dictionary) -> void:
@@ -987,30 +1216,54 @@ func _male_gefahr(c: Node2D, g: Dictionary) -> void:
 	match g["art"]:
 		"gabel":
 			var hoch: float = 66.0 * strecke.ausschlag(g, uhr)
-			c.draw_rect(Rect2(o + Vector2(-26, -4), Vector2(52, 8)), Color("7a4a3a"))
+			var gleich: float = strecke.ausschlag(g, uhr + 0.35)
+			if gleich > 0.0 and hoch < 3.0:   # gleich kommt sie!
+				Maler.weich(c, o + Vector2(0, -6), Vector2(34, 16), Color(1, 0.2, 0.2, 0.7))
 			if hoch > 2.0:
-				c.draw_rect(Rect2(o + Vector2(-18, -hoch * 0.55), Vector2(36, hoch * 0.55)), Color("c9d3e6"))
-				for k in 3:
-					c.draw_colored_polygon(PackedVector2Array([o + Vector2(-18 + k * 13, -hoch * 0.5), o + Vector2(-13 + k * 13, -hoch), o + Vector2(-8 + k * 13, -hoch * 0.5)]), Color("eef3ff"))
+				c.draw_line(o + Vector2(0, 0), o + Vector2(0, -hoch * 0.4), Color("4a566e"), 17.0, true)
+				c.draw_line(o + Vector2(-1.5, 0), o + Vector2(-1.5, -hoch * 0.4), Color("e4ecf8"), 9.0, true)
+				for k in 4:
+					var x := -18.0 + k * 12.0
+					c.draw_line(o + Vector2(x, -hoch * 0.42), o + Vector2(x, -hoch), Color("4a566e"), 8.0, true)
+				c.draw_line(o + Vector2(-21, -hoch * 0.42), o + Vector2(21, -hoch * 0.42), Color("4a566e"), 15.0, true)
+				c.draw_line(o + Vector2(-19, -hoch * 0.42), o + Vector2(19, -hoch * 0.42), Color("c8d4e8"), 10.0, true)
+				for k in 4:
+					var x := -18.0 + k * 12.0
+					c.draw_line(o + Vector2(x, -hoch * 0.42), o + Vector2(x, -hoch + 1), Color("f4f8ff"), 4.6, true)
+				Maler.weich(c, o + Vector2(-12, -hoch * 0.8), Vector2(8, 16), Color(1, 1, 1, 0.8))
+			Maler.ovalflaeche(c, o + Vector2(0, 0), Vector2(31, 6), Color("5a3428"), 2.0, -0.2)
 		"herd":
 			var heiss: float = strecke.ausschlag(g, uhr)
 			var gleich: float = strecke.ausschlag(g, uhr + 0.5)
-			var farbe := Color("5a5068").lerp(Color("ff3a1f"), maxf(heiss, gleich * 0.4))
-			c.draw_rect(Rect2(o + Vector2(-66, -7), Vector2(132, 12)), farbe)
+			var glut := maxf(heiss, gleich * 0.45)
+			Maler.weich(c, o + Vector2(0, -6), Vector2(96, 26 + 34 * heiss), Color(1, 0.35, 0.1, 0.75 * glut))
+			Maler.ovalflaeche(c, o + Vector2(0, -2), Vector2(68, 9), Color("4a4458"), 2.4)
+			for k in 3:
+				Maler.ring(c, o + Vector2(0, -3), Vector2(58 - k * 18, 6.4 - k * 1.8), Color("7a7288").lerp(Color("ffb03a"), glut), 3.4)
 			if heiss > 0.5:
-				for k in 5:
-					var y := fposmod(bild_uhr * 60.0 + k * 17.0, 44.0)
-					c.draw_circle(o + Vector2(-50 + k * 25 + sin(bild_uhr * 8.0 + k) * 4.0, -10 - y), 8.0 * (1.0 - y / 50.0), Color(1, 0.6, 0.1, 0.8))
+				for k in 7:   # Flammen
+					var t := fposmod(bild_uhr * 1.6 + k * 0.31, 1.0)
+					var p := o + Vector2(-54 + k * 18 + sin(bild_uhr * 9.0 + k) * 3.0, -8 - t * 34.0)
+					Maler.weich(c, p, Vector2(15, 20) * (1.0 - t * 0.6), Color(1, 0.55 - t * 0.35, 0.08, 0.95 * (1.0 - t)))
+					Maler.weich(c, p + Vector2(0, 5), Vector2(7, 10) * (1.0 - t), Color(1, 0.95, 0.5, 1.0 - t))
 		"tomate":
 			var x: float = strecke.tomate_x(g, uhr)
 			var m := Vector2(x, g["y"] - 32.0)
-			c.draw_circle(m, 34, Color("9c1414"))
-			c.draw_circle(m, 30, Color("f0372b"))
-			c.draw_set_transform(m, x / 32.0)
+			var rolle := x / 32.0
+			Maler.weich(c, m + Vector2(0, 33), Vector2(38, 8), Color(0.2, 0.03, 0.1, 0.5))
+			Maler.ovalflaeche(c, m, Vector2(32, 31), Color("f23a2c"), 3.0, 0.2)
+			Maler.weich(c, m + Vector2(-11, -13), Vector2(13, 10), Color(1, 1, 1, 0.75))
 			for k in 5:
-				c.draw_line(Vector2.ZERO, Vector2.from_angle(k * TAU / 5.0) * 15.0, Color("3da536"), 7)
-			c.draw_line(Vector2(-14, 16), Vector2(12, 18), Color("9c1414"), 4)   # grimmiger Mund
-			c.draw_set_transform(Vector2.ZERO)
+				var r := Vector2.from_angle(rolle - PI / 2.0 + (k - 2) * 0.5)
+				var fuss := m + Vector2.from_angle(rolle - PI / 2.0) * 25.0
+				c.draw_line(fuss, fuss + r * 14.0, Color("2f7a28"), 7.0, true)
+				c.draw_line(fuss, fuss + r * 12.0, Color("5fc04a"), 3.6, true)
+			for d in [-1.0, 1.0]:   # grimmiges Gesicht, rollt mit
+				var auge := m + Vector2(d * 10, 1).rotated(rolle)
+				Maler.scheibe(c, auge, 6.4, Color.WHITE)
+				Maler.scheibe(c, auge, 3.2, Maler.DUNKEL)
+				c.draw_line(m + Vector2(d * 17, -10).rotated(rolle), m + Vector2(d * 4, -4).rotated(rolle), Color("5a0f12"), 4.0, true)
+			c.draw_line(m + Vector2(-9, 15).rotated(rolle), m + Vector2(9, 15).rotated(rolle), Color("5a0f12"), 4.4, true)
 
 
 func _male_figur(c: Node2D, nr: int) -> void:
@@ -1035,8 +1288,9 @@ func _male_figur(c: Node2D, nr: int) -> void:
 	var alpha := 0.55 if f["z"] & 256 and not f["z"] & (8 | 16 | 32) and fmod(bild_uhr, 0.2) < 0.1 else 1.0
 	Maler.glibber(c, p, f["gross"], f["farbe"], {"zeit": bild_uhr + nr % 9, "stauch": stauch, "neig": f["neig"], "blick": f["blick"], "gesicht": gesicht, "alpha": alpha})
 	if f["z"] & 16:   # Rettungsblase
-		c.draw_circle(p + Vector2(0, -22), 46, Color(0.7, 0.93, 1, 0.35))
-		c.draw_arc(p + Vector2(0, -22), 46, 0, TAU, 32, Color(1, 1, 1, 0.9), 4)
+		Maler.scheibe(c, p + Vector2(0, -22), 47, Color(0.7, 0.93, 1, 0.3))
+		c.draw_arc(p + Vector2(0, -22), 46, 0, TAU, 32, Color(1, 1, 1, 0.9), 4, true)
+		Maler.weich(c, p + Vector2(-17, -42), Vector2(15, 11), Color(1, 1, 1, 0.9))
 	if nr == ich:
 		var o := p + Vector2(0, -92.0 * f["gross"] + sin(bild_uhr * 5.0) * 5.0)
 		c.draw_colored_polygon(PackedVector2Array([o + Vector2(-13, -12), o + Vector2(13, -12), o + Vector2(0, 6)]), Color("ffe45c"))
@@ -1061,13 +1315,15 @@ func _male_klatsche(c: Node2D, o: Vector2, t: float) -> void:
 		hoch = 380.0 * clampf((klatsch_warnung - t) / 0.1, 0.0, 1.0)
 	if t > klatsch_warnung + 0.3:
 		hoch = 1500.0 * (t - klatsch_warnung - 0.3)
-	var p := o - Vector2(0, hoch)
-	c.draw_line(p + Vector2(30, -16), p + Vector2(190, -900), Color("3b1645"), 30)
-	c.draw_line(p + Vector2(30, -16), p + Vector2(190, -900), Color("e0574f"), 20)
-	c.draw_rect(Rect2(p + Vector2(-84, -26), Vector2(168, 26)), Color("3b1645"))
-	c.draw_rect(Rect2(p + Vector2(-79, -21), Vector2(158, 16)), Color("aab6cf"))
+	var p := o - Vector2(0, hoch)   # ein großer Pfannenwender
+	var stiel := p + Vector2(190, -900)
+	c.draw_line(p + Vector2(30, -16), stiel, Color("5a1420"), 34, true)
+	c.draw_line(p + Vector2(30, -16), stiel, Color("ec5a4a"), 26, true)
+	c.draw_line(p + Vector2(23, -16), stiel - Vector2(7, 0), Color("ffb0a0"), 7, true)
+	Maler.eckig(c, p, [Vector2(-86, -26), Vector2(86, -26), Vector2(82, 0), Vector2(-82, 0)], Color("c0cce0"), 3.2, 0.24)
+	c.draw_line(p + Vector2(-78, -22), p + Vector2(78, -22), Color.WHITE, 4.0, true)
 	for i in 5:
-		c.draw_rect(Rect2(p + Vector2(-66 + i * 29, -19), Vector2(14, 12)), Color("6f7b96"))
+		Maler.eckig(c, p + Vector2(-58 + i * 29, -12), [Vector2(-8, -5), Vector2(8, -5), Vector2(7, 6), Vector2(-7, 6)], Color("5f6b84"), 1.4)
 
 
 # Der gierige Riesenlöffel
@@ -1077,7 +1333,10 @@ func _male_loeffel(c: Node2D) -> void:
 	var links := kamera.x - get_viewport_rect().size.x / 2.0 - 60.0
 	if x < links - 60.0:
 		return
-	c.draw_rect(Rect2(links, -900, maxf(x - 120.0 - links, 0.0), 2600), Color(0.23, 0.09, 0.28, 0.55))
+	var dunkel_bis := x - 150.0
+	if dunkel_bis > links - 59.0:
+		c.draw_polygon(PackedVector2Array([Vector2(links - 60, -900), Vector2(dunkel_bis, -900), Vector2(dunkel_bis, 1700), Vector2(links - 60, 1700)]),
+			PackedColorArray([Color(0.12, 0.02, 0.16, 0.92), Color(0.23, 0.09, 0.28, 0.35), Color(0.23, 0.09, 0.28, 0.35), Color(0.12, 0.02, 0.16, 0.92)]))
 	var m := Vector2(x - 150.0, 430.0 + sin(bild_uhr * 5.0) * 26.0)
 	if holt:
 		m += Vector2(randf_range(-7, 7), randf_range(-7, 7))
@@ -1103,9 +1362,12 @@ func _male_hud() -> void:
 		for k in sahne_kleckse:
 			var o: Vector2 = k[0] * g + Vector2(0, (sahne_dauer - rest) * 45.0)
 			var r: float = k[1] * minf(rest * 1.5, 1.0)
-			hud.draw_circle(o + Vector2(0, 8), r, Color("e8ddc0"))
-			hud.draw_circle(o, r, Color("fffbe8"))
-			hud.draw_circle(o - Vector2(r, r) * 0.3, r * 0.3, Color.WHITE)
+			Maler.weich(hud, o + Vector2(0, 14), Vector2(r, r) * 1.35, Color(0.4, 0.25, 0.2, 0.45))
+			for t in 4:   # Tupfen wie aus dem Spritzbeutel
+				var q := r * (1.0 - t * 0.24)
+				Maler.oval(hud, o + Vector2(0, 5 - t * r * 0.15), Vector2(q, q * 0.9), Color("e2d3b4"))
+				Maler.oval(hud, o + Vector2(0, -t * r * 0.15), Vector2(q, q * 0.88), Color("fffaf0"))
+			Maler.weich(hud, o - Vector2(r, r * 1.4) * 0.3, Vector2(r, r) * 0.34, Color.WHITE)
 	# Der Löffel kommt! Roter Rand links
 	if ich_dabei and uhr > 0.0 and not figuren[ich]["z"] & (32 | 64):
 		var abstand: float = figuren[ich]["pos"].x - strecke.loeffel_x(uhr)
