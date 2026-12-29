@@ -423,6 +423,11 @@ const NAMEN_DATEI := "user://spieler.cfg"
 
 
 func namen_laden() -> void:
+	# Der Name aus den anderen Spielen der Spielekiste (gemeinsamer Speicher der Seite) ist Spieler 1
+	if OS.has_feature("web"):
+		var ueberall := str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('spielekiste_name')||''}catch(e){return ''}})()")).strip_edges().left(14)
+		if not ueberall.is_empty():
+			spieler[0]["name"] = ueberall
 	var datei := ConfigFile.new()
 	if datei.load(NAMEN_DATEI) != OK:
 		return

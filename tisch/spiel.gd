@@ -18,6 +18,7 @@ signal nachricht_da(art: String, daten: Dictionary)
 
 var mein_name := ""
 var meine_farbe := 0
+var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
 var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
 var kennung := ""          # geheime Nummer dieses Geräts, damit man nach einem Abbruch seine Punkte behält
 var musik_an := true
@@ -36,7 +37,14 @@ var _dreh_hinweis: Control
 func _ready() -> void:
 	randomize()
 	var c := _lade()
-	mein_name = c.get_value("ich", "name", namen_ideen.pick_random())
+	mein_name = c.get_value("ich", "name", "")
+	name_fest = c.get_value("ich", "name_fest", false) and not mein_name.is_empty()
+	var ueberall := _name_aus_spielekiste()   # in einem anderen Spiel schon eingegeben?
+	if not ueberall.is_empty():
+		mein_name = ueberall
+		name_fest = true
+	if mein_name.is_empty():
+		mein_name = namen_ideen.pick_random()
 	meine_farbe = clampi(c.get_value("ich", "farbe", randi() % 10), 0, 9)
 	kennung = c.get_value("ich", "kennung", "")
 	if kennung.is_empty():
@@ -122,12 +130,22 @@ func _lade() -> ConfigFile:
 	return c
 
 
+# Der Name gilt in allen Spielen der Spielekiste. Im Browser liegt er dafür im gemeinsamen Speicher der Seite.
+func _name_aus_spielekiste() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('spielekiste_name')||''}catch(e){return ''}})()")).strip_edges().left(12)
+
+
 func speichere() -> void:
+	if name_fest and OS.has_feature("web"):
+		JavaScriptBridge.eval("try{localStorage.setItem('spielekiste_name', %s)}catch(e){}" % JSON.stringify(mein_name))
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "farbe", meine_farbe)
 	c.set_value("ich", "kennung", kennung)
 	c.set_value("ich", "erklaert", erklaert)
+	c.set_value("ich", "name_fest", name_fest)
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)
 	c.save(SPEICHER)

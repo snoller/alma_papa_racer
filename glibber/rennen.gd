@@ -1292,7 +1292,10 @@ func _male_ehrung(g: Vector2) -> void:
 		var o := Vector2(mitte + 420.0, 190.0 + (i - 3) * 52.0)
 		Maler.glibber(hud, o + Vector2(20, 14), 0.7, beste[i]["farbe"], {"zeit": bild_uhr})
 		Maler.text(hud, o + Vector2(52, 10), "%d. %s  %d" % [i + 1, beste[i]["name"], beste[i]["punkte"]], 28)
-	if ehrung.get("rekord", false):
+	var platz_info: Dictionary = ehrung.get("platz", {})
+	if platz_info.has("platz"):
+		Maler.text(hud, Vector2(g.x / 2.0, 140), ("Neue Bestleistung! Platz %d in der Bestenliste" if platz_info["verbessert"] else "Bestenliste: Platz %d") % platz_info["platz"], 36, Color("5fff5a"), g.x)
+	elif ehrung.get("rekord", false):
 		Maler.text(hud, Vector2(g.x / 2.0, 140), "Neuer Rekord!", 40, Color("5fff5a"), g.x)
 
 
@@ -1320,6 +1323,10 @@ func _bei_turnier(art: String, daten: Dictionary) -> void:
 		ehrung = {"reihe": reihe}
 		if not Spiel.ist_online():
 			ehrung["rekord"] = Spiel.rekord(daten["spieler"][ich]["punkte"])
+		# In die Bestenliste (auf drei Runden umgerechnet, und nur, wenn man Gegner hatte)
+		if ich_dabei and reihe.size() > 1 and daten["spieler"].has(ich):
+			Bestenliste.neu.connect(func(antwort): ehrung["platz"] = antwort, CONNECT_ONE_SHOT)
+			Bestenliste.melde(Spiel.mein_name, int(daten["spieler"][ich]["punkte"] * 3.0 / maxi(Spiel.runde_daten["runden"], 1)))
 		Spiel.ton("sieg")
 		_ehrung_knoepfe()
 

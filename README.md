@@ -155,6 +155,13 @@ Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und 
 `maler.gd` (Figuren, `LOOKS` = Frisuren und Kleidung), `kino.gd` (zeichnet Figuren auf Vorrat, damit es auf dem Handy flüssig bleibt).
 Server: Port 9085, `wss://…/netz/tisch`.
 
+## Eigener Name und Bestenlisten
+
+Beim ersten Mal fragt jedes Handy-Spiel „Wie heißt du?“. Der Name gilt danach in allen Spielen (gemeinsamer Speicher des
+Browsers, `spielekiste_name`) und lässt sich auf der Startseite ändern. Glibber-Galopp, Kein Handy bei Tisch und der Racer
+haben eine gemeinsame Bestenliste (`bestenliste.gd`, Dienst `web/bestenliste_server.py`, `/bestenliste/spiel`).
+Pro Name zählt das beste Ergebnis.
+
 ## Browser-Version
 
 ```

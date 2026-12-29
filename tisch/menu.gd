@@ -19,6 +19,7 @@ var code := ""
 var code_felder: Label
 var name_feld: LineEdit
 var gaeste := 4
+var rang := {}
 var link_info := ""
 var link_uhr := 0.0
 
@@ -36,12 +37,15 @@ func _ready() -> void:
 	_mitte()
 	Netz.raum_neu.connect(_raum_neu)
 	Netz.fehler_da.connect(_zeige_fehler)
+	Bestenliste.neu.connect(func(antwort): rang = antwort)
 	Spiel.musik("musik_menu")
 	if not Netz.raum.is_empty():
 		_zeige_lobby()
 	elif not Netz.letzter_fehler.is_empty():
 		_zeige_abbruch()
-	elif not Spiel.erklaert:   # beim allerersten Mal kommt zuerst die Erklärung
+	elif not Spiel.name_fest:   # beim allerersten Mal: Wie heißt du?
+		_zeige_name()
+	elif not Spiel.erklaert:   # danach einmal die Erklärung
 		_zeige_anleitung()
 	else:
 		_zeige_start()
@@ -65,6 +69,75 @@ func _process(delta: float) -> void:
 	uhr += delta
 	link_uhr -= delta
 	queue_redraw()
+
+
+# ---------- Wie heißt du? (nur beim ersten Mal, danach auf der Startseite änderbar) ----------
+
+func _zeige_name() -> void:
+	_neue_seite("name")
+	UI.schild(inhalt, "Wie heißt du?", Rect2(0, 24, 1280, 90), 66, Color("ffe45c"))
+	var feld := LineEdit.new()
+	feld.text = Spiel.mein_name if not Spiel.mein_name in Spiel.namen_ideen else ""
+	feld.max_length = 12
+	feld.placeholder_text = "Hier tippen"
+	feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feld.position = Vector2(290, 136)
+	feld.size = Vector2(700, 110)
+	feld.add_theme_font_size_override("font_size", 58)
+	feld.add_theme_color_override("font_color", Color.WHITE)
+	feld.add_theme_stylebox_override("normal", UI.kasten(Color("2a2140"), 28, Color("ffe45c"), 5))
+	feld.add_theme_stylebox_override("focus", UI.kasten(Color("4a3f70"), 28, Color.WHITE, 7))
+	inhalt.add_child(feld)
+	var fertig := func():
+		var name := feld.text.strip_edges()
+		if name.is_empty():
+			feld.placeholder_text = "Erst einen Namen!"
+			return
+		Spiel.mein_name = name
+		Spiel.name_fest = true
+		Spiel.speichere()
+		if Spiel.erklaert:
+			_zeige_start()
+		else:
+			_zeige_anleitung()
+	feld.text_submitted.connect(func(_t): fertig.call())
+	UI.knopf(inhalt, "Fertig", Rect2(660, 276, 330, 104), PINK, 46, fertig)
+	UI.knopf(inhalt, "Denk dir was aus", Rect2(290, 280, 340, 96), ORANGE, 32, func(): feld.text = Spiel.namen_ideen.pick_random())
+	UI.schild(inhalt, "Unter diesem Namen sehen dich die anderen, und so stehst du in der Bestenliste.\nEr gilt in allen Spielen, und du kannst ihn jederzeit ändern.", Rect2(140, 398, 1000, 90), 26)
+	var figur := Control.new()
+	figur.position = Vector2(640, 600)
+	figur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	figur.set_meta("lebt", true)
+	figur.draw.connect(func(): Maler.gast(figur, Vector2(0, 80), 1.6, Spiel.meine_farbe, {"zeit": uhr, "handy": -1.0, "jubel": true}))
+	inhalt.add_child(figur)
+
+
+# ---------- Bestenliste ----------
+
+func _zeige_bestenliste() -> void:
+	_merke_mich()
+	_neue_seite("bestenliste")
+	rang = {}
+	Bestenliste.hole()
+	UI.schild(inhalt, "Bestenliste", Rect2(240, 14, 800, 84), 62, Color("ffe45c"))
+	UI.knopf(inhalt, "Zurück", Rect2(30, 22, 190, 74), BLAU, 32, _zeige_start)
+	var tafel := Control.new()
+	tafel.position = Vector2(90, 112)
+	tafel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tafel.set_meta("lebt", true)
+	tafel.draw.connect(func():
+		tafel.draw_style_box(UI.kasten(Color(0.12, 0.06, 0.2, 0.82), 30), Rect2(0, 0, 1100, 584))
+		if Bestenliste.liste.is_empty():
+			Maler.text(tafel, Vector2(550, 290), rang.get("fehler", "Noch niemand. Hol dir Platz 1!" if not rang.is_empty() else "Moment ..."), 36, Color.WHITE, 1080)
+		for i in mini(Bestenliste.liste.size(), 20):
+			var e: Dictionary = Bestenliste.liste[i]
+			var o := Vector2(30 + int(i / 10.0) * 540, 52 + (i % 10) * 55.0)
+			var meins: bool = e["name"].to_lower() == Spiel.mein_name.to_lower()
+			Maler.text(tafel, o, "%d." % (i + 1), 29, [Color("ffd21f"), Color("e4ecff"), Color("ffa04f")][i] if i < 3 else Color(1, 1, 1, 0.8))
+			Maler.text(tafel, o + Vector2(64, 0), e["name"], 29, Color("ffe45c") if meins else Color.WHITE)
+			Maler.text(tafel, o + Vector2(290, -3), e["datum"], 18, Color(1, 1, 1, 0.6))
+			Maler.text(tafel, o + Vector2(452, 0), str(int(e["punkte"])), 32, Color("9dff8a"), 120))
+	inhalt.add_child(tafel)
 
 
 # ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
@@ -108,16 +181,20 @@ func _zeige_start() -> void:
 	name_feld.max_length = 12
 	name_feld.placeholder_text = "Dein Name"
 	name_feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_feld.position = Vector2(24, 296)
+	name_feld.position = Vector2(24, 278)
 	name_feld.size = Vector2(340, 86)
 	name_feld.add_theme_font_size_override("font_size", 40)
 	name_feld.add_theme_color_override("font_color", Color.WHITE)
 	name_feld.add_theme_stylebox_override("normal", UI.kasten(Color("2a2140"), 24, Color("ffe45c"), 4))
 	name_feld.add_theme_stylebox_override("focus", UI.kasten(Color("4a3f70"), 24, Color.WHITE, 6))
-	name_feld.text_changed.connect(func(t): Spiel.mein_name = t.strip_edges())
+	name_feld.text_changed.connect(func(t):
+		Spiel.mein_name = t.strip_edges()
+		if not Spiel.mein_name.is_empty():
+			Spiel.speichere())
 	name_feld.text_submitted.connect(func(_t): name_feld.release_focus())
 	karte.add_child(name_feld)
-	UI.knopf(karte, "Neu", Rect2(376, 296, 100, 86), ORANGE, 32, func():
+	UI.schild(karte, "Dein Name (antippen zum Ändern)", Rect2(24, 367, 452, 34), 20, Color(1, 1, 1, 0.85))
+	UI.knopf(karte, "Zufall", Rect2(376, 278, 100, 86), ORANGE, 26, func():
 		name_feld.text = Spiel.namen_ideen.pick_random()
 		Spiel.mein_name = name_feld.text)
 
@@ -129,8 +206,9 @@ func _zeige_start() -> void:
 	else:
 		UI.knopf(inhalt, "Neuer Raum", Rect2(610, 250, 610, 124), PINK, 50, _verbinde.bind(""))
 		UI.knopf(inhalt, "Mitspielen mit Code", Rect2(610, 402, 610, 104), GRUEN, 42, _zeige_code)
-	UI.knopf(inhalt, "Alleine spielen", Rect2(610, 534, 330, 96), BLAU, 36, _zeige_alleine)
-	_ton_knoepfe(inhalt, Rect2(960, 534, 260, 96))
+	UI.knopf(inhalt, "Alleine spielen", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
+	UI.knopf(inhalt, "Bestenliste", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_bestenliste)
+	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
 			if OS.has_feature("web"):
@@ -215,7 +293,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ziffer(str(event.keycode - KEY_0))
 		elif event.keycode == KEY_BACKSPACE:
 			_ziffer("")
-	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "fehler"]:
+	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "bestenliste", "fehler"]:
 		_zeige_start()
 
 

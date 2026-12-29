@@ -54,6 +54,7 @@ var happs_druck := 0.0
 var ton_uhr := 0.0
 var tabelle := []
 var tabelle_uhr := 0.0
+var bestenplatz := {}          # Antwort der Bestenliste
 var pause_offen := false
 var schreibt := false
 var entwurf := ""              # angefangene Ausrede (falls der Familienrat dazwischenkommt)
@@ -211,6 +212,10 @@ func _nachricht(art: String, d: Dictionary) -> void:
 			_leere_knoepfe()
 			tabelle = d["tabelle"]
 			regeln = d["regeln"]
+			for t in tabelle:
+				if t["nr"] == Spiel.meine_nr():
+					Bestenliste.neu.connect(func(antwort): bestenplatz = antwort, CONNECT_ONE_SHOT)
+					Bestenliste.melde(Spiel.mein_name, maxi(t["punkte"], 0))
 			tabelle_uhr = 0.0
 			for i in tabelle.size():
 				kino.setze(i, func(c, o, teil): Maler.gast(c, o, 1.0, tabelle[i]["farbe"], {"zeit": bild_uhr + i, "jubel": i == 0, "handy": -1.0, "teil": teil}))
@@ -1026,7 +1031,9 @@ func _male_ergebnis(g: Vector2) -> void:
 	var schrift := ThemeDB.fallback_font
 	hud.draw_string(schrift, o + Vector2(10, 52), "KEIN HANDY BEI TISCH!", HORIZONTAL_ALIGNMENT_CENTER, 456, 30, Color("ffd0c0"))
 	hud.draw_string(schrift, o + Vector2(10, 88), "Außer:" if not regeln.is_empty() else "Und zwar ohne Ausnahme.", HORIZONTAL_ALIGNMENT_CENTER, 456, 23, Color("ffe45c"))
-	for i in mini(regeln.size(), 6):
+	if bestenplatz.has("platz"):
+		hud.draw_string(schrift, o + Vector2(10, 468), ("Neue Bestleistung! Platz %d" if bestenplatz["verbessert"] else "Bestenliste: Platz %d") % bestenplatz["platz"], HORIZONTAL_ALIGNMENT_CENTER, 456, 24, Color("9dff8a"))
+	for i in mini(regeln.size(), 5):
 		hud.draw_multiline_string(schrift, o + Vector2(28, 122 + i * 61), regeln[-1 - i], HORIZONTAL_ALIGNMENT_LEFT, 420, 21, 2, Color.WHITE)
 
 

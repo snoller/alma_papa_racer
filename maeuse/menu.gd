@@ -45,7 +45,9 @@ func _ready() -> void:
 		_zeige_lobby()
 	elif not Netz.letzter_fehler.is_empty():
 		_zeige_abbruch()
-	elif not Spiel.erklaert:   # beim allerersten Mal kommt zuerst die Erklärung
+	elif not Spiel.name_fest:   # beim allerersten Mal: Wie heißt du?
+		_zeige_name()
+	elif not Spiel.erklaert:   # danach einmal die Erklärung
 		_zeige_anleitung()
 	else:
 		_zeige_start()
@@ -69,6 +71,47 @@ func _process(delta: float) -> void:
 	uhr += delta
 	link_uhr -= delta
 	queue_redraw()
+
+
+# ---------- Wie heißt du? (nur beim ersten Mal, danach auf der Startseite änderbar) ----------
+
+func _zeige_name() -> void:
+	_neue_seite("name")
+	UI.schild(inhalt, "Wie heißt du?", Rect2(0, 24, 1280, 90), 66, Color("ffe45c"))
+	var feld := LineEdit.new()
+	feld.text = Spiel.mein_name if not Spiel.mein_name in Spiel.namen_ideen else ""
+	feld.max_length = 12
+	feld.placeholder_text = "Hier tippen"
+	feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	feld.position = Vector2(290, 136)
+	feld.size = Vector2(700, 110)
+	feld.add_theme_font_size_override("font_size", 58)
+	feld.add_theme_color_override("font_color", Color.WHITE)
+	feld.add_theme_stylebox_override("normal", UI.kasten(Color("3a2416"), 28, Color("ffe45c"), 5))
+	feld.add_theme_stylebox_override("focus", UI.kasten(Color("5a3a24"), 28, Color.WHITE, 7))
+	inhalt.add_child(feld)
+	var fertig := func():
+		var name := feld.text.strip_edges()
+		if name.is_empty():
+			feld.placeholder_text = "Erst einen Namen!"
+			return
+		Spiel.mein_name = name
+		Spiel.name_fest = true
+		Spiel.speichere()
+		if Spiel.erklaert:
+			_zeige_start()
+		else:
+			_zeige_anleitung()
+	feld.text_submitted.connect(func(_t): fertig.call())
+	UI.knopf(inhalt, "Fertig", Rect2(660, 276, 330, 104), PINK, 46, fertig)
+	UI.knopf(inhalt, "Denk dir was aus", Rect2(290, 280, 340, 96), ORANGE, 32, func(): feld.text = Spiel.namen_ideen.pick_random())
+	UI.schild(inhalt, "Unter diesem Namen sehen dich die anderen, und so stehst du in der Bestenliste.\nEr gilt in allen Spielen, und du kannst ihn jederzeit ändern.", Rect2(140, 398, 1000, 90), 26)
+	var figur := Control.new()
+	figur.position = Vector2(640, 600)
+	figur.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	figur.set_meta("lebt", true)
+	figur.draw.connect(func(): Maler.mensch(figur, Vector2(0, 90), 2.2, Spiel.meine_farbe, {"zeit": uhr, "jubel": true}))
+	inhalt.add_child(figur)
 
 
 # ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
@@ -112,16 +155,20 @@ func _zeige_start() -> void:
 	name_feld.max_length = 12
 	name_feld.placeholder_text = "Dein Name"
 	name_feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_feld.position = Vector2(24, 296)
+	name_feld.position = Vector2(24, 278)
 	name_feld.size = Vector2(340, 86)
 	name_feld.add_theme_font_size_override("font_size", 40)
 	name_feld.add_theme_color_override("font_color", Color.WHITE)
 	name_feld.add_theme_stylebox_override("normal", UI.kasten(Color("3a2416"), 24, Color("ffe45c"), 4))
 	name_feld.add_theme_stylebox_override("focus", UI.kasten(Color("5a3a24"), 24, Color.WHITE, 6))
-	name_feld.text_changed.connect(func(t): Spiel.mein_name = t.strip_edges())
+	name_feld.text_changed.connect(func(t):
+		Spiel.mein_name = t.strip_edges()
+		if not Spiel.mein_name.is_empty():
+			Spiel.speichere())
 	name_feld.text_submitted.connect(func(_t): name_feld.release_focus())
 	karte.add_child(name_feld)
-	UI.knopf(karte, "Neu", Rect2(376, 296, 100, 86), ORANGE, 32, func():
+	UI.schild(karte, "Dein Name (antippen zum Ändern)", Rect2(24, 367, 452, 34), 20, Color(1, 1, 1, 0.85))
+	UI.knopf(karte, "Zufall", Rect2(376, 278, 100, 86), ORANGE, 26, func():
 		name_feld.text = Spiel.namen_ideen.pick_random()
 		Spiel.mein_name = name_feld.text)
 
