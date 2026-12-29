@@ -10,6 +10,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
   Die Texte werden vorgelesen (Sprachausgabe; im Spielmenü abschaltbar).
   Zum Ausprobieren direkt in ein Level: `godot --path totenreich -- --level mumie` (oder `duat`).
 - **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
+- **maeuse/**: Mäuse-Alarm. Familien machen ihr Haus um die Wette mäusefrei, 1–10 Spieler, jeder am eigenen Gerät.
 - **racer/**: Rennspiel von oben, Alma gegen Papa, Split Screen.
 
 ## Starten
@@ -117,6 +118,22 @@ Klänge: `python3 werkzeuge/sounds_erzeugen.py` oder eigene .wav in `sounds/` le
 
 Technik: Jedes Handy berechnet die eigene Figur selbst und meldet nur, wo sie ist (`netz.gd`). Der Server
 (Port 9082, `wss://…/netz/glibber`) leitet das Turnier. Einrichten: `sudo bash web/setup-spielserver.sh glibber`.
+
+## Mäuse-Alarm
+
+Jede Familie hat ein Haus voller Mäuse. Alle aus einer Familie räumen im selben Haus auf, gleichzeitig.
+Spielen: https://totenreich.no-net.de/spiele/maeuse/ (Handy quer halten, alles geht durch Antippen)
+
+- **Löcher**: Lappen geht schnell, wird aber durchgeknabbert. Ein Brett dauert länger und hält.
+- **Lebendfalle**: Die Maus muss bis auf die Wiese getragen werden (nett) oder über den Zaun zum Nachbarn (frech,
+  dann läuft sie ins Haus einer anderen Familie). **Totfalle**: wirkt besser, macht aber Matsch.
+- **Köttel** an ekligen Orten wegputzen gibt Taler, damit darf man saubere Zimmer schmücken.
+- Zur Halbzeit kommt die Mäuse-Verwandtschaft durch ein neues Loch.
+- Vier Wertungen: schnell, dauerhaft („Eine Woche später …“), nett und schön.
+
+Zum Basteln: `haus.gd` (alle Regeln und Köttel-Orte), `ki.gd` (Computer-Familien), `partie.gd` (Familiennamen, Zeit),
+`maler.gd` (Farben, Möbel), `ansicht.gd` (Tipps). Server: Port 9084, `wss://…/netz/maeuse`.
+`netz.gd` kennt keine Spielregeln und lässt sich für neue Spiele kopieren.
 
 ## Browser-Version
 

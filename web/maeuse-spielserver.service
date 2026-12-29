@@ -1,0 +1,18 @@
+# Spielserver für Mäuse-Alarm (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-spielserver.sh maeuse nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9084; nginx reicht wss://totenreich.no-net.de/netz/maeuse dorthin durch.
+#
+#   systemctl --user status maeuse-spielserver
+#   journalctl --user -u maeuse-spielserver -f
+
+[Unit]
+Description=Mäuse-Alarm Spielserver (Godot ohne Grafik)
+After=network.target
+
+[Service]
+ExecStart=/home/snoller/godot/Godot_v4.3-stable_linux.x86_64 --headless --path /home/snoller/projects/alma_papa_racer/maeuse -- --server --port 9084 --nur-lokal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

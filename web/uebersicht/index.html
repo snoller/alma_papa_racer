@@ -36,10 +36,10 @@
   .spiel:focus-visible { outline: 5px solid #ffe45c; outline-offset: -5px; }
   @media (hover: hover) { .spiel:hover img { transform: scale(1.05); } }
   @media (orientation: landscape) {
-    main { flex-direction: row; }
+    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); grid-auto-rows: minmax(13rem, 1fr); }
     .spiel { min-height: 0; }
-    .spiel h2 { font-size: clamp(1.4rem, 3.4vw, 2.8rem); }
-    .spiel:first-child { flex-grow: 1.35; }
+    .spiel h2 { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
+    .spiel:first-child { grid-column: span 2; }
   }
   @media (orientation: landscape) and (max-height: 480px) {
     h1 { font-size: 1.15rem; padding-block: .4rem; }
@@ -56,6 +56,12 @@
     <h2>Glibber-Galopp</h2>
     <p>Wackelpudding-Wettrennen durch die Riesenküche.</p>
     <small>1 bis 10 Spieler, jeder am eigenen Handy</small>
+  </a>
+  <a class="spiel" href="/spiele/maeuse/" style="--farbe:#7a3a12; --blick:40% 45%">
+    <img src="/maeuse.jpg" alt="">
+    <h2>Mäuse-Alarm</h2>
+    <p>Welche Familie bekommt ihr Haus zuerst mäusefrei?</p>
+    <small>1 bis 10 Spieler in Familien, jeder am eigenen Handy</small>
   </a>
   <a class="spiel" href="/spiele/totenreich/" style="--farbe:#4a2410; --blick:50% 25%">
     <img src="/totenreich.jpg" alt="">
