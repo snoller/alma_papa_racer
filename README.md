@@ -182,7 +182,7 @@ Ergebnis, einmal „Für immer“ und einmal „Diese Woche“ (ab Montag geht e
 
 Was zählt: Glibber-Galopp die Punkte auf drei Runden umgerechnet (nur mit Gegnern), beim Racer die schnellste Runde pro Strecke,
 beim Mäuse-Alarm die Punkte vom eigenen Haus (bis 4 Minuten Spielzeit), bei „Kein Handy bei Tisch“ die Punkte vom Essen.
-Die Spielekiste (`web/uebersicht/index.html`) holt sich alles auf einmal von `/bestenliste/alles`.
+Die „Alma & Papa Spielekiste“ (`web/uebersicht/index.html`) holt sich alles auf einmal von `/bestenliste/alles`.
 
 ## Browser-Version
 
