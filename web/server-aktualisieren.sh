@@ -101,6 +101,21 @@ if git diff --name-only "$VORHER" HEAD -- web/anmeldung_server.py | grep -q . \
     && systemctl --user cat spiele-anmeldung > /dev/null 2>&1; then
     systemctl --user restart spiele-anmeldung && log "Anmeldung neu gestartet"
 fi
+# Neue Spielserver (web/<spiel>-spielserver.service) richten sich selbst ein. Das geht ohne root,
+# weil es Dienste des eigenen Benutzers sind. Nur ein neuer nginx-Pfad braucht einmal sudo.
+for datei in web/*-spielserver.service; do
+    dienst=$(basename "$datei" .service)
+    ziel="$HOME/.config/systemd/user/$dienst.service"
+    if [ -d "${dienst%-spielserver}" ] && ! cmp -s "$datei" "$ziel"; then
+        mkdir -p "$(dirname "$ziel")"
+        cp "$datei" "$ziel"
+        if systemctl --user daemon-reload && systemctl --user enable --now "$dienst" 2>> "$LOG"; then
+            log "Dienst $dienst eingerichtet"
+        else
+            log "FEHLER: Dienst $dienst lässt sich nicht einrichten"
+        fi
+    fi
+done
 # Hat ein neu gebautes Spiel einen eigenen Spielserver (<spiel>-spielserver), dann neu starten.
 for spiel in $GEAENDERT; do
     if systemctl --user cat "$spiel-spielserver" > /dev/null 2>&1; then
