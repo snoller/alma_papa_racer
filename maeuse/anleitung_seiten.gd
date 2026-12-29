@@ -59,13 +59,13 @@ func male(c: CanvasItem, nr: int, zeit: float, _touch: bool) -> void:
 		2:
 			for i in 4:
 				var x := 160.0 + i * 265.0
-				c.draw_set_transform(Vector2(x, 250), 0.0, Vector2.ONE * 2.6)
+				Maler.vergroessere(c, Vector2(x, 258), 2.3)
 				match i:
 					0: Maler.loch(c, Vector2.ZERO, 1, zeit)
 					1: Maler.loch(c, Vector2.ZERO, 2, zeit)
 					2: Maler.falle(c, Vector2.ZERO, 1.0, "lebend", fposmod(zeit, 3.0) > 1.5, zeit)
 					3: Maler.falle(c, Vector2.ZERO, 1.0, "tot", fposmod(zeit, 3.0) > 1.5, zeit)
-				c.draw_set_transform(Vector2.ZERO)
+				Maler.vergroessere(c)
 				Maler.text(c, Vector2(x, 92), ["Lappen", "Brett", "Lebendfalle", "Totfalle"][i], 34, Color.WHITE, 260)
 				Maler.text(c, Vector2(x, 130), ["schnell gemacht", "hält für immer", "Maus wegbringen", "wirkt gut, gibt Matsch"][i], 24, Color("ffe45c"), 280)
 				if i == 3 and fposmod(zeit, 3.0) > 1.5:
@@ -82,10 +82,10 @@ func male(c: CanvasItem, nr: int, zeit: float, _touch: bool) -> void:
 					2:
 						Maler.mensch(c, Vector2(x - 20, 300), 1.9, 5, {"zeit": zeit, "laeuft": true, "traegt": true})
 					3:
-						c.draw_set_transform(Vector2(x - 105, 296), 0.0, Vector2(0.7, 0.75))
-						c.draw_rect(Rect2(0, -190, 300, 190), Maler.TAPETEN[1])
+						Maler.vergroessere(c, Vector2(x - 108, 296), 0.72)
+						Maler.zimmer(c, 1, Vector2.ZERO)
 						for k in 3:
 							Maler.schmuck(c, 3 + k, 1, Vector2.ZERO, zeit)
-						c.draw_set_transform(Vector2.ZERO)
+						Maler.vergroessere(c)
 				Maler.text(c, Vector2(x, 70), ["Schnell", "Dauerhaft", "Nett", "Schön"][i], 42, Color("ffe45c"), 260)
 				Maler.text(c, Vector2(x, 108), ["zuerst sauber sein", "bleiben sie weg?", "Mäuse freilassen", "Zimmer schmücken"][i], 24, Color.WHITE, 280)

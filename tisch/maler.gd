@@ -32,9 +32,9 @@ static func oval(ci: CanvasItem, m: Vector2, r: Vector2, farbe: Color) -> void:
 		return
 	if _kreis.is_empty():
 		_kreis = ovalform(Vector2.ZERO, Vector2.ONE, 64)
-	ci.draw_set_transform(m, 0.0, r)
+	_hin(ci, m, r)
 	ci.draw_colored_polygon(_kreis, farbe)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_set_transform_matrix(grund)
 
 
 static func r(ci: CanvasItem, x: float, y: float, b: float, h: float, farbe: Color) -> void:
@@ -81,8 +81,19 @@ static func scheibe(ci: CanvasItem, m: Vector2, r: float, farbe: Color) -> void:
 	ci.draw_texture_rect(_bild("scheibe"), Rect2(m - Vector2(r, r), Vector2(r, r) * 2.0), false, farbe)
 
 
-# Achtung: Diese Funktionen setzen draw_set_transform() am Ende wieder auf null.
-#
+# Wer etwas vergrößert malen will, stellt das hier ein statt mit draw_set_transform():
+#   Maler.vergroessere(self, Vector2(300, 200), 2.5)  ... malen ...  Maler.vergroessere(self)
+static var grund := Transform2D.IDENTITY
+
+static func vergroessere(ci: CanvasItem, o := Vector2.ZERO, s := 1.0) -> void:
+	grund = Transform2D(0.0, Vector2(s, s), 0.0, o)
+	ci.draw_set_transform_matrix(grund)
+
+
+static func _hin(ci: CanvasItem, o: Vector2, s := Vector2.ONE, winkel := 0.0) -> void:
+	ci.draw_set_transform_matrix(grund * Transform2D(winkel, s, 0.0, o))
+
+
 # Runde Formen auszurechnen ist teuer. Darum merkt sich der Maler jede fertige Form mit ihren Farben
 # und verschiebt sie beim Malen nur noch an die richtige Stelle.
 static var _formen := {}
@@ -127,11 +138,11 @@ static func _merke(name: int, p: PackedVector2Array, farbe: Color, licht: float)
 
 static func _male_form(ci: CanvasItem, name: int, o: Vector2, s: Vector2, farbe: Color, dick: float) -> void:
 	var f: Array = _formen[name]
-	ci.draw_set_transform(o, 0.0, s)
+	_hin(ci, o, s)
 	ci.draw_polygon(f[0], f[1])
 	if dick > 0.0:
 		ci.draw_polyline(f[2], farbe.darkened(0.52), dick, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_set_transform_matrix(grund)
 
 
 # Oben links fällt Licht darauf, unten rechts ist Schatten
@@ -169,9 +180,9 @@ static func ring(ci: CanvasItem, m: Vector2, r: Vector2, farbe: Color, dick: flo
 	var name := hash(["ring", r])
 	if not _formen.has(name):
 		_merke(name, ovalform(Vector2.ZERO, r, 40), Color.WHITE, 0.0)
-	ci.draw_set_transform(m)
+	_hin(ci, m)
 	ci.draw_polyline(_formen[name][2], farbe, dick, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	ci.draw_set_transform_matrix(grund)
 
 
 # Arm mit Ellbogen (beuge: positiv = Ellbogen nach rechts, negativ = nach links). Ärmel bis zum Handgelenk (lang = 1) oder nur am Oberarm (lang = 0)

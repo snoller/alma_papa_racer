@@ -4,6 +4,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Kino := preload("res://kino.gd")
 const Haus := preload("res://haus.gd")
 const Partie := preload("res://partie.gd")
 
@@ -17,6 +18,9 @@ var tipps := ["Tippe auf ein Mauseloch: Ein Lappen geht schnell, ein Brett hält
 	"In einem sauberen Zimmer darfst du schmücken. Das kostet 3 Taler.",
 	"Tippe beim Arbeiten auf „Schneller!“, so oft du kannst."]
 # ================================================================
+
+const ETAGE := Vector2(940, 214)
+const HAUS := Rect2(50, -10, 1020, 690)   # dieser Ausschnitt wird als Bild gemerkt
 
 var boden0 := 262.0            # Fußboden der obersten Etage, jede weitere ist 190 tiefer
 var ich := 1
@@ -47,6 +51,10 @@ var rang := {}                 # Antwort der Rangliste nach dem Spiel
 var gemeldet := false
 
 var welt: Node2D
+var etagen := []               # Leinwände für die Dinge im Haus
+var garten: SubViewport
+var garten_uhr := 0.0
+var bild_nr := 0
 var figuren: Node2D
 var hud: Control
 var knoepfe: Control
@@ -67,9 +75,31 @@ func _ready() -> void:
 		Rangliste.hole(tag)
 	welt = Node2D.new()
 	add_child(welt)
+	# Das Haus ändert sich nie: Es wird einmal auf eine Leinwand gemalt und ist dann nur noch ein Bild
 	var haus := Node2D.new()
-	haus.draw.connect(_male_haus.bind(haus))
+	haus.material = Kino.klebstoff()
+	var fein := clampf(get_window().size.y / 720.0, 1.0, 2.0)
+	var leinwand: SubViewport = Kino.leinwand(self, HAUS.size, fein, func(c):
+		c.position = -HAUS.position * fein
+		_male_haus(c))
+	haus.draw.connect(func(): haus.draw_texture_rect(leinwand.get_texture(), HAUS, false))
 	welt.add_child(haus)
+	# Schmuck, Löcher, Fallen und Schmutz: jede Etage hat eine Leinwand, in jedem Bild wird eine davon erneuert
+	for e in 3:
+		etagen.append(Kino.leinwand(self, ETAGE, fein, _male_dinge.bind(e)))
+	var dinge := Node2D.new()
+	dinge.material = Kino.klebstoff()
+	dinge.draw.connect(func():
+		for e in 3:
+			dinge.draw_texture_rect(etagen[e].get_texture(), Rect2(Vector2(90, boden(e) - 192.0), ETAGE), false))
+	welt.add_child(dinge)
+	# Der Garten verändert sich nur langsam (es wird Abend), den malen wir alle anderthalb Sekunden neu
+	var g := get_viewport_rect().size
+	var garten_fein := minf(fein, 1.5)
+	garten = Kino.leinwand(self, g, garten_fein, _male_garten)
+	get_viewport().size_changed.connect(func():   # Handy gedreht oder Fenster verändert
+		garten.size = Vector2i((get_viewport_rect().size * garten_fein).ceil())
+		_erneuere(garten))
 	figuren = Node2D.new()
 	figuren.draw.connect(_male_figuren)
 	welt.add_child(figuren)
@@ -352,13 +382,14 @@ func _tippe(p: Vector2) -> void:
 		_frage_boden(p.x, e)
 
 
-func _wahl(t: String, bild: String, an: bool, tun: Callable) -> Dictionary:
-	return {"t": t, "bild": bild, "an": an, "tun": tun}
+# zahl: wie viele man noch hat (oder was es kostet), -1 = keine Plakette
+func _wahl(t: String, bild: String, an: bool, tun: Callable, zahl := -1) -> Dictionary:
+	return {"t": t, "bild": bild, "an": an, "tun": tun, "zahl": zahl}
 
 
 func _frage_loch(i: int) -> void:
 	var l: Dictionary = z["loecher"][i]
-	auswahl = {"o": Vector2(l["x"], boden(l["e"]) - 95.0), "wahl": [
+	auswahl = {"o": Vector2(l["x"], boden(l["e"]) - 112.0), "wahl": [
 		_wahl("Lappen", "lappen", l["zu"] == 0, func(): Spiel.tue("lappen", {"wo": i})),
 		_wahl("Brett", "brett", true, func(): Spiel.tue("brett", {"wo": i}))]}
 	Spiel.ton("klick")
@@ -366,9 +397,9 @@ func _frage_loch(i: int) -> void:
 
 func _frage_boden(x: float, e: int) -> void:
 	var zimmer := Haus.zimmer_bei(x, e)
-	auswahl = {"o": Vector2(x, boden(e) - 95.0), "wahl": [
-		_wahl("Lebend: %d" % z["vorrat"]["lebend"], "lebend", z["vorrat"]["lebend"] > 0, func(): Spiel.tue("falle", {"wo": 0, "x": x, "e": e})),
-		_wahl("Tot: %d" % z["vorrat"]["tot"], "tot", z["vorrat"]["tot"] > 0, func(): Spiel.tue("falle", {"wo": 1, "x": x, "e": e})),
+	auswahl = {"o": Vector2(x, boden(e) - 112.0), "wahl": [
+		_wahl("Lebendfalle", "lebend", z["vorrat"]["lebend"] > 0, func(): Spiel.tue("falle", {"wo": 0, "x": x, "e": e}), z["vorrat"]["lebend"]),
+		_wahl("Totfalle", "tot", z["vorrat"]["tot"] > 0, func(): Spiel.tue("falle", {"wo": 1, "x": x, "e": e}), z["vorrat"]["tot"]),
 		_wahl("Schmücken", "deko", true, _frage_deko.bind(zimmer, x, e))]}
 
 
@@ -384,7 +415,7 @@ func _frage_deko(zimmer: int, x: float, e: int) -> void:
 		var platz := zimmer * 3 + k
 		w.append(_wahl(["Bild", "Teppich", "Girlande"][k], ["wand", "teppich", "girlande"][k], z["deko"].get(platz, 0) != 1,
 			func(): Spiel.tue("deko", {"wo": platz})))
-	auswahl = {"o": Vector2(x, boden(e) - 95.0), "wahl": w}
+	auswahl = {"o": Vector2(x, boden(e) - 112.0), "wahl": w}
 
 
 func _dreckig(zimmer: int) -> bool:
@@ -394,8 +425,8 @@ func _dreckig(zimmer: int) -> bool:
 
 func _wahl_ort(a: Dictionary, i: int) -> Vector2:
 	var n: int = a["wahl"].size()
-	var mitte := clampf(a["o"].x, 20.0 + n * 64.0, 1260.0 - n * 64.0)
-	return Vector2(mitte + (i - (n - 1) / 2.0) * 128.0, maxf(a["o"].y, 130.0))
+	var mitte := clampf(a["o"].x, 20.0 + n * 68.0, 1260.0 - n * 68.0)
+	return Vector2(mitte + (i - (n - 1) / 2.0) * 136.0, clampf(a["o"].y, 130.0, 610.0))
 
 
 # =================================================================
@@ -429,9 +460,20 @@ func _process(delta: float) -> void:
 	welt.position = _rand() + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * wackeln
 	hud.size = get_viewport_rect().size
 	knoepfe.position = _rand()
+	bild_nr += 1
+	_erneuere(etagen[bild_nr % 3])
+	garten_uhr += delta
+	if garten_uhr > 1.5:
+		garten_uhr = 0.0
+		_erneuere(garten)
 	queue_redraw()
 	figuren.queue_redraw()
 	hud.queue_redraw()
+
+
+func _erneuere(leinwand: SubViewport) -> void:
+	leinwand.get_child(0).queue_redraw()
+	leinwand.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _zaehle_an() -> void:
@@ -517,84 +559,158 @@ func _arbeits_ton(delta: float) -> void:
 #  MALEN: HAUS UND GARTEN
 # =================================================================
 
-func _draw() -> void:   # Himmel und Garten (füllt auch breite Handys)
+func _draw() -> void:   # Garten als Bild, dazu ziehende Wolken und Blumen im Wind
+	var g := get_viewport_rect().size
+	var o := _rand()
+	var spaet := clampf(uhr / dauer, 0.0, 1.0)
+	draw_texture_rect(garten.get_texture(), Rect2(Vector2.ZERO, g), false)
+	for i in 5:
+		var x := fposmod(i * 390.0 + bild_uhr * 9.0, g.x + 300.0) - 150.0
+		var y := 110.0 + (i * 71) % 170
+		for k in 4:
+			Maler.weich(self, Vector2(x + k * 27, y - (13 if k in [1, 2] else 0)), Vector2(40, 32), Color(Color.WHITE.lerp(Color("ffc8a8"), spaet), 0.95))
+	var y := o.y + boden(2)
+	# Wiese rechts mit Blumen, die sich im Wind wiegen
+	for i in 22:
+		var b := Vector2(o.x + 1062 + i * 24.0, y + 3)
+		var weht := Vector2(sin(bild_uhr * 1.5 + i) * 3.0, -18 - (i * 7) % 17)
+		draw_line(b, b + weht, Color("3f8a2e"), 2.6, true)
+		draw_line(b + Vector2(5, 0), b + Vector2(5, 0) + weht * 0.6, Color("5fae3e"), 2.2, true)
+		if i % 2:
+			for k in 5:
+				Maler.scheibe(self, b + weht + Vector2.from_angle(k * TAU / 5.0) * 4.4, 3.3, Maler.FARBEN[(i * 3) % 10].lightened(0.25))
+			Maler.scheibe(self, b + weht, 2.8, Color("ffe45c"))
+
+
+# Himmel, Hügel, Bäume und Nachbar (auf eine Leinwand, füllt auch breite Handys)
+func _male_garten(c: Node2D) -> void:
 	var g := get_viewport_rect().size
 	var o := _rand()
 	var spaet := clampf(uhr / dauer, 0.0, 1.0)   # es wird langsam Abend
-	var oben := Color("7ec8f0").lerp(Color("4a3a80"), spaet)
-	var unten := Color("d8f2ff").lerp(Color("ffb27a"), spaet)
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]), PackedColorArray([oben, oben, unten, unten]))
-	draw_circle(Vector2(g.x - 150, 200 + 330 * spaet), 46, Color("fff2a0").lerp(Color("ff8a4f"), spaet))
-	for i in 5:
-		var x := fposmod(i * 390.0 + bild_uhr * 9.0, g.x + 300.0) - 150.0
-		for k in 3:
-			draw_circle(Vector2(x + k * 34, 120 + (i * 71) % 170 - (12 if k == 1 else 0)), 26 + (8 if k == 1 else 0), Color(1, 1, 1, 0.75))
+	var oben := Color("5fb8ec").lerp(Color("3a2f78"), spaet)
+	var unten := Color("e4f6ff").lerp(Color("ffb070"), spaet)
+	c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]), PackedColorArray([oben, oben, unten, unten]))
+	if spaet > 0.55:
+		for i in 26:
+			Maler.scheibe(c, Vector2(fposmod(i * 197.0, g.x), 20 + (i * 71) % 260), 1.3 + 0.7 * sin(bild_uhr * 2.0 + i), Color(1, 1, 0.9, (spaet - 0.55) * 1.6))
+	var sonne := Vector2(g.x - 150, 200 + 330 * spaet)
+	Maler.weich(c, sonne, Vector2(190, 190), Color(Color("fff0a0").lerp(Color("ff7a3f"), spaet), 0.7))
+	Maler.ovalflaeche(c, sonne, Vector2(44, 44), Color("fff6b8").lerp(Color("ff9a5f"), spaet), 0.0)
 	var y := o.y + boden(2)
-	draw_circle(Vector2(g.x - 60, y + 190), 330, Color("7cc25a"))
-	draw_circle(Vector2(20, y + 240), 330, Color("6ab04c"))
-	draw_rect(Rect2(0, y, g.x, g.y - y), Color("6a4326"))
-	draw_rect(Rect2(0, y, g.x, 16), Color("5fa83e"))
-	# Nachbars Haus und Zaun links
-	draw_rect(Rect2(o.x - 260, y - 150, 220, 150), Color("c9a0b8"))
-	draw_colored_polygon(PackedVector2Array([Vector2(o.x - 280, y - 150), Vector2(o.x - 150, y - 230), Vector2(o.x - 20, y - 150)]), Color("8a4a5a"))
-	for i in 7:
-		var x := o.x - 48 + i * 17.0
-		draw_rect(Rect2(x, y - 62, 12, 62), Color("f4e8d0"))
-		draw_colored_polygon(PackedVector2Array([Vector2(x, y - 62), Vector2(x + 6, y - 72), Vector2(x + 12, y - 62)]), Color("f4e8d0"))
-	draw_rect(Rect2(o.x - 52, y - 48, 124, 8), Color("dccba8"))
-	# Wiese rechts mit Blumen
-	for i in 16:
-		var b := Vector2(o.x + 1070 + i * 34.0, y + 2)
-		draw_line(b, b - Vector2(sin(bild_uhr * 1.5 + i) * 3.0, 18 + (i * 7) % 15), Color("3f8a2e"), 3)
-		if i % 2:
-			draw_circle(b - Vector2(sin(bild_uhr * 1.5 + i) * 3.0, 20 + (i * 7) % 15), 6, Maler.FARBEN[(i * 3) % 10].lightened(0.2))
+	# Hügel, Bäume, Wiese
+	Maler.ovalflaeche(c, Vector2(g.x - 60, y + 190), Vector2(350, 330), Color("8ccf64").lerp(Color("4a7a4a"), spaet * 0.6), 0.0)
+	Maler.ovalflaeche(c, Vector2(20, y + 240), Vector2(340, 330), Color("74bb54").lerp(Color("3f6a44"), spaet * 0.6), 0.0)
+	_male_baum(c, Vector2(g.x - 58, y - 92), 1.0, spaet)
+	_male_baum(c, Vector2(g.x - 178, y - 104), 0.62, spaet)
+	c.draw_polygon(PackedVector2Array([Vector2(0, y + 8), Vector2(g.x, y + 8), g, Vector2(0, g.y)]), PackedColorArray([Color("7a4e2c"), Color("7a4e2c"), Color("4a2c18"), Color("4a2c18")]))
+	for i in 22:   # Steinchen in der Erde
+		Maler.ovalflaeche(c, Vector2(fposmod(i * 91.0, g.x), y + 30 + (i * 37) % 44), Vector2(6 + i % 4, 4), Color("a08468"), 1.0)
+	c.draw_rect(Rect2(0, y, g.x, 14), Color("5fae3e").lerp(Color("3f7a3a"), spaet * 0.6))
+	c.draw_rect(Rect2(0, y, g.x, 4), Color("9adf68").lerp(Color("5a9a4a"), spaet * 0.6))
+	_male_nachbar(c, Vector2(o.x - 150, y), spaet)
 
 
+func _male_baum(c: Node2D, fuss: Vector2, s: float, spaet: float) -> void:
+	c.draw_line(fuss, fuss - Vector2(0, 74) * s, Color("5a3a20"), 17.0 * s, true)
+	c.draw_line(fuss - Vector2(2, 0) * s, fuss - Vector2(2, 74) * s, Color("8a5c34"), 9.0 * s, true)
+	var laub := Color("4fa53c").lerp(Color("2f5f38"), spaet * 0.6)
+	for p in [[-26, -86, 25], [26, -86, 25], [0, -78, 28], [-13, -110, 25], [15, -112, 23]]:
+		Maler.ovalflaeche(c, fuss + Vector2(p[0] + sin(bild_uhr + p[0]) * 1.2, p[1]) * s, Vector2(p[2], p[2] * 0.92) * s, laub, 2.0 * s, 0.24)
+	for p in [[-18, -92], [14, -84], [24, -104], [-6, -114], [2, -96]]:
+		Maler.ovalflaeche(c, fuss + Vector2(p[0], p[1]) * s, Vector2(4.4, 4.4) * s, Color("e8402f"), 1.0 * s)
+
+
+# Das Haus vom Nachbarn und der Zaun, über den man Mäuse schmuggeln kann
+func _male_nachbar(c: Node2D, m: Vector2, spaet: float) -> void:
+	Maler.kiste(c, Rect2(m.x - 110, m.y - 150, 220, 150), Color("e0b4cc"))
+	Maler.flaeche_eckig(c, [m + Vector2(-136, -146), m + Vector2(0, -236), m + Vector2(136, -146)], Color("a4505f"), 2.6)
+	for r in 4:
+		for i in 9 - r * 2:
+			c.draw_arc(m + Vector2(-88 + r * 22 + i * 22, -154 - r * 20), 11.0, 0.1, PI - 0.1, 8, Color("7a3442"), 2.0, true)
+	for x in [-62.0, 34.0]:
+		Maler.kiste(c, Rect2(m + Vector2(x, -112), Vector2(40, 40)), Color("fff6e4"))
+		c.draw_rect(Rect2(m + Vector2(x + 5, -107), Vector2(30, 30)), Color("9fd8f0").lerp(Color("ffd870"), clampf(spaet * 2.0 - 0.6, 0.0, 1.0)))
+		c.draw_rect(Rect2(m + Vector2(x + 18, -107), Vector2(4, 30)), Color("fff6e4"))
+	for i in 8:
+		var x := m.x + 98 + i * 17.0
+		Maler.flaeche_eckig(c, [Vector2(x, m.y), Vector2(x, m.y - 60), Vector2(x + 6.5, m.y - 72), Vector2(x + 13, m.y - 60), Vector2(x + 13, m.y)], Color("fff4de"), 1.6)
+	for h in [48.0, 20.0]:
+		Maler.kiste(c, Rect2(m.x + 94, m.y - h, 142, 7), Color("f0dfc0"), 1.4)
+
+
+# Schnitt durch das Haus. Wird nur einmal gemalt (siehe _ready).
 func _male_haus(c: Node2D) -> void:
 	var oben := boden(0) - 190.0
-	c.draw_colored_polygon(PackedVector2Array([Vector2(74, oben), Vector2(150, oben - 46), Vector2(970, oben - 46), Vector2(1046, oben)]), Color("b8402f"))
-	for i in 12:
-		c.draw_line(Vector2(160 + i * 72, oben - 46), Vector2(118 + i * 80, oben), Color("953020"), 4)
-	c.draw_rect(Rect2(98, oben - 4, 924, 580), Color("7a4a2a"))
+	# Dach mit Ziegeln, Schornstein
+	Maler.kiste(c, Rect2(842, oben - 74, 46, 60), Color("b86a50"))
+	for i in 3:
+		c.draw_line(Vector2(844, oben - 62 + i * 14), Vector2(886, oben - 62 + i * 14), Color("8a4634"), 1.6, true)
+	Maler.kiste(c, Rect2(836, oben - 80, 58, 10), Color("8a4634"))
+	Maler.flaeche_eckig(c, [Vector2(68, oben), Vector2(150, oben - 50), Vector2(970, oben - 50), Vector2(1052, oben)], Color("cc4a36"), 3.0)
+	for z in 3:
+		var y := oben - 46 + z * 17.0
+		var weit := 72.0 - z * 26.0
+		for i in int((900.0 - 2.0 * weit + 60.0) / 24.0):
+			c.draw_arc(Vector2(110 + weit * 0.62 + i * 24.0 + (z % 2) * 12.0, y), 12.0, 0.1, PI - 0.1, 8, Color("93301f"), 2.4, true)
+	Maler.holz(c, Rect2(92, oben - 7, 936, 13), Color("8a5632"))
+	# Mauern
+	c.draw_rect(Rect2(95, oben, 930, 586), Color("6a3f22"))
 	for nr in 9:
 		Maler.zimmer(c, nr, Vector2(Haus.LINKS + (nr % 3) * 300.0, boden(int(nr / 3.0))))
 	for e in 3:
-		c.draw_rect(Rect2(98, boden(e), 924, 12), Color("7a4a2a"))
-		c.draw_rect(Rect2(98, boden(e), 924, 4), Color("c98c4a"))
+		Maler.holz(c, Rect2(95, boden(e), 930, 13), Color("a06a3c"))
+		c.draw_rect(Rect2(110, boden(e), 900, 3), Color("e8b878"))
+		if e < 2:
+			Maler.weich(c, Vector2(560, boden(e) + 18), Vector2(560, 14), Color(0.1, 0.03, 0.05, 0.5))
 		for x in [410.0, 710.0]:   # Zimmerwände mit offenem Durchgang
-			c.draw_rect(Rect2(x - 5, boden(e) - 190, 10, 84), Color("7a4a2a"))
-	for x in [98.0, 1010.0]:   # Haustüren unten
-		c.draw_rect(Rect2(x, boden(2) - 104, 12, 104), Color("e8c890"))
+			Maler.holz(c, Rect2(x - 7, boden(e) - 190, 14, 86), Color("a06a3c"))
+			Maler.holz(c, Rect2(x - 10, boden(e) - 107, 20, 7), Color("c98c4a"))
+	for x in [95.0, 1010.0]:
+		for i in 24:   # Ziegelmauer außen
+			Maler.kiste(c, Rect2(x + 1, oben + 4 + i * 23.6, 13, 20), Color("c07a5a") if i % 2 else Color("b06a4c"), 1.0)
+		c.draw_rect(Rect2(x, boden(2) - 104, 15, 104), Color("fff0d0"))   # Haustür steht offen
+		Maler.kiste(c, Rect2(x - 3, boden(2) - 111, 21, 8), Color("e8c890"), 1.6)
 	# Leiter
-	for d in [-15.0, 15.0]:
-		c.draw_rect(Rect2(Haus.LEITER + d - 3, boden(0) - 34, 6, 414), Color("8a5a2a"))
+	Maler.weich(c, Vector2(Haus.LEITER + 6, boden(1) - 30), Vector2(38, 260), Color(0.1, 0.03, 0.05, 0.25))
 	for i in 21:
-		c.draw_rect(Rect2(Haus.LEITER - 15, boden(0) - 26 + i * 20, 30, 5), Color("c98c4a"))
+		Maler.holz(c, Rect2(Haus.LEITER - 15, boden(0) - 26 + i * 20, 30, 5), Color("e0a860"))
+	for d in [-16.0, 16.0]:
+		Maler.holz(c, Rect2(Haus.LEITER + d - 3.5, boden(0) - 36, 7, 416), Color("a8703c"))
+
+
+# Alles, was in einer Etage herumhängt oder -liegt (auf die Leinwand der Etage)
+func _male_dinge(c: Node2D, e: int) -> void:
+	var weg := Vector2(-90, 192.0 - boden(e))   # die Leinwand fängt links oben in der Etage an
+	for platz in z["deko"]:
+		var nr := int(platz / 3.0)
+		if int(nr / 3.0) == e:
+			Maler.schmuck(c, platz, z["deko"][platz], Vector2(Haus.LINKS + (nr % 3) * 300.0, boden(e)) + weg, bild_uhr)
+	for l in z["loecher"]:
+		if l["e"] == e:
+			Maler.loch(c, Vector2(l["x"], boden(e)) + weg, l["zu"], bild_uhr)
+	for m in z["matsch"]:
+		if m["e"] == e:
+			Maler.matsch(c, Vector2(m["x"], boden(e)) + weg)
+	for k in z["koettel"]:
+		var ort: Array = Haus.KOETTEL_ORTE[k["ort"]]
+		if ort[2] == e:
+			Maler.koettel(c, Vector2(ort[0], boden(e) - ort[1]) + weg, bild_uhr + k["id"])
+	for f in z["fallen"]:
+		if f["e"] == e:
+			Maler.falle(c, Vector2(f["x"], boden(e)) + weg, 1.0, f["art"], f["voll"], bild_uhr)
 
 
 func _male_figuren() -> void:
 	var c := figuren
-	for platz in z["deko"]:
-		var nr := int(platz / 3.0)
-		Maler.schmuck(c, platz, z["deko"][platz], Vector2(Haus.LINKS + (nr % 3) * 300.0, boden(int(nr / 3.0))), bild_uhr)
-	for l in z["loecher"]:
-		Maler.loch(c, Vector2(l["x"], boden(l["e"])), l["zu"], bild_uhr)
-	for m in z["matsch"]:
-		Maler.matsch(c, Vector2(m["x"], boden(m["e"])))
-	for k in z["koettel"]:
-		var ort: Array = Haus.KOETTEL_ORTE[k["ort"]]
-		Maler.koettel(c, Vector2(ort[0], boden(ort[2]) - ort[1]), bild_uhr + k["id"])
 	for f in z["fallen"]:
-		var o := Vector2(f["x"], boden(f["e"]))
-		Maler.falle(c, o, 1.0, f["art"], f["voll"], bild_uhr)
 		if f["voll"]:
-			_zeiger(c, o - Vector2(0, 40))
+			_zeiger(c, Vector2(f["x"], boden(f["e"]) - 40))
 	for id in maeuse:
 		var m: Dictionary = maeuse[id]
 		var e: float = m["p"].y
 		if absf(e - roundf(e)) > 0.06:   # klettert in der Wand: man sieht nur Augen wandern
 			for d in [-4.0, 4.0]:
-				c.draw_circle(Vector2(m["p"].x + d, boden(e) - 12), 2.6, Color("fff36b"))
+				Maler.scheibe(c, Vector2(m["p"].x + d, boden(e) - 12), 2.6, Color("fff36b"))
 			continue
 		Maler.maus(c, Vector2(m["p"].x, boden(e)), 1.0, bild_uhr + id, m["blick"], [Color("8f8790"), Color("a88a70"), Color("b9b2b8")][id % 3], m["rennt"])
 	if _ich().get("traegt", false):
@@ -611,13 +727,14 @@ func _male_figuren() -> void:
 			continue
 		var l: Dictionary = leute[wer["platz"]]
 		var o := Vector2(l["p"].x, boden(l["p"].y))
-		Maler.mensch(c, o, 1.12, wer["farbe"], {"zeit": bild_uhr, "blick": l["blick"], "laeuft": l["laeuft"], "traegt": l["traegt"], "arbeitet": l["anteil"] >= 0.0})
-		Maler.text(c, o - Vector2(0, 96), wer["name"], 19, Color("ffe45c") if nr == ich else Color.WHITE, 200)
+		Maler.mensch(c, o, 1.12, wer["farbe"], {"zeit": bild_uhr, "blick": l["blick"], "laeuft": l["laeuft"], "traegt": l["traegt"], "arbeitet": l["anteil"] >= 0.0,
+			"werkzeug": {1: "hammer", 2: "schwamm", 3: "schwamm", 6: "schwamm"}.get(int(l["arbeit"]), "")})
+		Maler.text(c, o - Vector2(0, 116), wer["name"], 19, Color("ffe45c") if nr == ich else Color.WHITE, 200)
 		if l["anteil"] >= 0.0:
-			c.draw_arc(o - Vector2(0, 124), 14, 0, TAU, 28, Color(0, 0, 0, 0.45), 8)
-			c.draw_arc(o - Vector2(0, 124), 14, -PI / 2.0, -PI / 2.0 + TAU * minf(l["anteil"], 1.0), 28, Color("8fff6a"), 6)
+			c.draw_arc(o - Vector2(0, 148), 14, 0, TAU, 28, Color(0, 0, 0, 0.45), 8)
+			c.draw_arc(o - Vector2(0, 148), 14, -PI / 2.0, -PI / 2.0 + TAU * minf(l["anteil"], 1.0), 28, Color("8fff6a"), 6)
 		if nr == ich and l["auftraege"] > 1:
-			Maler.text(c, o - Vector2(-24, 116), "+%d" % (l["auftraege"] - 1), 20, Color("8fe0ff"))
+			Maler.text(c, o - Vector2(-26, 141), "+%d" % (l["auftraege"] - 1), 20, Color("8fe0ff"))
 	for t in teilchen:
 		var a: float = clampf(t["zeit"] / t["lang"] * 1.6, 0.0, 1.0)
 		var f := Color(t["farbe"], a)
@@ -633,10 +750,10 @@ func _male_figuren() -> void:
 				c.draw_arc(t["p"], t["r"] * (1.6 - a), 0, TAU, 24, f, 4)
 			"herz":
 				for d in [-0.5, 0.5]:
-					c.draw_circle(t["p"] + Vector2(d * t["r"], 0), t["r"] * 0.56, f)
+					Maler.scheibe(c, t["p"] + Vector2(d * t["r"], 0), t["r"] * 0.56, f)
 				c.draw_colored_polygon(PackedVector2Array([t["p"] + Vector2(-t["r"], 2), t["p"] + Vector2(t["r"], 2), t["p"] + Vector2(0, t["r"] * 1.4)]), f)
 			_:
-				c.draw_circle(t["p"], t["r"], f)
+				Maler.scheibe(c, t["p"], t["r"], f)
 	for s in sprueche:
 		Maler.text(c, s["p"] - Vector2(0, s["zeit"] * 26.0), s["text"], int(s["gross"] * minf(0.5 + s["zeit"] * 5.0, 1.0)), Color(s["farbe"], minf((1.7 - s["zeit"]) * 2.5, 1.0)), 460)
 	if not auswahl.is_empty():
@@ -649,37 +766,50 @@ func _zeiger(c: Node2D, o: Vector2) -> void:
 	c.draw_colored_polygon(PackedVector2Array([o + Vector2(-10, -20 - h), o + Vector2(10, -20 - h), o + Vector2(0, -5 - h)]), Color("ffe45c"))
 
 
+# Runde Knöpfe mit Bild, darunter ein Schildchen mit dem Namen, oben rechts die Anzahl
 func _male_auswahl(c: Node2D) -> void:
+	var schrift := ThemeDB.fallback_font
 	for i in auswahl["wahl"].size():
 		var w: Dictionary = auswahl["wahl"][i]
 		var o := _wahl_ort(auswahl, i)
-		var a := 1.0 if w["an"] else 0.4
-		c.draw_circle(o + Vector2(0, 4), 54, Color(0, 0, 0, 0.3))
-		c.draw_circle(o, 54, Color.WHITE if w["an"] else Color("b8b0a8"))
-		c.draw_circle(o, 48, Color("fff0cf") if w["an"] else Color("d0c8c0"))
+		var an: bool = w["an"]
+		Maler.weich(c, o + Vector2(0, 10), Vector2(76, 74), Color(0.1, 0.05, 0.05, 0.6))
+		Maler.ovalflaeche(c, o, Vector2(52, 52), Color.WHITE if an else Color("bdb4ab"), 2.0, 0.05)
+		Maler.ovalflaeche(c, o, Vector2(46, 46), Color("fff0cf") if an else Color("cfc6bd"), 0.0)
 		match w["bild"]:
 			"lappen":
 				Maler.loch(c, o + Vector2(0, 14), 1, 0.0)
 			"brett":
 				Maler.loch(c, o + Vector2(0, 14), 2, 0.0)
 			"lebend", "tot":
-				Maler.falle(c, o + Vector2(0, 12), 1.25, w["bild"], false, 0.0)
+				Maler.falle(c, o + Vector2(0, 16), 1.35, w["bild"], false, 0.0)
 			"deko":
 				for k in 6:
-					c.draw_circle(o + Vector2(0, -8) + Vector2.from_angle(k * TAU / 6.0) * 14.0, 10, Color(Color("ef7fa8"), a))
-				c.draw_circle(o + Vector2(0, -8), 9, Color(Color("ffe45c"), a))
+					Maler.ovalflaeche(c, o + Vector2.from_angle(k * TAU / 6.0) * 15.0, Vector2(11, 11), Color("ef7fa8"), 1.6)
+				Maler.ovalflaeche(c, o, Vector2(9, 9), Color("ffe45c"), 1.6)
 			"wand":
-				c.draw_rect(Rect2(o + Vector2(-26, -30), Vector2(52, 40)), Color("e8c040"))
-				c.draw_rect(Rect2(o + Vector2(-21, -25), Vector2(42, 30)), Color("8fd0f0"))
-				c.draw_circle(o + Vector2(8, -14), 6, Color("ffe45c"))
+				Maler.kiste(c, Rect2(o + Vector2(-27, -21), Vector2(54, 42)), Color("d8a030"))
+				c.draw_rect(Rect2(o + Vector2(-21, -15), Vector2(42, 30)), Color("8fd0f0"))
+				Maler.scheibe(c, o + Vector2(9, -4), 6, Color("ffe45c"))
+				c.draw_colored_polygon(PackedVector2Array([o + Vector2(-21, 15), o + Vector2(-6, -5), o + Vector2(9, 15)]), Color("4fae4a"))
 			"teppich":
-				Maler.oval(c, o + Vector2(0, -8), Vector2(34, 14), Color("e8503a"))
-				Maler.oval(c, o + Vector2(0, -8), Vector2(22, 8), Color("ffd88a"))
+				Maler.ovalflaeche(c, o, Vector2(35, 15), Color("e8503a"), 2.0)
+				Maler.oval(c, o, Vector2(25, 9.5), Color("ffd88a"))
+				Maler.oval(c, o, Vector2(14, 5), Color("e8503a"))
 			"girlande":
 				for k in 4:
-					var q := o + Vector2(-30 + k * 20, -16 + sin(k * PI / 3.0) * 8.0)
-					c.draw_colored_polygon(PackedVector2Array([q + Vector2(-9, 0), q + Vector2(9, 0), q + Vector2(0, 20)]), Maler.FARBEN[k * 2 + 1])
-		Maler.text(c, o + Vector2(0, 40), w["t"], 21, Color.WHITE, 160)
+					var q := o + Vector2(-30 + k * 20, -10 + sin(k * PI / 3.0) * 8.0)
+					Maler.flaeche_eckig(c, [q + Vector2(-9, 0), q + Vector2(9, 0), q + Vector2(0, 20)], Maler.FARBEN[k * 2 + 1], 1.4)
+		if not an:
+			Maler.scheibe(c, o, 47, Color(0.75, 0.7, 0.66, 0.55))
+		# Schildchen: immer mittig unter dem Kreis und immer gleich hoch
+		var text: String = w["t"]
+		var breit := maxf(schrift.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 22.0, 84.0)
+		c.draw_style_box(UI.kasten(Color("3a2416"), 13, Color("ffe0a0") if an else Color("a89c90"), 2), Rect2(o + Vector2(-breit / 2.0, 50), Vector2(breit, 29)))
+		c.draw_string(schrift, o + Vector2(-breit / 2.0, 71), text, HORIZONTAL_ALIGNMENT_CENTER, breit, 19, Color.WHITE if an else Color("c8bdb2"))
+		if w["zahl"] >= 0:
+			Maler.ovalflaeche(c, o + Vector2(38, -36), Vector2(16, 16), Color("ff4f79") if an else Color("8a8078"), 2.4)
+			c.draw_string(schrift, o + Vector2(22, -28.5), str(w["zahl"]), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color.WHITE)
 
 
 # =================================================================
