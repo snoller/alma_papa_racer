@@ -15,11 +15,12 @@ https://totenreich.no-net.de/bestenliste hierher weiter (mit Passwortschutz).
 
   GET  /bestenliste/spiel?spiel=glibber    -> {"spiel", "liste": [{"name", "punkte", "datum"}, ...]}
   POST /bestenliste/spiel                  -> {"spiel", "name", "punkte"}. Pro Name zählt das beste Ergebnis.
-                                              Antwort: {"platz": n, "verbessert": ja/nein, "liste": [...]}
+                                              Antwort: {"platz", "verbessert", "vorher", "gesamt", "liste", "woche": {dasselbe}}
+  GET  /bestenliste/alles                  -> alles für die Startseite der Spielekiste
                                               Beim Racer sind die "punkte" Hundertstelsekunden, da ist weniger besser.
 
 Gespeichert wird in ~/godot/bestenliste.json (die besten 200), maeuse-tage.json (die letzten 30 Tage)
-und spiele-bestenlisten.json daneben.
+und spiele-bestenlisten.json, spiele-wochen.json, spiele-neuigkeiten.json daneben.
 Zum lokalen Ausprobieren:  python3 web/bestenliste_server.py --port 9081 --datei /tmp/liste.json
 """
 
@@ -36,7 +37,9 @@ MAX_PUNKTE = 5000          # mehr geht im Spiel nicht (Binsengefilde + alle Tate
 MAX_EINTRAEGE = 200
 ANZEIGE = 20
 ARTEN = {"alleine", "zu zweit", "online"}
-PRO_ADRESSE = 30           # höchstens so viele Einträge (die ganze Familie teilt sich eine Adresse) ...
+ANZEIGE_SPIELE = 50
+WOCHEN = 12                # so viele Wochenlisten werden aufgehoben
+PRO_ADRESSE = 60           # höchstens so viele Einträge (die ganze Familie teilt sich eine Adresse) ...
 ZEITRAUM = 600             # ... pro 10 Minuten und Adresse
 
 MAEUSE_WERTE = ("schnell", "dauerhaft", "nett", "schoen")   # je 0 bis 100 Punkte
@@ -46,6 +49,7 @@ MAEUSE_FAMILIEN = 50       # pro Tag
 # Spiele mit einfacher Bestenliste: kleinstes und größtes mögliches Ergebnis, ist weniger besser?
 SPIELE = {
     "glibber": {"von": 0, "bis": 2000, "weniger": False},
+    "maeuse": {"von": 0, "bis": 400, "weniger": False},
     "tisch": {"von": 0, "bis": 6000, "weniger": False},
     "racer-1": {"von": 800, "bis": 60000, "weniger": True},   # je Strecke eine Liste, schnellste Runde
     "racer-2": {"von": 1000, "bis": 60000, "weniger": True},
@@ -80,19 +84,45 @@ def sauberer_name(wert) -> str:
     return name[:14]
 
 
-# ---------- Einfache Bestenlisten (Glibber-Galopp, Kein Handy bei Tisch, Racer) ----------
+# ---------- Bestenlisten der Spiele: "für immer" und "diese Woche" ----------
 
-def spiele_datei() -> str:
-    return os.path.join(os.path.dirname(datei), "spiele-bestenlisten.json")
-
-
-def spiele_laden() -> dict:
+def json_laden(name: str, leer):
+    """Liest eine Datei neben der Bestenliste. Fehlt sie oder ist sie kaputt, gibt es den leeren Wert."""
     try:
-        with open(spiele_datei(), encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(datei), name), encoding="utf-8") as f:
             daten = json.load(f)
-        return daten if isinstance(daten, dict) else {}
+        return daten if isinstance(daten, type(leer)) else leer
     except (OSError, ValueError):
-        return {}
+        return leer
+
+
+def json_speichern(name: str, daten) -> None:
+    ziel = os.path.join(os.path.dirname(datei), name)
+    with open(ziel + ".neu", "w", encoding="utf-8") as f:
+        json.dump(daten, f, ensure_ascii=False, indent=1)
+    os.replace(ziel + ".neu", ziel)
+
+
+def diese_woche() -> str:
+    jahr, woche, _ = date.today().isocalendar()
+    return f"{jahr}-{woche:02d}"
+
+
+def in_liste(liste: list, name: str, punkte: int, weniger: bool) -> dict:
+    """Trägt ein Ergebnis in eine Liste ein. Pro Name bleibt das beste stehen."""
+    alt = next((e for e in liste if e["name"].casefold() == name.casefold()), None)
+    vorher = alt["punkte"] if alt else None
+    besser = alt is None or (punkte < alt["punkte"] if weniger else punkte > alt["punkte"])
+    meiner = alt
+    if besser:
+        if alt is not None:
+            liste.remove(alt)
+        meiner = {"name": name, "punkte": punkte, "datum": date.today().strftime("%d.%m.%Y")}
+        liste.append(meiner)
+        liste.sort(key=lambda e: e["punkte"], reverse=not weniger)
+        del liste[MAX_EINTRAEGE:]
+    return {"platz": liste.index(meiner) + 1 if meiner in liste else 0, "verbessert": besser, "vorher": vorher,
+            "gesamt": len(liste), "liste": liste[:ANZEIGE_SPIELE]}
 
 
 def spiel_eintragen(eingang: dict) -> dict:
@@ -101,23 +131,38 @@ def spiel_eintragen(eingang: dict) -> dict:
     regel = SPIELE.get(spiel)
     if regel is None or not name or not regel["von"] <= punkte <= regel["bis"]:
         raise ValueError("ungültig")
-    alle = spiele_laden()
-    liste = alle.get(spiel, [])
-    alt = next((e for e in liste if e["name"].casefold() == name.casefold()), None)
-    besser = alt is None or (punkte < alt["punkte"] if regel["weniger"] else punkte > alt["punkte"])
-    meiner = alt
-    if besser:
-        if alt is not None:
-            liste.remove(alt)
-        meiner = {"name": name, "punkte": punkte, "datum": date.today().strftime("%d.%m.%Y")}
-        liste.append(meiner)
-        liste.sort(key=lambda e: e["punkte"], reverse=not regel["weniger"])
-        alle[spiel] = liste[:MAX_EINTRAEGE]
-        with open(spiele_datei() + ".neu", "w", encoding="utf-8") as f:
-            json.dump(alle, f, ensure_ascii=False, indent=1)
-        os.replace(spiele_datei() + ".neu", spiele_datei())
-    liste = alle.get(spiel, [])
-    return {"platz": liste.index(meiner) + 1 if meiner in liste else 0, "verbessert": besser, "liste": liste[:ANZEIGE]}
+    alle = json_laden("spiele-bestenlisten.json", {})
+    liste = alle.setdefault(spiel, [])
+    erster = dict(liste[0]) if liste else None
+    antwort = in_liste(liste, name, punkte, regel["weniger"])
+    json_speichern("spiele-bestenlisten.json", alle)
+
+    wochen = json_laden("spiele-wochen.json", {})
+    antwort["woche"] = in_liste(wochen.setdefault(diese_woche(), {}).setdefault(spiel, []), name, punkte, regel["weniger"])
+    json_speichern("spiele-wochen.json", dict(sorted(wochen.items())[-WOCHEN:]))
+
+    if antwort["platz"] == 1 and antwort["verbessert"]:   # neuer Rekord: für die Neuigkeiten auf der Startseite
+        neues = json_laden("spiele-neuigkeiten.json", [])
+        neues.insert(0, {"zeit": int(time.time()), "spiel": spiel, "name": name, "punkte": punkte,
+                         "vor": erster["name"] if erster and erster["name"].casefold() != name.casefold() else ""})
+        json_speichern("spiele-neuigkeiten.json", neues[:30])
+    return antwort
+
+
+def spiel_listen(spiel: str) -> dict:
+    immer = json_laden("spiele-bestenlisten.json", {}).get(spiel, [])
+    woche = json_laden("spiele-wochen.json", {}).get(diese_woche(), {}).get(spiel, [])
+    return {"spiel": spiel, "liste": immer[:ANZEIGE_SPIELE], "woche": {"liste": woche[:ANZEIGE_SPIELE]}}
+
+
+def alles() -> dict:
+    """Für die Startseite der Spielekiste: alle Listen auf einmal, je die besten zehn."""
+    immer, woche = json_laden("spiele-bestenlisten.json", {}), json_laden("spiele-wochen.json", {}).get(diese_woche(), {})
+    spiele = {s: {"immer": immer.get(s, [])[:10], "woche": woche.get(s, [])[:10], "weniger": SPIELE[s]["weniger"]} for s in SPIELE}
+    spiele["totenreich"] = {"immer": [{k: e.get(k) for k in ("name", "punkte", "datum")} for e in laden()[:10]], "woche": [], "weniger": False}
+    heute = maeuse_laden().get(datetime.now(timezone.utc).date().isoformat(), [])
+    return {"spiele": spiele, "neues": json_laden("spiele-neuigkeiten.json", [])[:6],
+            "tageshaus": [{k: e.get(k) for k in ("name", "punkte")} for e in heute[:5]]}
 
 
 # ---------- Haus des Tages (Mäuse-Alarm) ----------
@@ -223,7 +268,10 @@ class Anfrage(BaseHTTPRequestHandler):
             if spiel not in SPIELE:
                 return self._antworte(404, {"fehler": "unbekannt"})
             with sperre:
-                return self._antworte(200, {"spiel": spiel, "liste": spiele_laden().get(spiel, [])[:ANZEIGE]})
+                return self._antworte(200, spiel_listen(spiel))
+        if self.path.split("?")[0].rstrip("/") == "/bestenliste/alles":
+            with sperre:
+                return self._antworte(200, alles())
         if not self._richtiger_pfad():
             return self._antworte(404, {"fehler": "unbekannt"})
         with sperre:

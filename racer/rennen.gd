@@ -4,6 +4,7 @@ extends Node3D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Rekordtafel := preload("res://rekordtafel.gd")
 const StreckeSkript := preload("res://strecke.gd")
 const WeltSkript := preload("res://welt.gd")
 const AutoSkript := preload("res://auto.gd")
@@ -54,7 +55,8 @@ var tabelle := []
 var tabelle_uhr := 0.0
 var ehrung := {}
 var pause_offen := false
-var bestenplatz := {}
+var liste := ""              # welche Bestenliste: "-1", "-2" oder "-3"
+static var antworten := []   # was die Bestenliste zu meinen Rundenzeiten gesagt hat, eine pro Rennen
 var hud: Control
 var knoepfe: Control
 
@@ -65,6 +67,10 @@ func _ready() -> void:
 	hat_touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
 	runden = d["fahr_runden"]
 	strecke = StreckeSkript.new(d["strecke"])
+	liste = "-%d" % (strecke.nr + 1)
+	Bestenliste.hole(liste)
+	if d["runde"] == 1:
+		antworten.clear()
 	ich_dabei = d["spieler"].has(ich)
 	welt = WeltSkript.new()
 	var nummern: Array = d["spieler"].keys()
@@ -415,17 +421,20 @@ func _werte_aus(nr: int) -> void:
 				if meins:
 					_sage_an(s, "Runde %d!" % (k.weiteste + 1))
 					Spiel.ton("runde")
+					_pruefe_rekord(s, k)
 			"letzte":
 				if meins:
 					_sage_an(s, "LETZTE RUNDE!", Color("ff6a4a"))
 					Spiel.ton("letzte")
 					if sichten.size() == 1:
 						Spiel.musik_tempo(1.12)
+					_pruefe_rekord(s, k)
 			"ziel":
-				_melde_fertig(nr)
 				if meins:
 					_sage_an(s, "ZIEL! Platz %d" % a["platz"], Color("8fff6a"))
 					Spiel.ton("ziel")
+					_pruefe_rekord(s, k)
+				_melde_fertig(nr)   # erst nach der Rekordprüfung, sonst steht meine Zeit schon in der Liste
 
 
 func _melde_fertig(nr: int) -> void:
@@ -441,9 +450,22 @@ func _melde_fertig(nr: int) -> void:
 		Spiel.turnier.spieler[nr]["x"] = k.weg
 		Spiel.turnier.fertig(nr, zeit, k.beste_runde)
 	if a["bot"] == null and k.beste_runde < 600.0:   # schnellste Runde in die Bestenliste
-		if nr == ich:
-			Bestenliste.neu.connect(func(antwort): bestenplatz = antwort, CONNECT_ONE_SHOT)
-		Bestenliste.melde(strecke.nr, Spiel.mein_name if nr == ich else a["name"], int(k.beste_runde * 100.0))
+		var punkte := int(k.beste_runde * 100.0)
+		Bestenliste.melde(Spiel.mein_name if nr == ich else a["name"], punkte, _rekord_da.bind(punkte, strecke.name) if nr == ich else Callable(), liste)
+
+
+static func _rekord_da(antwort: Dictionary, punkte: int, wo: String) -> void:
+	if antwort.has("platz"):
+		antworten.append({"antwort": antwort, "punkte": punkte, "wo": wo})
+
+
+# Eine Runde ist geschafft: War das schneller als der Streckenrekord?
+func _pruefe_rekord(s: Dictionary, k) -> void:
+	if not s.has("rekord") and Bestenliste.schlaegt_rekord(int(k.beste_runde * 100.0), liste):
+		s["rekord"] = true
+		_sage_an(s, "STRECKENREKORD!", Color("ffd21f"))
+		Spiel.ton("sieg")
+		Spiel.brumm(200)
 
 
 func _rempeln() -> void:
@@ -728,6 +750,7 @@ func _male_sicht(s: Dictionary, r: Rect2) -> void:
 			Maler.text(hud, ecke + Vector2(28, 156), Spiel.zeit_text(maxf(uhr, 0.0)), 24)
 			if k.beste_runde < 999.0:
 				Maler.text(hud, ecke + Vector2(28, 184), "Beste: " + Spiel.zeit_text(k.beste_runde), 20, Color("8fff6a"))
+			Maler.text(hud, ecke + Vector2(28, 210), Bestenliste.rekord_text(liste), 20, Color("ffd21f"))
 			_male_tacho(Vector2(m.x, r.end.y - 34), a, k)
 			if not (hat_touch and sichten.size() == 1):
 				_male_ding_feld(Vector2(r.end.x - 84, r.end.y - 84), 58.0, k.ding, "E" if s["nr"] == ich else "Enter")
@@ -742,6 +765,9 @@ func _male_sicht(s: Dictionary, r: Rect2) -> void:
 		if zahl > 3:
 			Maler.text(hud, o, strecke.name, 88 if sichten.size() == 1 else 62, Color("ffe45c"), r.size.x)
 			Maler.text(hud, o + Vector2(0, 62), "Rennen %d von %d, %d Runden" % [Spiel.runde_daten["runde"], Spiel.runde_daten["runden"], runden], 34, Color.WHITE, r.size.x)
+			var rekord: Dictionary = Bestenliste.rekord(liste)
+			if not rekord.is_empty():
+				Maler.text(hud, o + Vector2(0, 112), "Streckenrekord: %s von %s" % [Bestenliste.zeige(rekord["punkte"]), rekord["name"]], 28, Color("ffd21f"), r.size.x)
 		else:   # Ampel
 			hud.draw_style_box(UI.kasten(Color("1c1a24"), 26, Color.WHITE, 4), Rect2(o + Vector2(-170, -70), Vector2(340, 120)))
 			for i in 3:
@@ -824,8 +850,9 @@ func _male_tabelle(g: Vector2) -> void:
 	var hoch := minf(56.0, 540.0 / tabelle.size())
 	var oben := (g.y - hoch * tabelle.size()) / 2.0 + 24.0
 	Maler.text(hud, Vector2(g.x / 2.0, oben - 40.0), "%s, Rennen %d" % [strecke.name, Spiel.runde_daten["runde"]], 50, Color("ffe45c"), g.x)
-	if bestenplatz.has("platz"):
-		Maler.text(hud, Vector2(g.x / 2.0, g.y - 24), ("Neue Bestzeit! Platz %d in der Bestenliste" if bestenplatz["verbessert"] else "Bestenliste: Platz %d") % bestenplatz["platz"], 28, Color("8fff6a"), g.x)
+	if not antworten.is_empty() and antworten[-1]["wo"] == strecke.name:
+		var b: Dictionary = antworten[-1]["antwort"]
+		Maler.text(hud, Vector2(g.x / 2.0, g.y - 24), ("Neue Bestzeit! Platz %d in der Bestenliste" if b["verbessert"] else "Bestenliste: Platz %d") % b["platz"], 28, Color("8fff6a"), g.x)
 	var links := g.x / 2.0 - 520.0
 	for i in tabelle.size():
 		var t: Dictionary = tabelle[i]
@@ -892,6 +919,16 @@ func _bei_turnier(art: String, daten: Dictionary) -> void:
 		ehrung = {"reihe": reihe}
 		Spiel.ton("sieg")
 		_ehrung_knoepfe()
+		get_tree().create_timer(3.5).timeout.connect(_zeige_rekorde)
+
+
+# Die Rekord-Tafel: vom ganzen Pokal die Strecke, auf der ich am weitesten vorne stehe
+func _zeige_rekorde() -> void:
+	if antworten.is_empty() or not is_inside_tree() or ehrung.is_empty():
+		return
+	var wert := func(b): return b["antwort"]["platz"] - (1000 if b["antwort"]["verbessert"] else 0)
+	antworten.sort_custom(func(a, b): return wert.call(a) < wert.call(b))
+	Rekordtafel.oeffne(knoepfe, antworten[0]["antwort"], Spiel.mein_name, antworten[0]["punkte"], antworten[0]["wo"])
 
 
 func _leere_knoepfe() -> void:

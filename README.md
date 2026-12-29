@@ -172,9 +172,17 @@ Server: Port 9085, `wss://…/netz/tisch`.
 ## Eigener Name und Bestenlisten
 
 Beim ersten Mal fragt jedes Handy-Spiel „Wie heißt du?“. Der Name gilt danach in allen Spielen (gemeinsamer Speicher des
-Browsers, `spielekiste_name`) und lässt sich auf der Startseite ändern. Glibber-Galopp, Kein Handy bei Tisch und der Racer
-haben eine gemeinsame Bestenliste (`bestenliste.gd`, Dienst `web/bestenliste_server.py`, `/bestenliste/spiel`).
-Pro Name zählt das beste Ergebnis.
+Browsers, `spielekiste_name`) und lässt sich auf der Startseite ändern. Alle vier
+Handy-Spiele haben eine Bestenliste (Dienst `web/bestenliste_server.py`, `/bestenliste/spiel`). Pro Name zählt das beste
+Ergebnis, einmal „Für immer“ und einmal „Diese Woche“ (ab Montag geht es von vorne los). Diese Dateien sind in allen Spielen gleich:
+
+- `bestenliste.gd`: fragt den Dienst und meldet Ergebnisse (oben stehen Spielname und ob weniger besser ist, wie bei Zeiten)
+- `bestenseite.gd`: die Seite im Menü und das goldene Rekord-Band auf der Startseite
+- `rekordtafel.gd`: die Tafel am Ende („Nur noch 9 Punkte bis Platz 12“)
+
+Was zählt: Glibber-Galopp die Punkte auf drei Runden umgerechnet (nur mit Gegnern), beim Racer die schnellste Runde pro Strecke,
+beim Mäuse-Alarm die Punkte vom eigenen Haus (bis 4 Minuten Spielzeit), bei „Kein Handy bei Tisch“ die Punkte vom Essen.
+Die Spielekiste (`web/uebersicht/index.html`) holt sich alles auf einmal von `/bestenliste/alles`.
 
 ## Browser-Version
 

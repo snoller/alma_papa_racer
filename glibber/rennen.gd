@@ -4,6 +4,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Rekordtafel := preload("res://rekordtafel.gd")
 const StreckeSkript := preload("res://strecke.gd")
 const KoerperSkript := preload("res://koerper.gd")
 const BotSkript := preload("res://bot.gd")
@@ -76,6 +77,7 @@ func _ready() -> void:
 	var d: Dictionary = Spiel.runde_daten
 	ich = Spiel.meine_nr()
 	hat_touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
+	Bestenliste.hole()
 	strecke = StreckeSkript.new(d["saat"], d["runde"])
 	for nr in d["spieler"]:
 		_neue_figur(nr, d["spieler"][nr])
@@ -1490,6 +1492,8 @@ func _male_ansage(g: Vector2) -> void:
 			var spruch: Array = strecke.MOTTO_TEXTE.get(strecke.motto, ["Lauf vor dem Löffel weg!", ""])
 			Maler.text(hud, m + Vector2(0, 72), spruch[0], 60 if strecke.motto else 46, Color("5ff0ff") if strecke.motto else Color.WHITE, g.x)
 			Maler.text(hud, m + Vector2(0, 130), spruch[1], 42, Color.WHITE, g.x)
+			if ich_dabei and figuren.size() > 1:
+				Maler.text(hud, m + Vector2(0, 188), Bestenliste.rekord_text(), 32, Color("ffd21f"), g.x)
 		else:
 			var t := fposmod(-uhr, 1.0)
 			Maler.text(hud, m + Vector2(0, 40), str(zahl), int(150 + 90 * t), Maler.FARBEN[zahl], g.x)
@@ -1530,6 +1534,20 @@ func _male_tabelle(g: Vector2) -> void:
 		Maler.text(hud, Vector2(o.x + 722, y), str(t["sterne"]), 28)
 		Maler.text(hud, Vector2(o.x + 800, y), "+%d" % t["plus"], 30, Color("9dff8a"))
 		Maler.text(hud, Vector2(o.x + 930, y), str(t["punkte"]), 34, Color("ffe45c"))
+		if t["nr"] == ich and tabelle.size() > 1 and tabelle_uhr > 1.5:
+			Maler.text(hud, Vector2(g.x / 2.0, g.y - 26.0), _rekord_jagd(t["punkte"]), 32, Color("ffd21f"), g.x)
+
+
+# Wie viele Punkte fehlen noch, um den nächsten in der Bestenliste zu schlagen? (sie zählt immer auf drei Runden umgerechnet)
+func _rekord_jagd(punkte: int) -> String:
+	if Bestenliste.rekord().is_empty():
+		return ""
+	var runden := maxi(Spiel.runde_daten["runden"], 1)
+	var n: Dictionary = Bestenliste.naechster(int(punkte * 3.0 / runden))
+	if n.is_empty():
+		return "Du schlägst gerade den Rekord!"
+	var fehlt := ceili((n["punkte"] + 1) * runden / 3.0) - punkte
+	return "Noch %d Punkte bis %s (%s, %d)" % [fehlt, "zum Rekord" if n["platz"] == 1 else "Platz %d" % n["platz"], n["name"], int(n["punkte"])]
 
 
 func _male_ehrung(g: Vector2) -> void:
@@ -1554,10 +1572,7 @@ func _male_ehrung(g: Vector2) -> void:
 		var o := Vector2(mitte + 420.0, 190.0 + (i - 3) * 52.0)
 		Maler.glibber(hud, o + Vector2(20, 14), 0.7, beste[i]["farbe"], {"zeit": bild_uhr})
 		Maler.text(hud, o + Vector2(52, 10), "%d. %s  %d" % [i + 1, beste[i]["name"], beste[i]["punkte"]], 28)
-	var platz_info: Dictionary = ehrung.get("platz", {})
-	if platz_info.has("platz"):
-		Maler.text(hud, Vector2(g.x / 2.0, 140), ("Neue Bestleistung! Platz %d in der Bestenliste" if platz_info["verbessert"] else "Bestenliste: Platz %d") % platz_info["platz"], 36, Color("5fff5a"), g.x)
-	elif ehrung.get("rekord", false):
+	if ehrung.get("rekord", false):
 		Maler.text(hud, Vector2(g.x / 2.0, 140), "Neuer Rekord!", 40, Color("5fff5a"), g.x)
 
 
@@ -1587,10 +1602,18 @@ func _bei_turnier(art: String, daten: Dictionary) -> void:
 			ehrung["rekord"] = Spiel.rekord(daten["spieler"][ich]["punkte"])
 		# In die Bestenliste (auf drei Runden umgerechnet, und nur, wenn man Gegner hatte)
 		if ich_dabei and reihe.size() > 1 and daten["spieler"].has(ich):
-			Bestenliste.neu.connect(func(antwort): ehrung["platz"] = antwort, CONNECT_ONE_SHOT)
-			Bestenliste.melde(Spiel.mein_name, int(daten["spieler"][ich]["punkte"] * 3.0 / maxi(Spiel.runde_daten["runden"], 1)))
+			var punkte := int(daten["spieler"][ich]["punkte"] * 3.0 / maxi(Spiel.runde_daten["runden"], 1))
+			Bestenliste.melde(Spiel.mein_name, punkte, _rekord_da.bind(punkte))
 		Spiel.ton("sieg")
 		_ehrung_knoepfe()
+
+
+# Die Bestenliste hat geantwortet: erst das Siegertreppchen genießen, dann kommt die Rekord-Tafel
+func _rekord_da(antwort: Dictionary, punkte: int) -> void:
+	if antwort.has("platz") and is_inside_tree():
+		get_tree().create_timer(3.5).timeout.connect(func():
+			if is_inside_tree() and not ehrung.is_empty():
+				Rekordtafel.oeffne(knoepfe, antwort, Spiel.mein_name, punkte))
 
 
 func _leere_knoepfe() -> void:

@@ -4,6 +4,7 @@ extends Node2D
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
 const Anleitung := preload("res://anleitung.gd")
+const Bestenseite := preload("res://bestenseite.gd")
 const Partie := preload("res://partie.gd")
 const LILA := Color("b8703a")
 const PINK := Color("ff4f79")
@@ -114,6 +115,16 @@ func _zeige_name() -> void:
 	inhalt.add_child(figur)
 
 
+# ---------- Bestenliste ----------
+
+func _zeige_bestenliste() -> void:
+	_merke_mich()
+	_neue_seite("bestenliste")
+	UI.schild(inhalt, "Bestenliste", Rect2(240, 14, 800, 84), 62, Color("ffe45c"))
+	UI.knopf(inhalt, "Zurück", Rect2(30, 22, 190, 74), BLAU, 32, _zeige_start)
+	inhalt.add_child(Bestenseite.new())
+
+
 # ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
 
 func _zeige_anleitung() -> void:
@@ -182,6 +193,7 @@ func _zeige_start() -> void:
 		UI.knopf(inhalt, "Mitspielen mit Code", Rect2(610, 402, 610, 104), GRUEN, 42, _zeige_code)
 	UI.knopf(inhalt, "Alleine spielen", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
 	UI.knopf(inhalt, "Haus des Tages", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_tageshaus)
+	Bestenseite.band(inhalt, Rect2(610, 642, 610, 54), [["", ""]], _zeige_bestenliste)
 	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
@@ -233,6 +245,7 @@ func _zeige_alleine() -> void:
 	UI.knopf(inhalt, "+", Rect2(470, 306, 120, 106), LILA, 60, aendern.bind(1, 0))
 	UI.knopf(inhalt, "-", Rect2(690, 306, 120, 106), LILA, 70, aendern.bind(0, -1))
 	UI.knopf(inhalt, "+", Rect2(1010, 306, 120, 106), LILA, 60, aendern.bind(0, 1))
+	UI.schild(inhalt, "Bis 4 Minuten zählt es für die Bestenliste.", Rect2(0, 440, 1280, 44), 26, Color("ffe45c"))
 	UI.knopf(inhalt, "Zurück", Rect2(240, 520, 300, 110), BLAU, 40, _zeige_start)
 	UI.knopf(inhalt, "Los geht's!", Rect2(570, 520, 470, 110), PINK, 50, func(): Spiel.starte_alleine(gegner, minuten))
 
@@ -503,4 +516,4 @@ func _male_titel(g: Vector2) -> void:
 	var version := "Entwickler-Version"
 	if FileAccess.file_exists("res://version.txt"):
 		version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
-	draw_string(schrift, Vector2(0, g.y - 10), version, HORIZONTAL_ALIGNMENT_RIGHT, g.x - 40, 18, Color(1, 1, 1, 0.6))
+	draw_string(schrift, Vector2(buehne.position.x + 64, g.y - 10), version, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))

@@ -4,6 +4,7 @@ extends Node2D
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
 const Anleitung := preload("res://anleitung.gd")
+const Bestenseite := preload("res://bestenseite.gd")
 const LILA := Color("8b46d8")
 const PINK := Color("ff4f79")
 const GRUEN := Color("38b449")
@@ -18,7 +19,6 @@ var code := ""
 var code_felder: Label
 var name_feld: LineEdit
 var bots := 4
-var rang := {}
 var link_info := ""
 var link_uhr := 0.0
 
@@ -36,7 +36,6 @@ func _ready() -> void:
 	_mitte()
 	Netz.raum_neu.connect(_raum_neu)
 	Netz.fehler_da.connect(_zeige_fehler)
-	Bestenliste.neu.connect(func(antwort): rang = antwort)
 	Spiel.musik("musik_menu")
 	if not Netz.raum.is_empty():
 		_zeige_lobby()
@@ -116,27 +115,9 @@ func _zeige_name() -> void:
 func _zeige_bestenliste() -> void:
 	_merke_mich()
 	_neue_seite("bestenliste")
-	rang = {}
-	Bestenliste.hole()
 	UI.schild(inhalt, "Bestenliste", Rect2(240, 14, 800, 84), 62, Color("ffe45c"))
 	UI.knopf(inhalt, "Zurück", Rect2(30, 22, 190, 74), BLAU, 32, _zeige_start)
-	var tafel := Control.new()
-	tafel.position = Vector2(90, 112)
-	tafel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tafel.set_meta("lebt", true)
-	tafel.draw.connect(func():
-		tafel.draw_style_box(UI.kasten(Color(0.12, 0.06, 0.2, 0.82), 30), Rect2(0, 0, 1100, 584))
-		if Bestenliste.liste.is_empty():
-			Maler.text(tafel, Vector2(550, 290), rang.get("fehler", "Noch niemand. Hol dir Platz 1!" if not rang.is_empty() else "Moment ..."), 36, Color.WHITE, 1080)
-		for i in mini(Bestenliste.liste.size(), 20):
-			var e: Dictionary = Bestenliste.liste[i]
-			var o := Vector2(30 + int(i / 10.0) * 540, 52 + (i % 10) * 55.0)
-			var meins: bool = e["name"].to_lower() == Spiel.mein_name.to_lower()
-			Maler.text(tafel, o, "%d." % (i + 1), 29, [Color("ffd21f"), Color("e4ecff"), Color("ffa04f")][i] if i < 3 else Color(1, 1, 1, 0.8))
-			Maler.text(tafel, o + Vector2(64, 0), e["name"], 29, Color("ffe45c") if meins else Color.WHITE)
-			Maler.text(tafel, o + Vector2(290, -3), e["datum"], 18, Color(1, 1, 1, 0.6))
-			Maler.text(tafel, o + Vector2(452, 0), str(int(e["punkte"])), 32, Color("9dff8a"), 120))
-	inhalt.add_child(tafel)
+	inhalt.add_child(Bestenseite.new())
 
 
 # ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
@@ -208,6 +189,7 @@ func _zeige_start() -> void:
 		UI.knopf(inhalt, "Mitspielen mit Code", Rect2(610, 402, 610, 104), GRUEN, 42, _zeige_code)
 	UI.knopf(inhalt, "Alleine üben", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
 	UI.knopf(inhalt, "Bestenliste", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_bestenliste)
+	Bestenseite.band(inhalt, Rect2(610, 642, 610, 54), [["", ""]], _zeige_bestenliste)
 	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
@@ -440,4 +422,4 @@ func _male_titel(g: Vector2) -> void:
 	var version := "Entwickler-Version"
 	if FileAccess.file_exists("res://version.txt"):
 		version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
-	draw_string(schrift, Vector2(0, g.y - 10), version, HORIZONTAL_ALIGNMENT_RIGHT, g.x - 40, 18, Color(1, 1, 1, 0.6))
+	draw_string(schrift, Vector2(buehne.position.x + 64, g.y - 10), version, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))

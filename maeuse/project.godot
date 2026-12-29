@@ -14,6 +14,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 Spiel="*res://spiel.gd"
 Netz="*res://netz.gd"
 Rangliste="*res://rangliste.gd"
+Bestenliste="*res://bestenliste.gd"
 
 [display]
 

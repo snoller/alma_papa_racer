@@ -4,6 +4,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Rekordtafel := preload("res://rekordtafel.gd")
 const Kino := preload("res://kino.gd")
 const Haus := preload("res://haus.gd")
 const Partie := preload("res://partie.gd")
@@ -70,6 +71,7 @@ func _ready() -> void:
 	tages = d.get("tages", false)
 	tag = d.get("tag", "")
 	Rangliste.neu.connect(_rangliste_da)
+	Bestenliste.hole()
 	if tages:
 		Rangliste.liste = []
 		Rangliste.hole(tag)
@@ -137,6 +139,20 @@ func _melde_tageshaus() -> void:
 		"dauerhaft": w["dauerhaft"], "nett": w["nett"], "schoen": w["schoen"], "kurve": w["kurve"].slice(0, 60)})
 
 
+# In die Bestenliste kommt jeder unter dem eigenen Namen, mit den Punkten vom eigenen Haus (höchstens 4 Minuten, sonst wäre es unfair)
+func _melde_bestenliste() -> void:
+	for w in tabelle:
+		if w["familie"] == familie and mein_platz >= 0 and dauer <= 240.0:
+			Bestenliste.melde(Spiel.mein_name, w["summe"], _rekord_da.bind(int(w["summe"])))
+
+
+func _rekord_da(antwort: Dictionary, punkte: int) -> void:
+	if antwort.has("platz") and is_inside_tree() and not tages:   # beim Haus des Tages steht schon die Rangliste da
+		get_tree().create_timer(11.0).timeout.connect(func():
+			if is_inside_tree() and not tabelle.is_empty():
+				Rekordtafel.oeffne(knoepfe, antwort, Spiel.mein_name, punkte))
+
+
 func _familienname() -> String:
 	return Spiel.familien_name if not Spiel.familien_name.is_empty() else "von " + Spiel.mein_name
 
@@ -175,6 +191,7 @@ func _nachricht(art: String, daten: Dictionary) -> void:
 			tages = daten.get("tages", false)
 			if tages:
 				_melde_tageshaus()
+			_melde_bestenliste()
 			Spiel.ton("gong")
 			get_tree().create_timer(9.0).timeout.connect(_ergebnis_knoepfe)
 
@@ -888,6 +905,8 @@ func _male_hud() -> void:
 		if zahl > 3:
 			Maler.text(hud, m, "Mäuse-Alarm!", 96, Color("ffe45c"), g.x)
 			Maler.text(hud, m + Vector2(0, 70), "Stopfen, fangen, putzen, schmücken!", 42, Color.WHITE, g.x)
+			if not tages and dauer <= 240.0:
+				Maler.text(hud, m + Vector2(0, 124), Bestenliste.rekord_text(), 32, Color("ffd21f"), g.x)
 		else:
 			Maler.text(hud, m + Vector2(0, 50), str(zahl), int(150 + 80 * fposmod(-uhr, 1.0)), Color("ffe45c"), g.x)
 	elif uhr < 0.9:

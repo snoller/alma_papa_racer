@@ -4,6 +4,7 @@ extends Node2D
 
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
+const Rekordtafel := preload("res://rekordtafel.gd")
 const Kino := preload("res://kino.gd")
 const Partie := preload("res://partie.gd")
 
@@ -54,7 +55,8 @@ var happs_druck := 0.0
 var ton_uhr := 0.0
 var tabelle := []
 var tabelle_uhr := 0.0
-var bestenplatz := {}          # Antwort der Bestenliste
+var rekord_gebrochen := false
+var mein_ergebnis := 0
 var pause_offen := false
 var schreibt := false
 var entwurf := ""              # angefangene Ausrede (falls der Familienrat dazwischenkommt)
@@ -77,6 +79,7 @@ func _ready() -> void:
 	gang_dauer = d["gang_dauer"]
 	for g in gaeste:
 		werte.append({"punkte": 0, "teller": 0.0, "geschafft": 0, "handy": -1.0, "korb": 0.0, "erlaubt": 0.0, "isst": 0.0})
+	Bestenliste.hole()
 	_baue_welt()
 	var ebene := CanvasLayer.new()
 	add_child(ebene)
@@ -214,13 +217,39 @@ func _nachricht(art: String, d: Dictionary) -> void:
 			regeln = d["regeln"]
 			for t in tabelle:
 				if t["nr"] == Spiel.meine_nr():
-					Bestenliste.neu.connect(func(antwort): bestenplatz = antwort, CONNECT_ONE_SHOT)
-					Bestenliste.melde(Spiel.mein_name, maxi(t["punkte"], 0))
+					mein_ergebnis = maxi(t["punkte"], 0)
+					Bestenliste.melde(Spiel.mein_name, mein_ergebnis, _rekord_da)
 			tabelle_uhr = 0.0
 			for i in tabelle.size():
 				kino.setze(i, func(c, o, teil): Maler.gast(c, o, 1.0, tabelle[i]["farbe"], {"zeit": bild_uhr + i, "jubel": i == 0, "handy": -1.0, "teil": teil}))
 			Spiel.ton("gong")
 			get_tree().create_timer(4.5).timeout.connect(_ergebnis_knoepfe)
+
+
+# Die Bestenliste hat geantwortet: erst das Ergebnis anschauen, dann kommt die Rekord-Tafel
+func _rekord_da(antwort: Dictionary) -> void:
+	if antwort.has("platz") and is_inside_tree():
+		get_tree().create_timer(6.0).timeout.connect(func():
+			if is_inside_tree() and not tabelle.is_empty():
+				Rekordtafel.oeffne(knoepfe, antwort, Spiel.mein_name, mein_ergebnis))
+
+
+# Wen aus der Bestenliste kann ich gerade einholen? Und Jubel, wenn der Rekord fällt
+func _male_rekord_jagd(o: Vector2, punkte: int) -> void:
+	if Bestenliste.rekord().is_empty():
+		return
+	var n: Dictionary = Bestenliste.naechster(punkte)
+	hud.draw_style_box(UI.kasten(Color(0.16, 0.13, 0.25, 0.78), 14, Color("ffd21f"), 2), Rect2(o - Vector2(112, 23), Vector2(224, 32 if n.is_empty() else 54)))
+	if n.is_empty():
+		Maler.text(hud, o, "NEUER REKORD!", 23, Color("9dff8a") if fmod(bild_uhr, 0.6) < 0.3 else Color("ffe45c"), 240)
+		if not rekord_gebrochen:
+			rekord_gebrochen = true
+			_sage_an("NEUER REKORD!", Color("ffd21f"))
+			_konfetti(40)
+			Spiel.ton("jubel")
+	else:
+		Maler.text(hud, o, "%s: %d" % ["Rekord" if n["platz"] == 1 else "Nächstes Ziel", int(n["punkte"])], 20, Color("ffd21f"), 220)
+		Maler.text(hud, o + Vector2(0, 22), "%s (Platz %d)" % [n["name"], n["platz"]], 17, Color.WHITE, 220)
 
 
 func _oder_ich(wer: int) -> Vector2:
@@ -850,6 +879,7 @@ func _male_hud() -> void:
 			rang += 1
 	Maler.text(hud, Vector2(g.x - 125, 52), str(ich["punkte"]), 50, Color("ffe45c"), 240)
 	Maler.text(hud, Vector2(g.x - 125, 82), "Platz %d von %d" % [rang, werte.size()], 21, Color.WHITE, 240)
+	_male_rekord_jagd(Vector2(g.x - 125, 116), ich["punkte"])
 
 	if haelt_handy:
 		_male_mein_handy(o)
@@ -1031,8 +1061,6 @@ func _male_ergebnis(g: Vector2) -> void:
 	var schrift := ThemeDB.fallback_font
 	hud.draw_string(schrift, o + Vector2(10, 52), "KEIN HANDY BEI TISCH!", HORIZONTAL_ALIGNMENT_CENTER, 456, 30, Color("ffd0c0"))
 	hud.draw_string(schrift, o + Vector2(10, 88), "Außer:" if not regeln.is_empty() else "Und zwar ohne Ausnahme.", HORIZONTAL_ALIGNMENT_CENTER, 456, 23, Color("ffe45c"))
-	if bestenplatz.has("platz"):
-		hud.draw_string(schrift, o + Vector2(10, 468), ("Neue Bestleistung! Platz %d" if bestenplatz["verbessert"] else "Bestenliste: Platz %d") % bestenplatz["platz"], HORIZONTAL_ALIGNMENT_CENTER, 456, 24, Color("9dff8a"))
 	for i in mini(regeln.size(), 5):
 		hud.draw_multiline_string(schrift, o + Vector2(28, 122 + i * 61), regeln[-1 - i], HORIZONTAL_ALIGNMENT_LEFT, 420, 21, 2, Color.WHITE)
 

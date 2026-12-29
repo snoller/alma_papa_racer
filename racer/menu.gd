@@ -4,6 +4,7 @@ extends Node2D
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
 const Anleitung := preload("res://anleitung.gd")
+const Bestenseite := preload("res://bestenseite.gd")
 const Auto := preload("res://auto.gd")
 const Bau := preload("res://bau.gd")
 const Strecke := preload("res://strecke.gd")
@@ -24,7 +25,6 @@ var drehende := []           # 3D-Autos, die sich gerade drehen
 var start_karte: Control
 var gegner := 5
 var strecke := -1            # -1 = Pokal: alle drei Strecken
-var rang := {}
 var link_info := ""
 var link_uhr := 0.0
 
@@ -42,7 +42,6 @@ func _ready() -> void:
 	_mitte()
 	Netz.raum_neu.connect(_raum_neu)
 	Netz.fehler_da.connect(_zeige_fehler)
-	Bestenliste.neu.connect(func(antwort): rang = antwort)
 	Spiel.musik("musik_menu")
 	if not Netz.raum.is_empty():
 		_zeige_lobby()
@@ -178,30 +177,11 @@ func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:
 func _zeige_bestenliste(nr: int) -> void:
 	_merke_mich()
 	_neue_seite("bestenliste")
-	rang = {}
-	Bestenliste.liste = []
-	Bestenliste.hole(nr)
 	UI.schild(inhalt, "Bestzeiten", Rect2(230, 14, 330, 84), 50, Color("ffe45c"))
 	for i in 3:
 		UI.knopf(inhalt, Strecke.STRECKEN[i]["name"], Rect2(570 + i * 212, 22, 200, 74), GRUEN if i == nr else LILA, 25, _zeige_bestenliste.bind(i))
 	UI.knopf(inhalt, "Zurück", Rect2(30, 22, 190, 74), BLAU, 32, _zeige_start)
-	var tafel := Control.new()
-	tafel.position = Vector2(90, 112)
-	tafel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tafel.set_meta("lebt", true)
-	tafel.draw.connect(func():
-		tafel.draw_style_box(UI.kasten(Color(0.12, 0.06, 0.2, 0.82), 30), Rect2(0, 0, 1100, 584))
-		if Bestenliste.liste.is_empty():
-			Maler.text(tafel, Vector2(550, 290), rang.get("fehler", "Noch niemand. Hol dir Platz 1!" if not rang.is_empty() else "Moment ..."), 36, Color.WHITE, 1080)
-		for i in mini(Bestenliste.liste.size(), 20):
-			var e: Dictionary = Bestenliste.liste[i]
-			var o := Vector2(30 + int(i / 10.0) * 540, 52 + (i % 10) * 55.0)
-			var meins: bool = e["name"].to_lower() == Spiel.mein_name.to_lower()
-			Maler.text(tafel, o, "%d." % (i + 1), 29, [Color("ffd21f"), Color("e4ecff"), Color("ffa04f")][i] if i < 3 else Color(1, 1, 1, 0.8))
-			Maler.text(tafel, o + Vector2(64, 0), e["name"], 29, Color("ffe45c") if meins else Color.WHITE)
-			Maler.text(tafel, o + Vector2(270, -3), e["datum"], 18, Color(1, 1, 1, 0.6))
-			Maler.text(tafel, o + Vector2(452, 0), Spiel.zeit_text(e["punkte"] / 100.0), 28, Color("9dff8a"), 140))
-	inhalt.add_child(tafel)
+	inhalt.add_child(Bestenseite.new("-%d" % (nr + 1)))
 
 
 # ---------- So geht's (Seiten zum Blättern, siehe anleitung_seiten.gd) ----------
@@ -274,6 +254,7 @@ func _zeige_start() -> void:
 			UI.knopf(inhalt, "Zu zweit an\neinem Computer", Rect2(925, 402, 295, 104), LILA, 27, _zeige_zweit)
 	UI.knopf(inhalt, "Alleine fahren", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
 	UI.knopf(inhalt, "Bestzeiten", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_bestenliste.bind(0))
+	Bestenseite.band(inhalt, Rect2(610, 642, 610, 54), range(3).map(func(i): return ["-%d" % (i + 1), Strecke.STRECKEN[i]["name"]]), _zeige_bestenliste.bind(0))
 	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
@@ -356,7 +337,10 @@ func _rennen_aussuchen(zwei: bool) -> void:
 				bild.draw_polyline(linie, Color.WHITE, 11.0, true)
 				bild.draw_circle(linie[0], 8, Color("ff4f3a"))
 			Maler.text(bild, Vector2(136, 186), "Pokal" if nr < 0 else form.name, 31, Color.WHITE, 268)
-			Maler.text(bild, Vector2(136, 212), "alle drei Strecken" if nr < 0 else "ein Rennen", 19, Color("ffe45c"), 268))
+			var r: Dictionary = Bestenliste.rekord("-%d" % i)
+			var rekord := "%s  %s" % [Bestenliste.zeige(r["punkte"]), r["name"]] if not r.is_empty() else ""
+			Maler.text(bild, Vector2(136, 212), "alle drei Strecken" if nr < 0 else (rekord if not rekord.is_empty() else "ein Rennen"), 18, Color("ffe45c"), 268))
+		bild.set_meta("lebt", true)
 		k.add_child(bild)
 		karten.append(k)
 	markiere.call()
@@ -562,4 +546,4 @@ func _male_titel(g: Vector2) -> void:
 	var version := "Entwickler-Version"
 	if FileAccess.file_exists("res://version.txt"):
 		version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
-	draw_string(schrift, Vector2(0, g.y - 10), version, HORIZONTAL_ALIGNMENT_RIGHT, g.x - 40, 18, Color(1, 1, 1, 0.6))
+	draw_string(schrift, Vector2(buehne.position.x + 64, g.y - 10), version, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.6))
