@@ -300,6 +300,10 @@ class Anfrage(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self) -> None:
+        if self.path.split("?")[0].rstrip("/") == "/bestenliste/tiere":
+            with sperre:
+                tier.lade(os.path.dirname(datei))
+                return self._antworte(200, tier.wiese(parse_qs(urlsplit(self.path).query).get("code", [""])[0]))
         if self._fuer_tier():
             with sperre:
                 tier.lade(os.path.dirname(datei))

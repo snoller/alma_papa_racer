@@ -181,6 +181,7 @@ Ein Tier für die ganze Familie, jeder pflegt es vom eigenen Handy aus (hoch ode
   Kommt dann noch eine Woche lang niemand, stirbt es. „Urlaub: Oma passt auf“ hält alles an.
 - Selbst gestalten: Fell bemalen, Bilder aufhängen, Sätze beibringen, Familienlied komponieren. Für Pflegepunkte gibt es Taler für Hüte, Tapeten und mehr
   (Preise in `web/tier.py` und `tier/blaetter.gd`, müssen gleich sein).
+- Auf der Startseite stehen alle Familien-Tiere auf der Tierwiese (`/bestenliste/tiere`, gemalt in `web/uebersicht/index.html`). Drüberfahren oder antippen zeigt, wie es ihnen geht.
 - Zum Ausprobieren: `TIER_TEMPO=3600 python3 web/bestenliste_server.py --port 9081 --datei /tmp/tier/liste.json` (eine Stunde pro Sekunde),
   dann das Spiel mit `-- --tier http://127.0.0.1:9081/bestenliste/tier` starten.
 

@@ -3,6 +3,7 @@
 Gehört zu bestenliste_server.py und ist über /bestenliste/tier erreichbar:
 
   GET  /bestenliste/tier?code=1234   -> kurzer Zustand für die Startseite der Spielekiste
+  GET  /bestenliste/tiere?code=1234  -> alle Familien-Tiere für die Tierwiese auf der Startseite
   POST /bestenliste/tier             -> {"code", "name", "tu": "...", ...}: etwas tun, Antwort ist immer der ganze Zustand
                                         (dazu "antwort": was dabei passiert ist)
 
@@ -710,6 +711,26 @@ def kurz(code: str) -> dict:
     lebe(tiere[code], t)
     k = tiere[code]["tier"]
     return {"name": k["name"], "satz": satz(k, t), "hilfe": braucht_hilfe(k, t)}
+
+
+def wiese(eigener_code: str) -> dict:
+    """Alle Familien-Tiere für die Tierwiese auf der Startseite. Codes werden nicht verraten, nur welches das eigene ist."""
+    t, alle = jetzt(), []
+    for code, f in tiere.items():
+        lebe(f, t)
+        k, meins = f["tier"], code == eigener_code
+        vergessen = k["ort"] == "ei" and k["waerme"] <= 0 and len(f["tagebuch"]) <= 1   # nur kurz ausprobiert
+        if k["ort"] == "himmel" or (vergessen and not meins) or t - f["besuch"] > 60 * 86400:
+            continue
+        zuletzt = next((e for e in f["tagebuch"] if e["wer"]), None)
+        alle.append({"name": k["name"], "familie": f["familie"], "farbe": k["farbe"], "stufe": k["stufe"], "form": k["form"], "muster": k["muster"], "an": f["an"],
+                     "ort": "oma" if k["urlaub_bis"] > t else k["ort"], "schlaeft": k["schlaeft"], "krank": k["krank"], "satz": satz(k, t), "hilfe": braucht_hilfe(k, t),
+                     "werte": {w: round(k[w]) for w in WERTE}, "waerme": round(k["waerme"]), "alter": round(alter_tage(k, t), 2), "meins": meins,
+                     "zuletzt": {"wer": zuletzt["wer"], "vor": int(t - zuletzt["zeit"])} if zuletzt else None, "_besuch": f["besuch"]})
+    alle.sort(key=lambda a: (not a["meins"], -a["_besuch"]))
+    for a in alle:
+        del a["_besuch"]
+    return {"tiere": alle[:24], "nacht": nacht(t)}
 
 
 def bearbeite(d: dict, adresse: str) -> tuple:
