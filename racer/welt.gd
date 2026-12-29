@@ -18,6 +18,7 @@ const AUSSEHEN := {
 }
 # ================================================================
 
+var sonne: DirectionalLight3D
 var kisten := []        # die schwebenden Überraschungen (Node3D), Reihenfolge wie in strecke.kisten
 var schweber := []      # Ballons und Wolken: [Knoten, Ausgangsort, Tempo]
 var _strecke
@@ -80,7 +81,7 @@ func _himmel(schoen: bool) -> void:
 	var we := WorldEnvironment.new()
 	we.environment = u
 	add_child(we)
-	var sonne := DirectionalLight3D.new()
+	sonne = DirectionalLight3D.new()
 	sonne.light_color = _w["sonne"]
 	sonne.light_energy = _w["hell"]
 	sonne.rotation = Vector3(-0.85 if _strecke.aussehen != "strand" else -0.45, 0.7, 0)

@@ -27,6 +27,8 @@ var toene_an := true
 var runde_daten := {}      # Infos zur laufenden Runde (Strecke, Spieler ...)
 var turnier = null         # nur beim Alleine-Spielen: das eigene Turnier
 var bots := {}             # Nummer -> Können
+var grafik_fest := false
+var grafik := -1            # wie schön gemalt wird, siehe rennen.gd (-1 = noch nicht gemessen)
 var zu_zweit := false       # zwei Menschen an einem Bildschirm (geteiltes Bild)
 var zweiter_name := "Spieler 2"
 var pause := false

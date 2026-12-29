@@ -44,6 +44,9 @@ var hat_touch := false
 var melde_uhr := 0.0
 var letzte_zahl := 9
 var knall_uhr := 0.0
+var mess_uhr := 0.0
+var mess_bilder := 0
+var mess_vorher := 0.0
 var motor: AudioStreamPlayer
 var reifen: AudioStreamPlayer
 
@@ -67,7 +70,10 @@ func _ready() -> void:
 	var nummern: Array = d["spieler"].keys()
 	nummern.sort_custom(func(a, b): return _startreihe(a, d["spieler"][a]) < _startreihe(b, d["spieler"][b]))
 	_baue_sichten()
-	welt.baue(strecke, not hat_touch and not Spiel.zu_zweit)
+	if Spiel.grafik < 0:   # erste Schätzung: Handys und das geteilte Bild fangen ohne Schatten an
+		Spiel.grafik = 2 if hat_touch or Spiel.zu_zweit else 3
+	welt.baue(strecke, Spiel.grafik >= 3)
+	_wende_grafik_an()
 	for i in nummern.size():
 		_neues_auto(nummern[i], d["spieler"][nummern[i]], i)
 	for s in sichten:
@@ -97,6 +103,43 @@ func _ready() -> void:
 # Wer mehr Punkte hat, startet weiter hinten. So bleibt es spannend.
 func _startreihe(nr: int, s: Dictionary) -> float:
 	return s["punkte"] * 1000.0 - (0.0 if Spiel.bots.has(nr) else 1.0) + hash(nr) % 7 * 0.01
+
+
+# So fein wird die 3D-Welt gemalt. Schrift und Knöpfe bleiben immer scharf.
+func _stelle_feinheit(hoechstens: float) -> void:
+	var fenster: Array = [get_viewport()] if sichten.size() == 1 else sichten.map(func(s): return s["kamera"].get_viewport())
+	var fein := clampf(hoechstens / get_window().size.y, 0.35, 1.0)
+	for f in fenster:
+		f.scaling_3d_scale = fein
+
+
+# Ruckelt es? Dann erst die Schatten weg, danach gröber malen. Das merkt man kaum, das Tempo schon.
+func _passe_an(delta: float) -> void:
+	if uhr < 1.0 or Spiel.pause:
+		return
+	mess_uhr += delta
+	mess_bilder += 1
+	if mess_uhr < 2.0:
+		return
+	var tempo := mess_bilder / mess_uhr
+	mess_uhr = 0.0
+	mess_bilder = 0
+	if mess_vorher > 0.0:   # hat die letzte Stufe etwas gebracht?
+		if tempo < mess_vorher * 1.12:   # nein: Der Browser bremst selbst (z.B. Stromsparmodus). Zurück und Schluss.
+			Spiel.grafik += 1
+			Spiel.grafik_fest = true
+			_wende_grafik_an()
+		mess_vorher = 0.0
+	elif tempo < 42.0 and Spiel.grafik > 0 and not Spiel.grafik_fest:
+		mess_vorher = tempo
+		Spiel.grafik -= 1
+		_wende_grafik_an()
+
+
+# Spiel.grafik: 3 = alles, 2 = ohne Schatten, 1 = gröber, 0 = ganz grob (bleibt fürs nächste Rennen gemerkt)
+func _wende_grafik_an() -> void:
+	welt.sonne.shadow_enabled = Spiel.grafik >= 3
+	_stelle_feinheit([430.0, 600.0, 800.0, 1000.0][Spiel.grafik])
 
 
 func _dauerton(name: String) -> AudioStreamPlayer:
@@ -539,6 +582,7 @@ func _schleudert(nr: int) -> void:
 
 func _process(delta: float) -> void:
 	bild_uhr += delta
+	_passe_an(delta)
 	if not tabelle.is_empty():
 		tabelle_uhr += delta
 	var reihe := autos.keys()
