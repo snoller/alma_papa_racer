@@ -4,7 +4,7 @@
 # Gibt es auf GitHub (main) etwas Neues, wird gepullt. Danach wird jedes Spiel mit Web-Export
 # (Ordner mit export_presets.cfg, die ein Preset "Web" hat) neu gebaut, aber NUR, wenn sich
 # in seinem Ordner etwas geändert hat (oder die Browser-Version noch fehlt):
-#   totenreich/      -> build/web/              (https://totenreich.no-net.de/)
+#   totenreich/      -> build/web/              (https://totenreich.no-net.de/spiele/totenreich/)
 #   <anderes spiel>/ -> build/spiele/<spiel>/   (https://totenreich.no-net.de/spiele/<spiel>/)
 # Schlägt ein Build fehl, bleibt die alte Version online. Log: ~/godot/totenreich-deploy.log
 # Hat ein geändertes Spiel einen Spielserver (Online-Spielen), wird auch der neu gestartet,
@@ -96,6 +96,10 @@ export XDG_RUNTIME_DIR="/run/user/$(id -u)"   # nötig für systemctl --user aus
 if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py | grep -q . \
     && systemctl --user cat totenreich-bestenliste > /dev/null 2>&1; then
     systemctl --user restart totenreich-bestenliste && log "Bestenliste neu gestartet"
+fi
+if git diff --name-only "$VORHER" HEAD -- web/anmeldung_server.py | grep -q . \
+    && systemctl --user cat spiele-anmeldung > /dev/null 2>&1; then
+    systemctl --user restart spiele-anmeldung && log "Anmeldung neu gestartet"
 fi
 # Hat ein neu gebautes Spiel einen eigenen Spielserver (<spiel>-spielserver), dann neu starten.
 for spiel in $GEAENDERT; do

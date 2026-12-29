@@ -11,12 +11,12 @@ var kamera_vorausschau := 0.35  # wie weit die Kamera nach vorne schaut
 # Die Spieler: Name, Farbe und Tasten. Spieler 1 links, Spieler 2 rechts.
 var spieler := [
 	{
-		"name": "Alma",
+		"name": "Rosa",
 		"farbe": Color(1.0, 0.35, 0.75),
 		"tasten": {"gas": KEY_W, "bremse": KEY_S, "links": KEY_A, "rechts": KEY_D},
 	},
 	{
-		"name": "Papa",
+		"name": "Blau",
 		"farbe": Color(0.25, 0.55, 1.0),
 		"tasten": {"gas": KEY_UP, "bremse": KEY_DOWN, "links": KEY_LEFT, "rechts": KEY_RIGHT},
 	},

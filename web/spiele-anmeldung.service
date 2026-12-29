@@ -1,0 +1,18 @@
+# Anmeldung für die Spiele-Seite (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-anmeldung.sh nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9083; nginx fragt hier bei jedem Aufruf nach, ob jemand angemeldet ist.
+#
+#   systemctl --user status spiele-anmeldung
+#   journalctl --user -u spiele-anmeldung -f
+
+[Unit]
+Description=Anmeldung der Spiele-Seite
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/snoller/projects/alma_papa_racer/web/anmeldung_server.py --port 9083
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

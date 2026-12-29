@@ -420,6 +420,10 @@ func _baue_menu() -> void:
 	var online := _menu_knopf("Online spielen (zu zweit)", Vector2(390, 525), Vector2(500, 68), 30)
 	online.pressed.connect(_zeige_online)
 	menu_ebene.add_child(online)
+	if OS.has_feature("web"):   # zurück zur Spiele-Übersicht
+		var alle := _menu_knopf("Alle Spiele", Vector2(24, 24), Vector2(180, 52), 20)
+		alle.pressed.connect(func(): JavaScriptBridge.eval("location.href = '/'"))
+		menu_ebene.add_child(alle)
 	var hilfe := _neues_label("Pfeiltasten / Steuerkreuz und Enter / A", 18, Color(1, 1, 1, 0.75))
 	hilfe.size = Vector2(1280, 30)
 	hilfe.position = Vector2(0, 606)

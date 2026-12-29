@@ -113,6 +113,10 @@ func _zeige_start() -> void:
 		UI.knopf(inhalt, "Mitspielen mit Code", Rect2(610, 402, 610, 104), GRUEN, 42, _zeige_code)
 	UI.knopf(inhalt, "Alleine üben", Rect2(610, 534, 330, 96), BLAU, 36, _zeige_alleine)
 	_ton_knoepfe(inhalt, Rect2(960, 534, 260, 96))
+	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
+		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
+			if OS.has_feature("web"):
+				JavaScriptBridge.eval("location.href = '/'"))
 
 
 func _ton_knoepfe(eltern: Node, r: Rect2) -> void:

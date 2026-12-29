@@ -83,11 +83,19 @@ Jedes Spiel ist ein eigener Ordner mit eigenem `project.godot` (z.B. `racer/`, `
 Hat der Ordner eine `export_presets.cfg` mit einem Preset „Web“, baut der Server die Browser-Version
 automatisch, aber nur wenn sich in diesem Ordner etwas geändert hat:
 
-- `totenreich/` → https://totenreich.no-net.de/
+- Startseite mit allen Spielen: https://totenreich.no-net.de/ (`web/uebersicht/index.html`, neues Spiel = Block kopieren)
+- `totenreich/` → https://totenreich.no-net.de/spiele/totenreich/
 - jedes andere Spiel → https://totenreich.no-net.de/spiele/<ordner>/ (gleicher Passwortschutz)
 
 Ein neues Spiel bekommt einen Web-Export, indem man `racer/export_presets.cfg` kopiert und
 `export_path` auf `../build/spiele/<ordner>/index.html` setzt. Lokal: `./web_export.sh <ordner> testen`.
+
+## Anmeldung
+
+Die Seite hat ein gemeinsames Passwort und eine eigene Anmeldeseite (`web/uebersicht/anmelden.html`).
+Der Dienst `web/anmeldung_server.py` prüft es und setzt ein Cookie für 180 Tage; nginx fragt ihn bei jedem Aufruf.
+Einrichten: `sudo bash web/setup-anmeldung.sh`. Neues Passwort (meldet alle Geräte ab):
+`htpasswd ~/godot/totenreich.htpasswd totenreich`
 
 ## Glibber-Galopp
 

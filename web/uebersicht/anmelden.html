@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Spielekiste: Anmelden</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#2b1532">
+<!-- nginx zeigt diese Seite unter jeder Adresse, solange man nicht angemeldet ist.
+     Nach dem Anmelden wird dieselbe Adresse neu geladen (auch Einladungslinks funktionieren so). -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    display: grid; place-items: center; padding: 1.25rem; background: #2b1532; color: #fff;
+    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  }
+  form { width: min(100%, 22rem); display: grid; gap: .8rem; }
+  h1 { font-size: 2rem; font-weight: 800; }
+  label { font-size: 1.1rem; }
+  input, button { font: inherit; font-size: 1.25rem; width: 100%; padding: .85rem 1rem; border-radius: 1rem; }
+  input { border: 3px solid #ffe45c; background: #fff; color: #2b1532; }
+  button { border: 0; background: #ff4f79; color: #2b0a16; font-weight: 800; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  input:focus-visible, button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  #meldung { min-height: 1.5em; color: #ffc9d6; font-size: 1.05rem; }
+  .benutzer { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<form>
+  <h1>Spielekiste</h1>
+  <input class="benutzer" name="username" autocomplete="username" value="totenreich" tabindex="-1" aria-hidden="true" readonly>
+  <label for="passwort">Passwort</label>
+  <input id="passwort" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+  <button>Reinkommen</button>
+  <p id="meldung" role="alert"></p>
+</form>
+<script>
+  const form = document.querySelector('form'), feld = document.querySelector('#passwort'),
+        knopf = document.querySelector('button'), meldung = document.querySelector('#meldung');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    knopf.disabled = true;
+    meldung.textContent = '';
+    try {
+      const r = await fetch('/tor/anmelden', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                               body: JSON.stringify({ passwort: feld.value }) });
+      if (r.ok) { location.reload(); return; }
+      meldung.textContent = r.status === 429 ? 'Zu viele Versuche. Warte bitte 10 Minuten.'
+        : r.status === 403 ? 'Das Passwort stimmt nicht. Achte auf Groß- und Kleinschreibung.'
+        : 'Die Anmeldung klappt gerade nicht. Versuch es gleich nochmal.';
+    } catch { meldung.textContent = 'Keine Verbindung. Bist du im Internet?'; }
+    knopf.disabled = false;
+    feld.select();
+  });
+</script>
+</body>
+</html>

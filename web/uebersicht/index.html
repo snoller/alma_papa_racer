@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Spielekiste</title>
+<link rel="icon" type="image/png" href="/symbol.png">
+<link rel="apple-touch-icon" href="/symbol.png">
+<meta name="theme-color" content="#2b1532">
+<!-- Ein neues Spiel? Einfach einen <a class="spiel">-Block kopieren und Bild, Farbe und Texte anpassen. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { height: 100%; background: #2b1532; }
+  body {
+    min-height: 100%; display: flex; flex-direction: column; color: #fff;
+    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  }
+  h1 { font-size: 1.5rem; font-weight: 800; padding: calc(.8rem + env(safe-area-inset-top)) 1.25rem .8rem; }
+  main { flex: 1; display: flex; flex-direction: column; }
+  .spiel {
+    flex: 1 1 0; min-height: 12.5rem; position: relative; overflow: hidden; isolation: isolate;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: .3rem;
+    padding: 1rem calc(1.25rem + env(safe-area-inset-right)) 1.1rem calc(1.25rem + env(safe-area-inset-left));
+    color: inherit; text-decoration: none; background: var(--farbe);
+  }
+  .spiel img {
+    position: absolute; inset: 0 0 auto; z-index: -2; width: 100%; height: 88%; object-fit: cover; object-position: var(--blick, center);
+    transition: transform .35s ease-out;
+  }
+  .spiel::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, var(--farbe) 16%, transparent 62%); }
+  .spiel h2 { font-size: clamp(1.7rem, 6vw, 2.6rem); font-weight: 800; line-height: 1.05; }
+  .spiel p { font-size: 1.05rem; line-height: 1.35; max-width: 34ch; }
+  .spiel small { font-size: .95rem; opacity: .85; }
+  .spiel:active img { transform: scale(1.05); }
+  .spiel:focus-visible { outline: 5px solid #ffe45c; outline-offset: -5px; }
+  @media (hover: hover) { .spiel:hover img { transform: scale(1.05); } }
+  @media (orientation: landscape) {
+    main { flex-direction: row; }
+    .spiel { min-height: 0; }
+    .spiel h2 { font-size: clamp(1.4rem, 3.4vw, 2.8rem); }
+    .spiel:first-child { flex-grow: 1.35; }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    h1 { font-size: 1.15rem; padding-block: .4rem; }
+    .spiel p { font-size: .95rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spiel img { transition: none; } }
+</style>
+</head>
+<body>
+<h1>Spielekiste</h1>
+<main>
+  <a class="spiel" href="/spiele/glibber/" style="--farbe:#a3245c; --blick:50% 35%">
+    <img src="/glibber.jpg" alt="">
+    <h2>Glibber-Galopp</h2>
+    <p>Wackelpudding-Wettrennen durch die Riesenküche.</p>
+    <small>1 bis 10 Spieler, jeder am eigenen Handy</small>
+  </a>
+  <a class="spiel" href="/spiele/totenreich/" style="--farbe:#4a2410; --blick:50% 25%">
+    <img src="/totenreich.jpg" alt="">
+    <h2>Die Reise ins Totenreich</h2>
+    <p>Abenteuer im alten Ägypten. Anubis wartet schon.</p>
+    <small>1 oder 2 Spieler, Handy und Computer</small>
+  </a>
+  <a class="spiel" href="/spiele/racer/" style="--farbe:#1f5a24; --blick:50% 60%">
+    <img src="/racer.jpg" alt="">
+    <h2>Racer</h2>
+    <p>Autorennen zu zweit nebeneinander.</p>
+    <small>2 Spieler, nur mit Tastatur</small>
+  </a>
+</main>
+</body>
+</html>
