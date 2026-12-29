@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
-# Baut die Browser-Version vom Totenreich und lädt sie auf Wunsch auf den Server.
+# Baut die Browser-Version eines Spiels und testet sie auf Wunsch lokal.
 #
-#   ./web_export.sh           nur bauen (Ergebnis in build/web/)
-#   ./web_export.sh testen    bauen und lokal im Browser testen (http://localhost:8060)
-#   ./web_export.sh hochladen bauen und per rsync auf den Server schieben
+#   ./web_export.sh                       Totenreich bauen (Ergebnis in build/web/)
+#   ./web_export.sh testen                Totenreich bauen und lokal testen (http://localhost:8060)
+#   ./web_export.sh racer                 ein anderes Spiel bauen (Ergebnis in build/spiele/racer/)
+#   ./web_export.sh racer testen          ... und lokal testen
+#   ./web_export.sh [spiel] hochladen     bauen und per rsync hochladen (Ziel in .deploy.env)
 #
-# Für "hochladen" eine Datei .deploy.env neben diesem Skript anlegen
-# (die kommt NICHT ins Git), z.B. mit diesem Inhalt:
-#   ZIEL="benutzer@mein-server.de:/var/www/totenreich/"
+# Ein Spiel braucht dafür in seinem Ordner eine export_presets.cfg mit einem Preset "Web".
+# Auf dem eigenen Server baut web/server-aktualisieren.sh automatisch, das hier ist für den Mac.
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+SPIEL="totenreich"
+if [ -n "${1:-}" ] && [ -f "${1:-}/project.godot" ]; then
+    SPIEL="$1"
+    shift
+fi
+if ! grep -q '^name="Web"' "$SPIEL/export_presets.cfg" 2>/dev/null; then
+    echo "$SPIEL hat noch keinen Web-Export (export_presets.cfg mit Preset \"Web\" fehlt)." >&2
+    exit 1
+fi
 AUSGABE="build/web"
+if [ "$SPIEL" != "totenreich" ]; then AUSGABE="build/spiele/$SPIEL"; fi
 
-echo "==> Baue Browser-Version ..."
-rm -rf build/web
+echo "==> Baue Browser-Version von $SPIEL ..."
+rm -rf "$AUSGABE"
 mkdir -p "$AUSGABE"
 # Versionsnummer für den Startbildschirm: Anzahl der Commits + Commit-Kürzel
-echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > totenreich/version.txt
-"$GODOT" --headless --path totenreich --export-release "Web" "../$AUSGABE/index.html"
+echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > "$SPIEL/version.txt"
+"$GODOT" --headless --path "$SPIEL" --export-release "Web" "$PWD/$AUSGABE/index.html"
 
 echo "==> Komprimiere (für nginx gzip_static) ..."
 for datei in "$AUSGABE"/*.wasm "$AUSGABE"/*.pck "$AUSGABE"/*.js "$AUSGABE"/*.html; do

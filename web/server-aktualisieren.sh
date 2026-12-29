@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Läuft auf dem Server alle 3 Minuten per Cronjob:
 #   */3 * * * * /home/snoller/projects/alma_papa_racer/web/server-aktualisieren.sh
-# Gibt es auf GitHub (main) etwas Neues, wird gepullt und die Browser-Version neu gebaut.
-# Schlägt der Build fehl, bleibt die alte Version online. Log: ~/godot/totenreich-deploy.log
-# Hat sich das Spiel geändert, wird danach auch der Spielserver (Online-Spielen) neu gestartet,
+# Gibt es auf GitHub (main) etwas Neues, wird gepullt. Danach wird jedes Spiel mit Web-Export
+# (Ordner mit export_presets.cfg, die ein Preset "Web" hat) neu gebaut, aber NUR, wenn sich
+# in seinem Ordner etwas geändert hat (oder die Browser-Version noch fehlt):
+#   totenreich/      -> build/web/              (https://totenreich.no-net.de/)
+#   <anderes spiel>/ -> build/spiele/<spiel>/   (https://totenreich.no-net.de/spiele/<spiel>/)
+# Schlägt ein Build fehl, bleibt die alte Version online. Log: ~/godot/totenreich-deploy.log
+# Hat sich das Totenreich geändert, wird auch der Spielserver (Online-Spielen) neu gestartet,
 # damit Browser-Version und Server zusammenpassen. Laufende Online-Spiele werden dabei beendet.
 #
 # Alles steht in einem { }-Block: bash liest ihn komplett ein, bevor er läuft.
@@ -14,9 +18,6 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 GODOT="${GODOT:-$HOME/godot/Godot_v4.3-stable_linux.x86_64}"
 LOG="$HOME/godot/totenreich-deploy.log"
-ZIEL="$REPO/build/web"
-NEU="$REPO/build/web.neu"
-ALT="$REPO/build/web.alt"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"; }
 
@@ -25,48 +26,76 @@ exec 9>"$HOME/godot/totenreich-deploy.lock"
 flock -n 9 || exit 0
 
 cd "$REPO"
+
+# Welche Spiele haben eine Browser-Version?
+web_spiele() {
+    for preset in */export_presets.cfg; do
+        if grep -q '^name="Web"' "$preset"; then dirname "$preset"; fi
+    done
+}
+
+# Wohin kommt die Browser-Version eines Spiels?
+ziel_von() {
+    if [ "$1" = "totenreich" ]; then echo "$REPO/build/web"; else echo "$REPO/build/spiele/$1"; fi
+}
+
 git fetch -q origin main
-if [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] && [ -f "$ZIEL/index.html" ]; then
-    exit 0
-fi
+NEU_AUF_GITHUB=0
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || NEU_AUF_GITHUB=1
+FEHLT=0
+for spiel in $(web_spiele); do
+    [ -f "$(ziel_von "$spiel")/index.html" ] || FEHLT=1
+done
+[ "$NEU_AUF_GITHUB" = 1 ] || [ "$FEHLT" = 1 ] || exit 0
 
 VORHER=$(git rev-parse HEAD)
-if ! git merge -q --ff-only origin/main; then
+if [ "$NEU_AUF_GITHUB" = 1 ] && ! git merge -q --ff-only origin/main; then
     log "FEHLER: git merge --ff-only nicht möglich (lokale Änderungen auf dem Server?)"
     exit 1
 fi
 VERSION=$(git log -1 --format='%h %s')
-log "Baue $VERSION"
 
-rm -rf "$NEU"
-mkdir -p "$NEU"
-# Versionsnummer für den Startbildschirm: Anzahl der Commits + Commit-Kürzel (nicht im Git)
-echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > totenreich/version.txt
-if ! "$GODOT" --headless --path totenreich --export-release "Web" "$NEU/index.html" > "$HOME/godot/totenreich-build.log" 2>&1 \
-    || [ ! -s "$NEU/index.pck" ] || [ ! -s "$NEU/index.wasm" ]; then
-    log "FEHLER: Build fehlgeschlagen, alte Version bleibt online (Details: ~/godot/totenreich-build.log)"
-    rm -rf "$NEU"
-    exit 1
-fi
+# Baut ein Spiel nach build/... (erst in einen neuen Ordner, dann umschalten)
+bauen() {
+    local spiel="$1" ziel neu alt
+    ziel=$(ziel_von "$spiel")
+    neu="$ziel.neu"
+    alt="$ziel.alt"
+    log "Baue $spiel: $VERSION"
+    rm -rf "$neu"
+    mkdir -p "$neu"
+    # Versionsnummer für den Startbildschirm: Anzahl der Commits + Commit-Kürzel (nicht im Git)
+    echo "Version $(git rev-list --count HEAD) · $(git rev-parse --short HEAD)" > "$spiel/version.txt"
+    if ! "$GODOT" --headless --path "$spiel" --export-release "Web" "$neu/index.html" > "$HOME/godot/$spiel-build.log" 2>&1 \
+        || [ ! -s "$neu/index.pck" ] || [ ! -s "$neu/index.wasm" ]; then
+        log "FEHLER: Build von $spiel fehlgeschlagen, alte Version bleibt online (Details: ~/godot/$spiel-build.log)"
+        rm -rf "$neu"
+        return 1
+    fi
+    for datei in "$neu"/*.wasm "$neu"/*.pck "$neu"/*.js "$neu"/*.html; do
+        gzip -9 -k -f "$datei"
+    done
+    # Umschalten: nur ganz kurz gibt es keinen Ordner.
+    rm -rf "$alt"
+    if [ -d "$ziel" ]; then mv "$ziel" "$alt"; fi
+    mv "$neu" "$ziel"
+    rm -rf "$alt"
+    log "Online: $spiel: $VERSION"
+}
 
-for datei in "$NEU"/*.wasm "$NEU"/*.pck "$NEU"/*.js "$NEU"/*.html; do
-    gzip -9 -k -f "$datei"
+GEAENDERT=""
+for spiel in $(web_spiele); do
+    if git diff --name-only "$VORHER" HEAD -- "$spiel" | grep -q . || [ ! -f "$(ziel_von "$spiel")/index.html" ]; then
+        if bauen "$spiel"; then GEAENDERT="$GEAENDERT $spiel"; fi
+    fi
 done
-
-# Umschalten: nur ganz kurz gibt es keinen build/web-Ordner.
-rm -rf "$ALT"
-[ -d "$ZIEL" ] && mv "$ZIEL" "$ALT"
-mv "$NEU" "$ZIEL"
-rm -rf "$ALT"
-log "Online: $VERSION"
 
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"   # nötig für systemctl --user aus dem Cronjob
 if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py | grep -q . \
     && systemctl --user cat totenreich-bestenliste > /dev/null 2>&1; then
     systemctl --user restart totenreich-bestenliste && log "Bestenliste neu gestartet"
 fi
-if git diff --name-only "$VORHER" HEAD -- totenreich | grep -q . \
-    && systemctl --user cat totenreich-spielserver > /dev/null 2>&1; then
+if [[ " $GEAENDERT " == *" totenreich "* ]] && systemctl --user cat totenreich-spielserver > /dev/null 2>&1; then
     if systemctl --user restart totenreich-spielserver; then
         log "Spielserver neu gestartet"
     else

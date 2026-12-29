@@ -76,6 +76,18 @@ Alle Sounds und die Musik liegen in `totenreich/sounds/`. Sie werden von
 Jede Datei kann durch eine eigene `.wav` mit gleichem Namen ersetzt werden,
 z.B. selbst mit dem Handy aufgenommen.
 
+## Weitere Spiele im Repo
+
+Jedes Spiel ist ein eigener Ordner mit eigenem `project.godot` (z.B. `racer/`, `totenreich/`).
+Hat der Ordner eine `export_presets.cfg` mit einem Preset „Web“, baut der Server die Browser-Version
+automatisch, aber nur wenn sich in diesem Ordner etwas geändert hat:
+
+- `totenreich/` → https://totenreich.no-net.de/
+- jedes andere Spiel → https://totenreich.no-net.de/spiele/<ordner>/ (gleicher Passwortschutz)
+
+Ein neues Spiel bekommt einen Web-Export, indem man `racer/export_presets.cfg` kopiert und
+`export_path` auf `../build/spiele/<ordner>/index.html` setzt. Lokal: `./web_export.sh <ordner> testen`.
+
 ## Browser-Version
 
 ```
