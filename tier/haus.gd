@@ -1060,10 +1060,13 @@ func _male_hud() -> void:
 	var hoch := hochkant()
 	var b := g.x - 128.0 if hoch else 470.0
 	hud.draw_style_box(UI.kasten(Color(0.16, 0.1, 0.28, 0.72), 26, Color(1, 1, 1, 0.45), 3), Rect2(12, 12, b, 152))
-	Maler.text(hud, Vector2(32, 56), t["name"], 40, Color("ffe45c"))
-	var name_breit := ThemeDB.fallback_font.get_string_size(t["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 	var tage: float = t["alter"]
 	var alter: String = "Ei" if ort == "ei" else ("ganz neu" if tage < 0.05 else "%d Stunden" % ceili(tage * 24.0) if tage < 1.0 else ("1 Tag" if tage < 2.0 else "%d Tage" % int(tage)))
+	var schrift := ThemeDB.fallback_font
+	var platz := b - 32.0 - 16.0 - 104.0 - schrift.get_string_size(alter, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x   # so breit darf der Name sein
+	var gross := UI.passend(t["name"], platz, 40)
+	Maler.text(hud, Vector2(32, 56), t["name"], gross, Color("ffe45c"))
+	var name_breit := schrift.get_string_size(t["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x
 	Maler.text(hud, Vector2(32 + name_breit + 16, 54), alter, 23)
 	Maler.taler(hud, Vector2(b - 74, 44), 17)
 	Maler.text(hud, Vector2(b - 50, 54), str(int(Leben.z["taler"])), 27, Color("ffd21f"))

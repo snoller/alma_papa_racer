@@ -182,7 +182,7 @@ func neues_ei() -> void:
 		Leben.tue("neu" if erstes else "neues_ei", {"tiername": n.text.strip_edges(), "farbe": wahl[0]}, func(a):
 			if a.has("fehler"):
 				if is_instance_valid(h):
-					h.text = a["fehler"]
+					UI.beschrifte(h, a["fehler"])
 				return
 			if fam != null and not fam.text.strip_edges().is_empty():
 				Leben.tue("familie", {"familie": fam.text.strip_edges()})
@@ -208,7 +208,7 @@ func code_eingeben() -> void:
 				if a.has("fehler"):
 					Leben.merke("")
 					if is_instance_valid(h):
-						h.text = a["fehler"]
+						UI.beschrifte(h, a["fehler"])
 						code[0] = ""
 						zahl.text = "_ _ _ _"
 				elif Spiel.erklaert:
@@ -224,7 +224,7 @@ func code_eingeben() -> void:
 const ERKLAERUNG := [
 	["Es braucht euch!", "Unter dem Namen seht ihr, wie es ihm geht:\nBauch, Laune, Sauberkeit, Schlaf und Gesundheit.\nEs lebt nach echter Uhrzeit und schläft nachts."],
 	["Kümmert euch!", "Füttern, spielen, baden. Mit dem Finger streicheln.\nHäufchen antippen, dann sind sie weg.\nJeder findet heraus, was es am liebsten isst!"],
-	["Macht es zu eurem Tier!", "Fürs Kümmern gibt es Taler für alle. Damit kauft ihr Hüte\nund Tapeten. Ihr könnt sein Fell bemalen, ihm Sätze\nbeibringen und euer eigenes Lied komponieren."],
+	["Macht es zu eurem Tier!", "Fürs Kümmern gibt es Taler für alle, zum Beispiel\nfür Hüte und Tapeten. Ihr könnt sein Fell bemalen, ihm\nSätze beibringen und ein eigenes Lied komponieren."],
 	["Vorsicht, es kann schmollen!", "Kümmert sich tagelang niemand, zieht es ins Zelt.\nDann heißt es entschuldigen. Kommt eine Woche\nkeiner, kann es sterben. Im Urlaub passt Oma auf!"]]
 
 func _male_erklaerung(c: Control, nr: int) -> void:
@@ -258,7 +258,7 @@ func erklaerung(nr: int, danach: Callable) -> void:
 		return
 	var p := _blatt(ERKLAERUNG[nr][0], 620, Callable())
 	_bild(p, Rect2(20, 86, 640, 270), _male_erklaerung.bind(nr))
-	UI.schild(p, ERKLAERUNG[nr][1], Rect2(14, 366, 652, 130), 26)
+	UI.schild(p, ERKLAERUNG[nr][1], Rect2(24, 366, 632, 130), 26)
 	UI.knopf(p, "Weiter" if nr < 3 else "Alles klar!", Rect2(190, 516, 300, 82), PINK, 38, erklaerung.bind(nr + 1, danach))
 
 
@@ -488,7 +488,7 @@ func laden(platz: String) -> void:
 		var r := Rect2(20 + (i % 4) * 161, 154 + int(i / 4.0) * 244, 154, 234)
 		var k := UI.knopf(p, "", r, Color("3f9a5a") if was == hat else Color("5a3f98"), 20, func():
 			if not gehoert and Leben.z["taler"] < preis:
-				h.text = "Dafür fehlen euch noch %d Taler. Kümmert euch gut!" % (preis - int(Leben.z["taler"]))
+				UI.beschrifte(h, "Dafür fehlen euch noch %d Taler. Kümmert euch gut!" % (preis - int(Leben.z["taler"])))
 				Spiel.ton("frage")
 				return
 			haus.tue("anziehen", {"platz": platz, "was": was}, func(a):
@@ -730,14 +730,14 @@ func familie() -> void:
 	UI.schild(p, "Euer Code", Rect2(24, 84, 190, 70), 30)
 	UI.schild(p, Leben.code, Rect2(204, 78, 230, 82), 70, GELB)
 	var info := UI.schild(p, "Damit kommen die anderen zu eurem Tier.", Rect2(20, 158, 640, 34), 22)
-	UI.knopf(p, "Einladen", Rect2(452, 88, 204, 66), ORANGE, 30, func(): info.text = _einladen())
+	UI.knopf(p, "Einladen", Rect2(452, 88, 204, 66), ORANGE, 30, func(): UI.beschrifte(info, _einladen()))
 	var da: bool = Leben.z["tier"]["ort"] == "da"
-	var liste := [["Urlaub: Oma passt auf", GRUEN, urlaub if da else func(): info.text = "Dafür muss es erst zu Hause sein."], ["Namen ändern", LILA, familienname], ["Ich heiße %s" % Spiel.mein_name, LILA, name_fragen.bind(familie)],
+	var liste := [["Urlaub: Oma passt auf", GRUEN, urlaub if da else func(): UI.beschrifte(info, "Dafür muss es erst zu Hause sein.")], ["Namen ändern", LILA, familienname], ["Ich heiße %s" % Spiel.mein_name, LILA, name_fragen.bind(familie)],
 		["So geht's", BLAU, erklaerung.bind(0, familie)], ["Musik", Color("8a6a9a"), func(): pass], ["Töne", Color("8a6a9a"), func(): pass], ["Unsere Sterne", Color("4a4a9a"), sterne], ["Anderes Tier", Color("8a6a9a"), anderes_tier]]
 	for i in liste.size():
 		var k := UI.knopf(p, liste[i][0], Rect2(24 + (i % 2) * 322, 210 + int(i / 2.0) * 108, 310, 94), liste[i][1], 26, liste[i][2])
 		if i in [4, 5]:
-			var zeig := func(): k.text = ("Musik ist " + ("an" if Spiel.musik_an else "aus")) if i == 4 else ("Töne sind " + ("an" if Spiel.toene_an else "aus"))
+			var zeig := func(): UI.beschrifte(k, ("Musik ist " + ("an" if Spiel.musik_an else "aus")) if i == 4 else ("Töne sind " + ("an" if Spiel.toene_an else "aus")))
 			k.pressed.connect(func():
 				if i == 4:
 					Spiel.setze_musik(not Spiel.musik_an)

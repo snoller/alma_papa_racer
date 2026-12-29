@@ -16,6 +16,8 @@ const DUNKEL := Color("2a2140")
 # Text mit dickem Rand
 static func text(ci: CanvasItem, ort: Vector2, t: String, groesse: int, farbe := Color.WHITE, breite := 0.0, rand := DUNKEL) -> void:
 	var schrift := ThemeDB.fallback_font
+	while breite > 0.0 and groesse > 12 and schrift.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x > breite - 6.0:
+		groesse -= 1   # lieber etwas kleiner als abgeschnitten
 	var links := ort - Vector2(breite / 2.0, 0)
 	var wie := HORIZONTAL_ALIGNMENT_CENTER if breite > 0.0 else HORIZONTAL_ALIGNMENT_LEFT
 	var b := breite if breite > 0.0 else -1.0

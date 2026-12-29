@@ -11,12 +11,27 @@ static func kasten(farbe: Color, rund := 26, rand := Color.WHITE, dick := 5) -> 
 	return k
 
 
+# Größte Schrift (höchstens "schrift"), mit der jede Zeile in die Breite passt. So läuft nie ein Text aus seinem Kasten
+static func passend(text: String, breit: float, schrift: int) -> int:
+	while schrift > 12 and ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, schrift).x > breit:
+		schrift -= 1
+	return schrift
+
+
+# Neuer Text für ein Schild oder einen Knopf, wieder passend gemacht
+static func beschrifte(was: Control, text: String) -> void:
+	was.set("text", text)
+	was.add_theme_font_size_override("font_size", passend(text, was.size.x - was.get_meta("rand", 16.0), was.get_meta("schrift", 24)))
+
+
 static func knopf(eltern: Node, text: String, r: Rect2, farbe: Color, schrift: int, wenn: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.position = r.position
 	b.size = r.size
-	b.add_theme_font_size_override("font_size", schrift)
+	b.set_meta("schrift", schrift)
+	b.set_meta("rand", 28.0)
+	b.add_theme_font_size_override("font_size", passend(text, r.size.x - 28.0, schrift))
 	b.add_theme_color_override("font_outline_color", farbe.darkened(0.6))
 	b.add_theme_constant_override("outline_size", 10)
 	for art in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
@@ -54,7 +69,8 @@ static func schild(eltern: Node, text: String, r: Rect2, schrift: int, farbe := 
 	l.size = r.size
 	l.horizontal_alignment = wo
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", schrift)
+	l.set_meta("schrift", schrift)
+	l.add_theme_font_size_override("font_size", passend(text, r.size.x - 16.0, schrift))
 	l.add_theme_color_override("font_color", farbe)
 	l.add_theme_color_override("font_outline_color", Color("3a2416"))
 	l.add_theme_constant_override("outline_size", maxi(int(schrift * 0.3), 8))
