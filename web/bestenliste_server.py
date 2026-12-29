@@ -47,7 +47,9 @@ MAEUSE_FAMILIEN = 50       # pro Tag
 SPIELE = {
     "glibber": {"von": 0, "bis": 2000, "weniger": False},
     "tisch": {"von": 0, "bis": 6000, "weniger": False},
-    "racer": {"von": 1000, "bis": 60000, "weniger": True},
+    "racer-1": {"von": 800, "bis": 60000, "weniger": True},   # je Strecke eine Liste, schnellste Runde
+    "racer-2": {"von": 1000, "bis": 60000, "weniger": True},
+    "racer-3": {"von": 1000, "bis": 60000, "weniger": True},
 }
 
 sperre = threading.Lock()

@@ -12,7 +12,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 - **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
 - **maeuse/**: Mäuse-Alarm. Familien machen ihr Haus um die Wette mäusefrei, 1–10 Spieler, jeder am eigenen Gerät.
 - **tisch/**: Kein Handy bei Tisch! Partyspiel für 1–10 Leute, jeder am eigenen Gerät.
-- **racer/**: Rennspiel von oben, Alma gegen Papa, Split Screen.
+- **racer/**: Alma & Papa Racer. 3D-Autorennen auf drei Strecken, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
 
 ## Starten
 
@@ -98,6 +98,20 @@ Die Seite hat ein gemeinsames Passwort und eine eigene Anmeldeseite (`web/uebers
 Der Dienst `web/anmeldung_server.py` prüft es und setzt ein Cookie für 180 Tage; nginx fragt ihn bei jedem Aufruf.
 Einrichten: `sudo bash web/setup-anmeldung.sh`. Neues Passwort (meldet alle Geräte ab):
 `htpasswd ~/godot/totenreich.htpasswd totenreich`
+
+## Alma & Papa Racer
+
+3D-Autorennen. Spielen: https://totenreich.no-net.de/spiele/racer/ (Handy quer halten)
+
+- **Pokal** (alle drei Strecken) oder ein einzelnes Rennen: Wiesenring (unsere allererste Strecke), Sonnenbucht, Winternacht.
+- **Handy:** links lenken, Gas gibt das Auto von alleine, roter Knopf bremst, lila Knopf = Überraschung.
+- **Computer:** W, A, S, D und E oder Pfeiltasten und Enter. **Zu zweit an einem Computer** mit geteiltem Bild, auch mit Controllern.
+- **Online:** bis zu zehn Leute mit Raum-Code. Bremsen und lenken = Drift, ein langer Drift schenkt einen Turbo.
+- Die schnellste Runde kommt in die Bestzeiten der Strecke.
+
+Zum Basteln: `strecke.gd` (Strecken als Punkte), `fahrer.gd` (Tempo, Lenkung, Drift), `bot.gd` (Computer-Fahrer), `welt.gd`
+(Landschaften), `auto.gd` (Autos und Farben), `rennen.gd` (Tasten, Überraschungen, Kamera). `bau.gd` ist der 3D-Baukasten.
+Server: Port 9086, `wss://…/netz/port9086`. Für weitere Online-Spiele sind 9087 bis 9099 in nginx schon freigeschaltet.
 
 ## Glibber-Galopp
 

@@ -1,0 +1,18 @@
+# Spielserver für Alma & Papa Racer (systemd-Dienst des Benutzers snoller, kein root nötig).
+# Wird von web/setup-spielserver.sh racer nach ~/.config/systemd/user/ kopiert.
+# Läuft nur auf 127.0.0.1:9086; nginx reicht wss://totenreich.no-net.de/netz/port9086 dorthin durch.
+#
+#   systemctl --user status racer-spielserver
+#   journalctl --user -u racer-spielserver -f
+
+[Unit]
+Description=Alma & Papa Racer Spielserver (Godot ohne Grafik)
+After=network.target
+
+[Service]
+ExecStart=/home/snoller/godot/Godot_v4.3-stable_linux.x86_64 --headless --path /home/snoller/projects/alma_papa_racer/racer -- --server --port 9086 --nur-lokal
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
