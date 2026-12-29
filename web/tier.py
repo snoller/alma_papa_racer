@@ -243,7 +243,10 @@ def ein_schritt(f: dict, t: float, h: float) -> None:
         return
 
     # Schlafen: nachts, oder tagsüber vor Erschöpfung
-    if nacht(t):
+    frisch = t - k["geschluepft"] < 2 * 3600 and k["licht"] and k["energie"] > 6   # gerade geschlüpft: viel zu aufgeregt, auch nachts
+    if frisch:
+        k["schlaeft"] = False
+    elif nacht(t):
         k["schlaeft"] = True if k["energie"] < 97 or k["schlaeft"] else k["schlaeft"]
     elif k["schlaeft"] and (k["energie"] >= 60 if stunde(t) > 9 else k["energie"] >= 45 or stunde(t) > 8.5):
         k["schlaeft"], k["licht"] = False, True
