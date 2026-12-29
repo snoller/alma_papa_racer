@@ -13,6 +13,9 @@ var doppel_kraft := 700.0   # der zweite Sprung in der Luft
 var toaster_kraft := 1180.0
 var turbo_dauer := 2.2      # Chili!
 var riesen_dauer := 5.0
+var schwung_plus := 0.24    # so viel schneller wird man mit vollem Schwung (0.24 = 24 %)
+var schwung_dauer := 9.0    # so viele Sekunden ohne Fehler braucht man dafür
+var knapp_sterne := 2       # Belohnung, wenn etwas ganz knapp danebengeht
 # ================================================================
 
 const HALB := 21.0   # halbe Breite
@@ -33,6 +36,8 @@ var blase := 0.0          # aus dem Wasser gefischt: schwebt kurz in einer Blase
 var turbo := 0.0
 var riese := 0.0
 var klebt := 0.0
+var schwung := 0.0        # 0 bis 1: wächst beim Laufen, ein Treffer macht ihn kaputt
+var zweite_chance := true # einmal darf man dem Löffel entwischen
 var im_ziel := false
 var raus := false
 
@@ -43,11 +48,29 @@ var _kante := 0.0         # kurz nach der Kante darf man noch springen
 var _springt := false
 var _hat_stern := {}
 var _hat_kiste := {}
+var _knapp_pause := 0.0
+var _knapp_seit := -1.0   # so lange ist die letzte brenzlige Stelle her (-1 = keine)
+var _loeffel_nah := false
+var _reibung := 1.0
 var _keks := {}           # angeknabberte Kekse: Platten-Nummer -> wann berührt
 
 
 func kasten() -> Rect2:
 	return Rect2(pos.x - HALB, pos.y - HOCH, HALB * 2.0, HOCH)
+
+
+# Jede Runde kann ein Motto haben (siehe strecke.gd)
+func stelle_ein(motto: String) -> void:
+	match motto:
+		"mond":
+			schwerkraft *= 0.55
+			sprung_kraft *= 0.84
+			doppel_kraft *= 0.84
+			toaster_kraft *= 0.84
+		"butter":
+			_reibung = 0.3
+		"turbo":
+			tempo *= 1.18
 
 
 # 0 = ganz, bis 1 = zerbröselt
@@ -87,8 +110,12 @@ func schritt(delta: float, eingabe: Dictionary, strecke, zeit: float) -> void:
 	if auf_platte >= 0 and strecke.platten[auf_platte]["art"] == "fahr":
 		pos += strecke.platte(auf_platte, zeit).position - strecke.platte(auf_platte, zeit - delta).position
 
-	var hoechst := tempo * (1.6 if turbo > 0.0 else 1.0) * (0.35 if klebt > 0.0 else 1.0)
-	var zug := 3200.0 if auf_platte >= 0 else 2300.0
+	if absf(v.x) > tempo * 0.7 and klebt <= 0.0:
+		schwung = minf(schwung + delta / schwung_dauer, 1.0)
+	elif auf_platte >= 0:
+		schwung = maxf(schwung - delta * 0.5, 0.0)
+	var hoechst := tempo * (1.6 if turbo > 0.0 else 1.0 + schwung_plus * schwung) * (0.35 if klebt > 0.0 else 1.0)
+	var zug := 3200.0 * _reibung if auf_platte >= 0 else 2300.0
 	if betaeubt <= 0.0:
 		v.x = move_toward(v.x, richtung * hoechst, zug * delta)
 
@@ -114,8 +141,7 @@ func schritt(delta: float, eingabe: Dictionary, strecke, zeit: float) -> void:
 	if im_ziel:
 		return
 	if pos.y > strecke.WASSER_Y + 40.0:
-		blase = 1.0
-		_sicher = strecke.rettung(_sicher, zeit)   # nie direkt vor dem Löffel absetzen
+		_in_die_blase(strecke, zeit)
 		ereignisse.append("platsch")
 		return
 	if immun <= 0.0 and riese <= 0.0:
@@ -125,13 +151,59 @@ func schritt(delta: float, eingabe: Dictionary, strecke, zeit: float) -> void:
 			auf_platte = -1
 			betaeubt = 0.45
 			immun = 1.6
+			schwung = 0.0
+			_knapp_seit = -1.0
 			ereignisse.append("autsch")
+	_pruefe_knapp(delta, strecke, zeit)
 	if pos.x >= strecke.ziel_x:
 		im_ziel = true
 		ereignisse.append("ziel")
 	elif pos.x < strecke.loeffel_x(zeit):
-		raus = true
-		ereignisse.append("raus")
+		if zweite_chance:   # Glück gehabt: der Löffel erwischt nur ein paar Sterne
+			zweite_chance = false
+			sterne -= int(sterne / 2.0)
+			_sicher = pos
+			_in_die_blase(strecke, zeit)
+			ereignisse.append("entwischt")
+		else:
+			raus = true
+			ereignisse.append("raus")
+
+
+func _in_die_blase(strecke, zeit: float) -> void:
+	blase = 1.0
+	schwung = 0.0
+	_knapp_seit = -1.0
+	_loeffel_nah = false
+	_sicher = strecke.rettung(_sicher, zeit)   # nie direkt vor dem Löffel absetzen
+
+
+# Ging etwas Gemeines um Haaresbreite daneben? Dann gibt es eine Belohnung.
+func _pruefe_knapp(delta: float, strecke, zeit: float) -> void:
+	_knapp_pause = maxf(_knapp_pause - delta, 0.0)
+	if immun > 0.0 or riese > 0.0 or betaeubt > 0.0:
+		_loeffel_nah = false
+		return
+	if _knapp_seit >= 0.0:
+		_knapp_seit += delta
+		if _knapp_seit > 0.3:   # noch immer nichts passiert: geschafft!
+			war_knapp()
+	elif _knapp_pause <= 0.0 and absf(v.x) > tempo * 0.5 and not strecke.gefahr_bei(kasten().grow(20.0), zeit).is_empty():
+		_knapp_seit = 0.0
+	var abstand: float = pos.x - strecke.loeffel_x(zeit)
+	if abstand < 130.0:
+		_loeffel_nah = true
+	elif _loeffel_nah and abstand > 260.0:   # dem Löffel davongelaufen
+		_loeffel_nah = false
+		war_knapp()
+
+
+func war_knapp() -> void:
+	_knapp_seit = -1.0
+	_knapp_pause = 2.0
+	sterne += knapp_sterne
+	schwung = minf(schwung + 0.2, 1.0)
+	ereignisse.append("knapp")
 
 
 func _huepfe(kraft: float, wie: String) -> void:
@@ -232,5 +304,6 @@ func wird_platt() -> bool:
 	platt = 1.1
 	betaeubt = 0.6
 	immun = 2.2
+	schwung = 0.0
 	v = Vector2(0, maxf(v.y, 0.0))
 	return true

@@ -169,6 +169,7 @@ func musik(name: String) -> void:
 	if _musik == null or (name == _musik_name and _musik.playing):
 		return
 	_musik_name = name
+	musik_tempo(1.0)
 	var klang: AudioStreamWAV = load("res://sounds/%s.wav" % name)
 	if klang == null:
 		return
@@ -178,6 +179,12 @@ func musik(name: String) -> void:
 	_musik.stream = klang
 	if musik_an:
 		_musik.play()
+
+
+# Schnellere Musik = mehr Aufregung (1 = normal)
+func musik_tempo(wie: float) -> void:
+	if _musik != null and absf(_musik.pitch_scale - wie) > 0.01:
+		_musik.pitch_scale = wie
 
 
 func setze_musik(an: bool) -> void:

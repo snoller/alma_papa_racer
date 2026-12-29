@@ -115,6 +115,18 @@ if __name__ == "__main__":
     speichern("los", mische(gleiten(hz("A5"), hz("A5"), 0.6, "puls", 4), gleiten(hz("E5"), hz("E5"), 0.6, "puls", 4), 0, 0.6), 0.55)
     loeffel = mische(gleiten(900, 860, 0.9, "sinus", 5), gleiten(2310, 2250, 0.6, "sinus", 8), 0, 0.5)
     speichern("loeffel", mische(loeffel, gleiten(120, 50, 0.4, "sinus", 7), 0, 0.9), 0.7)
+    alarm = leer(0.1)
+    for i in range(3):   # Sirene: gleich stößt der Löffel zu
+        mische(alarm, gleiten(520, 880, 0.2, "puls", 1), i * 0.4)
+        mische(alarm, gleiten(880, 520, 0.2, "puls", 1), i * 0.4 + 0.2)
+    speichern("alarm", alarm, 0.5)
+    speichern("wusch", mische(rauschen(0.7, 5, 0.35), gleiten(120, 500, 0.35, "dreieck", 5), 0, 0.7), 0.8)
+    speichern("herz", mische(gleiten(170, 90, 0.13, "dreieck", 14), gleiten(150, 80, 0.13, "dreieck", 16), 0.15, 0.7), 0.8)
+    speichern("knapp", mische(gleiten(hz("A5"), hz("A5"), 0.09, "puls", 10), gleiten(hz("E6"), hz("E6"), 0.25, "puls", 9), 0.08), 0.45)
+    speichern("entwischt", mische(mische(gleiten(900, 860, 0.5, "sinus", 7), gleiten(200, 1200, 0.45, "dreieck", 3, 0.1, 20), 0.1), rauschen(0.2, 14, 0.3), 0, 0.6), 0.7)
+    speichern("pfiff", gleiten(1900, 520, 1.0, "sinus", 0.6), 0.4)
+    speichern("klatsch", mische(mische(rauschen(0.25, 22, 0.8), gleiten(220, 60, 0.3, "sinus", 10), 0, 1.0), gleiten(1400, 1350, 0.25, "sinus", 14), 0, 0.25), 0.85)
+    speichern("klau", mische(gleiten(500, 1500, 0.12, "dreieck", 6), gleiten(hz("H6"), hz("H6"), 0.2, "dreieck", 12), 0.1), 0.5)
     ziel = leer(0.1)
     for i, n in enumerate(["G4", "C5", "E5", "G5"]):
         mische(ziel, gleiten(hz(n), hz(n), 0.5 if i == 3 else 0.13, "puls", 4), i * 0.11)

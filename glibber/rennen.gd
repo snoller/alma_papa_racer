@@ -15,6 +15,9 @@ var dinge_vorne := ["gummi", "gummi", "sahne", "riese"]          # was man vorne
 var dinge_hinten := ["chili", "chili", "sahne", "sahne", "riese"]  # hinten gibt es Besseres
 var sahne_dauer := 3.0
 var kamera_zoom := 1.18        # größer = näher dran
+var klatsch_warnung := 1.0     # so lange sieht man den Schatten, bevor die Klatsche kommt
+var klatsch_pause := 7.0       # etwa so oft zielt sie auf den Ersten
+var klau_sterne := 3           # wer jemandem auf den Kopf hüpft, klaut so viele Sterne
 var wackel_staerke := 1.0      # wie doll das Bild bei Rumms wackelt
 # ================================================================
 
@@ -39,6 +42,17 @@ var sprueche := []           # {"p", "text", "zeit", "farbe"}
 var gummis := []             # {"p", "von", "ab"}
 var sahne_bis := 0.0         # so lange ist MEIN Bildschirm voller Sahne
 var sahne_kleckse := []
+var klatschen := []          # {"x", "y", "ab", "zu"}
+var klatsch_uhr := 7.0
+var zoom := 1.18
+var bedrohung := 0.0         # 0 = Löffel weit weg, 1 = ganz nah
+var herz_uhr := 0.0
+var holte_aus := false
+var ansage := ""             # große Schrift in der Mitte, z.B. "ENDSPURT!"
+var ansage_uhr := 9.0
+var endspurt := false
+var voller_schwung := false
+var dunkel: GradientTexture2D   # nur in der Runde "Licht aus!"
 var letzte_zahl := 9
 var melde_uhr := 0.0
 var platz := 1
@@ -64,6 +78,17 @@ func _ready() -> void:
 	for nr in d["spieler"]:
 		_neue_figur(nr, d["spieler"][nr])
 	ich_dabei = figuren.has(ich)
+	if strecke.motto == "nacht":
+		var verlauf := Gradient.new()
+		verlauf.offsets = PackedFloat32Array([0.0, 0.17, 0.33])
+		verlauf.colors = PackedColorArray([Color(0.05, 0.02, 0.16, 0), Color(0.05, 0.02, 0.16, 0.1), Color(0.05, 0.02, 0.16, 0.95)])
+		dunkel = GradientTexture2D.new()
+		dunkel.gradient = verlauf
+		dunkel.width = 512
+		dunkel.height = 512
+		dunkel.fill = GradientTexture2D.FILL_RADIAL
+		dunkel.fill_from = Vector2(0.5, 0.5)
+		dunkel.fill_to = Vector2(1.0, 0.5)
 
 	welt = Node2D.new()
 	add_child(welt)
@@ -106,6 +131,8 @@ func _neue_figur(nr: int, s: Dictionary) -> void:
 	if nr == ich or Spiel.bots.has(nr):
 		var k = KoerperSkript.new()
 		k.pos = f["pos"]
+		k.stelle_ein(strecke.motto)
+		k.immun = 2.5   # am Start stehen alle dicht beieinander: erst mal geschützt
 		f["k"] = k
 	if Spiel.bots.has(nr):
 		f["bot"] = BotSkript.new()
@@ -210,6 +237,8 @@ func _physics_process(delta: float) -> void:
 		sprung_taste = false
 		ding_taste = false
 		return
+	_treibe_loeffel(delta)
+	_klatsche(delta)
 	for nr in figuren:
 		var f: Dictionary = figuren[nr]
 		if f["k"] == null:
@@ -235,6 +264,93 @@ func _physics_process(delta: float) -> void:
 			melde_uhr = 0.0
 			var k = figuren[ich]["k"]
 			Netz.hier_bin_ich.rpc_id(1, PackedFloat32Array([k.pos.x, k.pos.y, k.v.x, k.v.y, k.blick, figuren[ich]["z"], k.sterne]))
+
+
+# Der Löffel jagt den Hintersten, der noch läuft. Dazu Sirene, Wusch und Herzklopfen.
+func _treibe_loeffel(delta: float) -> void:
+	var hinterster := INF
+	for f in figuren.values():
+		if not f["z"] & (32 | 64) and f["pos"].x > strecke.loeffel_x(uhr) - 300.0:
+			hinterster = minf(hinterster, f["pos"].x)
+	strecke.treibe_loeffel(delta, uhr, hinterster if hinterster < INF else 0.0)
+	var laeuft: bool = ich_dabei and not figuren[ich]["z"] & (32 | 64)
+	var abstand: float = figuren[ich]["pos"].x - strecke.loeffel_x(uhr) if laeuft else INF
+	bedrohung = lerpf(bedrohung, clampf(1.0 - (abstand - 300.0) / 550.0, 0.0, 1.0) if laeuft else 0.0, 1.0 - exp(-3.0 * delta))
+	var holt: bool = strecke.holt_aus(uhr)
+	if holt and not holte_aus and abstand < 1000.0:
+		Spiel.ton("alarm")
+	elif holte_aus and not holt and abstand < 1000.0:
+		Spiel.ton("wusch")
+		_rumms(10.0)
+	holte_aus = holt
+	herz_uhr -= delta
+	if abstand < 520.0 and herz_uhr <= 0.0:
+		herz_uhr = lerpf(0.32, 0.8, clampf(abstand / 520.0, 0.0, 1.0))
+		Spiel.ton("herz")
+	if laeuft:
+		if not endspurt and figuren[ich]["pos"].x > strecke.ziel_x - 1700.0:
+			endspurt = true
+			_sage_an("ENDSPURT!")
+		var schwung: float = figuren[ich]["k"].schwung
+		if schwung >= 1.0 and not voller_schwung:
+			_spruch(figuren[ich]["pos"] + Vector2(0, -90), "Voller Schwung!", Color("5ff0ff"))
+			Spiel.ton("turbo", 1.3)
+		voller_schwung = schwung >= 1.0
+		Spiel.musik_tempo(1.0 + 0.05 * schwung + (0.12 if endspurt else 0.0))
+	else:
+		Spiel.musik_tempo(1.0)
+
+
+func _sage_an(t: String) -> void:
+	ansage = t
+	ansage_uhr = 0.0
+
+
+# Wer vorne liegt, hat keine Ruhe: Von oben kommt die Klatsche. Der Schatten zeigt, wo.
+func _klatsche(delta: float) -> void:
+	klatsch_uhr -= delta
+	if klatsch_uhr <= 0.0:
+		klatsch_uhr = 0.3
+		for nr in figuren:
+			var f: Dictionary = figuren[nr]
+			if f["k"] == null or f["z"] & (16 | 32 | 64 | 128) or _platz_von(nr) != 1 or f["pos"].x < 900.0:
+				continue
+			var x: float = f["pos"].x + clampf(f["v"].x, 0.0, 700.0) * klatsch_warnung
+			var y := _boden_unter(Vector2(x, f["pos"].y - 170.0))
+			if y < strecke.WASSER_Y and x < strecke.ziel_x - 250.0:
+				klatsch_uhr = klatsch_pause * randf_range(0.75, 1.25)
+				_sende_effekt(nr, "klatsche", {"x": x, "y": y})
+				break
+	for kl in klatschen:
+		if kl["zu"] or uhr - kl["ab"] < klatsch_warnung:
+			continue
+		kl["zu"] = true
+		var o := Vector2(kl["x"], kl["y"])
+		_staub(o, 14, Color(1, 1, 1, 0.8))
+		if absf(o.x - kamera.x) < 800.0:
+			Spiel.ton("klatsch")
+			_rumms(13.0)
+		for nr in figuren:
+			var k = figuren[nr]["k"]
+			if k == null or k.im_ziel or k.raus:
+				continue
+			var weg: float = absf(k.pos.x - o.x)
+			if weg < 80.0 and k.pos.y > o.y - 260.0:
+				if k.wird_platt():
+					_plattgedrueckt(nr)
+			elif weg < 170.0 and k.immun <= 0.0 and k.blase <= 0.0:
+				k.war_knapp()
+				_zeige_knapp(nr)
+	klatschen = klatschen.filter(func(kl): return uhr - kl["ab"] < klatsch_warnung + 0.7)
+
+
+func _zeige_knapp(nr: int) -> void:
+	var k = figuren[nr]["k"]
+	if nr != ich:
+		return
+	_spruch(k.pos + Vector2(0, -90), "KNAPP! +%d" % k.knapp_sterne, Color("ffe45c"))
+	_funken(k.pos + Vector2(0, -30))
+	Spiel.ton("knapp")
 
 
 func _zaehle_an() -> void:
@@ -296,6 +412,15 @@ func _werte_aus(nr: int) -> void:
 				_melde_fertig(nr, uhr - (150.0 - f["start"]) / k.tempo)
 				for i in 30:
 					_teil(k.pos + Vector2(0, -40), Vector2(randf_range(-320, 320), randf_range(-700, -200)), Maler.FARBEN[i % 10], randf_range(5, 9), 1.6, "konfetti")
+			"entwischt":
+				_spruch(k.pos + Vector2(80, -110), "Gerade noch entwischt!", Color("ffe45c"))
+				for i in 12:
+					_teil(k.pos + Vector2(0, -30), Vector2(randf_range(-300, 500), randf_range(-600, -150)), Color("ffe45c"), randf_range(8, 13), 0.9, "stern")
+				if meins:
+					_rumms(18.0)
+					Spiel.brumm(200)
+			"knapp":
+				_zeige_knapp(nr)
 			"raus":
 				_melde_fertig(nr, -1.0)
 				_spritzer(k.pos + Vector2(0, -20), 22, Maler.FARBEN[f["farbe"]])
@@ -305,6 +430,8 @@ func _werte_aus(nr: int) -> void:
 					Spiel.brumm(200)
 		# Töne: die eigenen laut, von den anderen nur, was in der Nähe Spaß macht
 		var klang: String = {"raus": "loeffel"}.get(was, was)
+		if was == "knapp":
+			continue
 		if meins:
 			Spiel.ton(klang, randf_range(0.94, 1.08) if was != "ziel" else 1.0)
 		elif was in ["raus", "toaster", "autsch", "platsch"] and absf(k.pos.x - kamera.x) < 700.0:
@@ -348,6 +475,12 @@ func _begegnungen() -> void:
 					Spiel.ton("plopp")
 				else:
 					a["z"] |= 8
+					var beute := mini(klau_sterne, a["sterne"])
+					k.sterne += beute
+					k.schwung = minf(k.schwung + 0.3, 1.0)
+					if beute > 0 and nr == ich:
+						_spruch(k.pos + Vector2(0, -120), "Geklaut! +%d" % beute, Color("ffe45c"))
+						Spiel.ton("klau")
 					_effekt(nr, "platt", {"an": anderer})
 					if Spiel.ist_online():
 						Netz.melde.rpc_id(1, "platt", {"an": anderer})
@@ -447,6 +580,16 @@ func _effekt(von: int, art: String, daten: Dictionary) -> void:
 				var k = figuren[wen]["k"]
 				if k == null or k.wird_platt():
 					_plattgedrueckt(wen)
+					if k != null:
+						k.sterne -= mini(klau_sterne, k.sterne)
+						for i in 3:
+							_teil(k.pos + Vector2(0, -30), Vector2(randf_range(-250, 250), -500), Color("ffe45c"), 11, 0.8, "stern")
+		"klatsche":
+			klatschen.append({"x": float(daten.get("x", 0)), "y": float(daten.get("y", 0)), "ab": uhr, "zu": false})
+			if absf(float(daten.get("x", 0)) - kamera.x) < 900.0:
+				Spiel.ton("pfiff")
+			if figuren.has(von) and figuren[von]["bot"] != null and randf() < figuren[von]["bot"].koennen:
+				figuren[von]["bot"]._traeumt = 0.5   # gemerkt: schnell bremsen!
 		"sahne":
 			var an = daten.get("an", [])
 			if an is Array and ich in an and ich_dabei and not figuren[ich]["z"] & (32 | 64):
@@ -476,6 +619,7 @@ func _effekt(von: int, art: String, daten: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	bild_uhr += delta
+	ansage_uhr += delta
 	for nr in figuren.keys():
 		var f: Dictionary = figuren[nr]
 		if f["k"] == null:
@@ -513,7 +657,7 @@ func _folge_netz(nr: int, delta: float) -> void:
 			_spruch(f["pos"] + Vector2(60, -90), "Gelöffelt!", Color("ffe45c"))
 			if nah:
 				Spiel.ton("loeffel", 1.1)
-		if f["z"] & 16 and not alt_z & 16:
+		if f["z"] & 16 and not alt_z & 16 and f["pos"].y > strecke.WASSER_Y - 80.0:
 			_spritzer(Vector2(f["pos"].x, strecke.WASSER_Y - 10), 14, Color("8fd8ff"))
 		if f["z"] & 1 and not alt_z & 1:
 			f["stauch_v"] = -6.0
@@ -553,7 +697,7 @@ func _kamera(delta: float) -> void:
 		wem = figuren.keys()[0] if not figuren.is_empty() else 0
 	if figuren.has(wem):
 		var f: Dictionary = figuren[wem]
-		var ziel: Vector2 = f["pos"] + Vector2(170.0 + clampf(f["v"].x * 0.25, -60.0, 120.0), 0)
+		var ziel: Vector2 = f["pos"] + Vector2(lerpf(170.0, -10.0, bedrohung) + clampf(f["v"].x * 0.25, -60.0, 120.0), 0)
 		ziel.y = clampf(f["pos"].y - 105.0, 200.0, 445.0)
 		if absf(ziel.x - kamera.x) > 2500.0:
 			kamera.x = ziel.x
@@ -561,8 +705,9 @@ func _kamera(delta: float) -> void:
 		kamera.y = lerpf(kamera.y, ziel.y, 1.0 - exp(-4.0 * delta))
 	wackeln = maxf(wackeln - delta * 40.0, 0.0)
 	var g := get_viewport_rect().size
-	welt.scale = Vector2.ONE * kamera_zoom
-	welt.position = (g / 2.0 - kamera * kamera_zoom + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * wackeln * wackel_staerke).round()
+	zoom = kamera_zoom * lerpf(1.0, 0.84, bedrohung)   # ist der Löffel nah, sieht man mehr
+	welt.scale = Vector2.ONE * zoom
+	welt.position = (g / 2.0 - kamera * zoom + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * wackeln * wackel_staerke).round()
 
 
 func _rumms(staerke: float) -> void:
@@ -612,6 +757,9 @@ func _bewege_teilchen(delta: float) -> void:
 		if s["zeit"] < 1.0:
 			weiter.append(s)
 	sprueche = weiter
+	# Voller Schwung zieht einen Funkenschweif hinter sich her
+	if voller_schwung and ich_dabei and not figuren[ich]["z"] & (32 | 64) and randf() < delta * 30.0:
+		_teil(figuren[ich]["pos"] + Vector2(-20, randf_range(-36, -4)), Vector2(-120, randf_range(-40, 20)), [Color("5ff0ff"), Color.WHITE].pick_random(), randf_range(5, 10), 0.4, "staub")
 	# Turbo-Flammen und Lauf-Staub
 	for f in figuren.values():
 		if f["z"] & 2 and randf() < delta * 40.0:
@@ -624,8 +772,11 @@ func _bewege_teilchen(delta: float) -> void:
 
 func _draw() -> void:   # Hintergrund: Kacheln, Fenster und Regale (bewegen sich langsamer als vorne)
 	var g := get_viewport_rect().size
+	var abend: bool = strecke.motto in ["mond", "nacht"]
+	var farben: Array = {"mond": [Color("5a4fa8"), Color("a86fc0")], "nacht": [Color("5a4fa8"), Color("a86fc0")],
+		"turbo": [Color("ffb84f"), Color("ff6f5a")], "butter": [Color("fff0a8"), Color("ffc86a")]}.get(strecke.motto, [Color("ffd9a8"), Color("ff9fb2")])
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(g.x, 0), g, Vector2(0, g.y)]),
-		PackedColorArray([Color("ffd9a8"), Color("ffd9a8"), Color("ff9fb2"), Color("ff9fb2")]))
+		PackedColorArray([farben[0], farben[0], farben[1], farben[1]]))
 	var x0 := -fposmod(kamera.x * 0.25, 110.0)
 	for i in int(g.x / 110.0) + 3:
 		draw_line(Vector2(x0 + i * 110.0, 0), Vector2(x0 + i * 110.0, g.y), Color(1, 1, 1, 0.22), 4)
@@ -640,10 +791,16 @@ func _draw() -> void:   # Hintergrund: Kacheln, Fenster und Regale (bewegen sich
 		match posmod(i, 3):
 			0:   # Fenster
 				draw_rect(Rect2(x, y - 190, 300, 250), Color("fff6e0"))
-				draw_rect(Rect2(x + 16, y - 174, 268, 218), Color("9fe0ff"))
+				draw_rect(Rect2(x + 16, y - 174, 268, 218), Color("9fe0ff") if not abend else Color("1d1a4f"))
 				draw_circle(Vector2(x + 205, y - 110), 36, Color("fff2a0"))
-				draw_circle(Vector2(x + 90, y - 60), 26, Color.WHITE)
-				draw_circle(Vector2(x + 122, y - 68), 34, Color.WHITE)
+				if abend:   # Mondkrater und Sterne
+					draw_circle(Vector2(x + 195, y - 118), 8, Color("e0cf78"))
+					draw_circle(Vector2(x + 215, y - 98), 6, Color("e0cf78"))
+					for k in 5:
+						draw_circle(Vector2(x + 40 + k * 22, y - 150 + (k * 53) % 130), 3, Color.WHITE)
+				else:
+					draw_circle(Vector2(x + 90, y - 60), 26, Color.WHITE)
+					draw_circle(Vector2(x + 122, y - 68), 34, Color.WHITE)
 				draw_rect(Rect2(x + 144, y - 174, 12, 218), Color("fff6e0"))
 			1:   # Regal mit Einmachgläsern
 				draw_rect(Rect2(x - 30, y + 20, 430, 22), Color("b9714a"))
@@ -700,6 +857,13 @@ func _male_boden(n: Node2D, g: Vector2, nr: int) -> void:
 	n.draw_rect(Rect2(0, 0, g.x, 34), Color("fff1d6"))      # Arbeitsplatte
 	n.draw_rect(Rect2(0, 26, g.x, 10), Color("d9b48c"))
 	n.draw_rect(Rect2(0, 0, g.x, 7), Color.WHITE)
+	if strecke.motto == "butter":   # alles voller Butter
+		n.draw_rect(Rect2(0, 0, g.x, 13), Color("ffdf4f"))
+		n.draw_rect(Rect2(0, 0, g.x, 4), Color("fff6b0"))
+		for i in int(g.x / 58.0):
+			var tief := 14.0 + (i * 37 + nr * 13) % 22
+			n.draw_rect(Rect2(20 + i * 58, 10, 16, tief), Color("ffdf4f"))
+			n.draw_circle(Vector2(28 + i * 58, 10 + tief), 8, Color("ffdf4f"))
 
 
 func _male_brett(n: Node2D, g: Vector2) -> void:
@@ -781,6 +945,10 @@ func _male_vorne() -> void:
 			c.draw_circle(Vector2.ZERO, 30, Color("ff8fd6"))
 			c.draw_circle(Vector2(-8, -8), 9, Color("ffd0ee"))
 			c.draw_set_transform(Vector2.ZERO)
+
+	for kl in klatschen:
+		if absf(kl["x"] - kamera.x) < halb:
+			_male_klatsche(c, Vector2(kl["x"], kl["y"]), uhr - kl["ab"])
 
 	# Erst die anderen, die eigene Figur ganz vorne
 	for nr in figuren:
@@ -877,14 +1045,42 @@ func _male_figur(c: Node2D, nr: int) -> void:
 		Maler.text(c, p + Vector2(0, -78.0 * f["gross"] - hoeher), f["name"], 21, Color(1, 1, 1, 0.92), 240)
 
 
+# Erst nur ein Schatten, dann saust der Pfannenwender herunter
+func _male_klatsche(c: Node2D, o: Vector2, t: float) -> void:
+	var da := clampf(t / klatsch_warnung, 0.0, 1.0)
+	if t < klatsch_warnung:
+		var blink := 0.35 + 0.35 * absf(sin(t * (8.0 + 14.0 * da)))
+		c.draw_set_transform(o, 0.0, Vector2(1.0, 0.24))
+		c.draw_circle(Vector2.ZERO, 40.0 + 50.0 * da, Color(0.35, 0.0, 0.15, 0.3 + 0.35 * da))
+		c.draw_arc(Vector2.ZERO, 88.0, 0, TAU, 36, Color(1, 0.1, 0.2, blink + 0.3), 9)
+		c.draw_set_transform(Vector2.ZERO)
+		Maler.text(c, o + Vector2(0, -26), "!", 58, Color(1, 0.25, 0.25, blink + 0.4), 80)
+	# Höhe: oben lauern, zuschlagen, wieder hoch
+	var hoch := 380.0 + 20.0 * sin(t * 40.0) * da
+	if t > klatsch_warnung - 0.1:
+		hoch = 380.0 * clampf((klatsch_warnung - t) / 0.1, 0.0, 1.0)
+	if t > klatsch_warnung + 0.3:
+		hoch = 1500.0 * (t - klatsch_warnung - 0.3)
+	var p := o - Vector2(0, hoch)
+	c.draw_line(p + Vector2(30, -16), p + Vector2(190, -900), Color("3b1645"), 30)
+	c.draw_line(p + Vector2(30, -16), p + Vector2(190, -900), Color("e0574f"), 20)
+	c.draw_rect(Rect2(p + Vector2(-84, -26), Vector2(168, 26)), Color("3b1645"))
+	c.draw_rect(Rect2(p + Vector2(-79, -21), Vector2(158, 16)), Color("aab6cf"))
+	for i in 5:
+		c.draw_rect(Rect2(p + Vector2(-66 + i * 29, -19), Vector2(14, 12)), Color("6f7b96"))
+
+
 # Der gierige Riesenlöffel
 func _male_loeffel(c: Node2D) -> void:
+	var holt: bool = strecke.holt_aus(uhr)
 	var x: float = strecke.loeffel_x(uhr) + 10.0
 	var links := kamera.x - get_viewport_rect().size.x / 2.0 - 60.0
 	if x < links - 60.0:
 		return
 	c.draw_rect(Rect2(links, -900, maxf(x - 120.0 - links, 0.0), 2600), Color(0.23, 0.09, 0.28, 0.55))
 	var m := Vector2(x - 150.0, 430.0 + sin(bild_uhr * 5.0) * 26.0)
+	if holt:
+		m += Vector2(randf_range(-7, 7), randf_range(-7, 7))
 	c.draw_line(m + Vector2(-40, -200), m + Vector2(-330, -1100), Color("8f9bb5"), 74)
 	c.draw_line(m + Vector2(-50, -200), m + Vector2(-340, -1100), Color("dfe7f5"), 34)
 	c.draw_set_transform(m, 0.12, Vector2(0.62, 1.0))
@@ -893,6 +1089,22 @@ func _male_loeffel(c: Node2D) -> void:
 	c.draw_circle(Vector2(22, 18), 200, Color("9aa6bf"))
 	c.draw_arc(Vector2.ZERO, 215, PI * 0.95, PI * 1.45, 20, Color.WHITE, 20)
 	c.draw_set_transform(Vector2.ZERO)
+	# Sein hungriges Gesicht
+	var boese: bool = holt or strecke.angriff_seit(uhr) >= 0.0
+	for d in [-1.0, 1.0]:
+		var auge := m + Vector2(38 + d * 46, -70)
+		c.draw_circle(auge, 38, Maler.DUNKEL)
+		c.draw_circle(auge, 32, Color.WHITE if not boese else Color("ffd0c0"))
+		c.draw_circle(auge + Vector2(13, 6), 14 if not boese else 10, Color("3b1645") if not boese else Color("ff1f2f"))
+		c.draw_line(auge + Vector2(-34, -44 if d > 0 else -58), auge + Vector2(34, -58 if d > 0 else -44) + Vector2(0, 18 if d < 0 else 0), Maler.DUNKEL, 13)
+	var maul := m + Vector2(42, 62)
+	var auf := 26.0 + 14.0 * absf(sin(bild_uhr * 7.0)) + (34.0 if boese else 0.0)
+	c.draw_set_transform(maul, 0.0, Vector2(1.0, auf / 70.0))
+	c.draw_circle(Vector2.ZERO, 74, Maler.DUNKEL)
+	c.draw_circle(Vector2(0, 18), 48, Color("ff4f79"))
+	c.draw_set_transform(Vector2.ZERO)
+	for d in [-34.0, 10.0]:
+		c.draw_colored_polygon(PackedVector2Array([maul + Vector2(d, -auf * 0.9), maul + Vector2(d + 26, -auf * 0.9), maul + Vector2(d + 13, -auf * 0.9 + 26)]), Color.WHITE)
 
 
 # =================================================================
@@ -901,6 +1113,13 @@ func _male_loeffel(c: Node2D) -> void:
 
 func _male_hud() -> void:
 	var g := hud.size
+	# Licht aus! Nur um einen herum ist es hell
+	if dunkel != null and tabelle.is_empty() and ehrung.is_empty():
+		var wo: Vector2 = kamera if not ich_dabei or figuren[ich]["z"] & (32 | 64) else figuren[ich]["pos"] + Vector2(90, -30)
+		var o: Vector2 = welt.position + wo * zoom
+		var a := clampf((uhr + 2.0) * 0.8, 0.0, 1.0)   # geht während des Countdowns aus
+		hud.draw_texture_rect(dunkel, Rect2(o - Vector2.ONE * g.x * 1.4, Vector2.ONE * g.x * 2.8), false, Color(1, 1, 1, a))
+	_male_tempo_striche(g)
 	# Sahne im Gesicht!
 	if sahne_bis > bild_uhr:
 		var rest := sahne_bis - bild_uhr
@@ -913,8 +1132,12 @@ func _male_hud() -> void:
 	# Der Löffel kommt! Roter Rand links
 	if ich_dabei and uhr > 0.0 and not figuren[ich]["z"] & (32 | 64):
 		var abstand: float = figuren[ich]["pos"].x - strecke.loeffel_x(uhr)
-		if abstand < 650.0:
-			var rot := (1.0 - abstand / 650.0) * (0.55 + 0.25 * sin(bild_uhr * 12.0))
+		var alarm: bool = strecke.holt_aus(uhr) and abstand < 1000.0
+		if alarm:
+			var rauf := 8.0 * absf(sin(bild_uhr * 14.0))
+			Maler.text(hud, Vector2(g.x / 2.0, 150 - rauf), "ACHTUNG, LÖFFEL!", 62, Color("ff3a4f") if fmod(bild_uhr, 0.3) < 0.15 else Color("ffe45c"), g.x)
+		if abstand < 650.0 or alarm:
+			var rot := maxf(1.0 - abstand / 650.0, 0.6 if alarm else 0.0) * (0.55 + 0.25 * sin(bild_uhr * 12.0))
 			hud.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(260, 0), Vector2(260, g.y), Vector2(0, g.y)]),
 				PackedColorArray([Color(1, 0, 0.1, rot), Color(1, 0, 0.1, 0), Color(1, 0, 0.1, 0), Color(1, 0, 0.1, rot)]))
 	if tabelle.is_empty() and ehrung.is_empty():
@@ -936,6 +1159,20 @@ func _male_hud() -> void:
 	if pause_offen:
 		hud.draw_rect(Rect2(Vector2.ZERO, g), Color(0.16, 0.05, 0.22, 0.75))
 		Maler.text(hud, Vector2(g.x / 2.0, g.y / 2.0 - 230.0), "Pause" if not Spiel.ist_online() else "Menü", 76, Color("ffe45c"), 700)
+
+
+# Wer schnell ist, sieht die Luft vorbeisausen
+func _male_tempo_striche(g: Vector2) -> void:
+	if not ich_dabei or figuren[ich]["z"] & (32 | 64) or uhr < 0.0:
+		return
+	var k = figuren[ich]["k"]
+	var staerke := clampf((absf(k.v.x) / 400.0 - 1.08) * 4.0, 0.0, 1.0)
+	if staerke <= 0.0:
+		return
+	for i in 14:
+		var y := fposmod(i * 137.0 + floorf(bild_uhr * 3.0 + i * 0.37) * 211.0, g.y)
+		var x := g.x * 1.2 - fposmod(bild_uhr * 3.0 + i * 0.37, 1.0) * g.x * 1.6
+		hud.draw_line(Vector2(x, y), Vector2(x + 160.0 + i * 12.0, y), Color(1, 1, 1, 0.3 * staerke), 3.0 + i % 3)
 
 
 func _male_fortschritt(g: Vector2) -> void:
@@ -965,6 +1202,14 @@ func _male_fortschritt(g: Vector2) -> void:
 		Maler.text(hud, Vector2(44, 66), "%d." % platz, 64, [Color("ffd21f"), Color("e4ecff"), Color("ffa04f")][platz - 1] if platz <= 3 else Color.WHITE)
 		Maler.stern(hud, Vector2(150 if platz < 10 else 186, 46), 21, Color("ffe45c"))
 		Maler.text(hud, Vector2(178 if platz < 10 else 214, 60), str(f["sterne"]), 38)
+		var k = f["k"]
+		# Schwung-Balken, und die Blase zeigt: einmal darf man dem Löffel noch entwischen
+		hud.draw_rect(Rect2(44, 82, 168, 18), Color(0.23, 0.09, 0.28, 0.55))
+		hud.draw_rect(Rect2(47, 85, 162.0 * k.schwung, 12), Color("5ff0ff") if k.schwung < 1.0 or fmod(bild_uhr, 0.3) < 0.15 else Color.WHITE)
+		if k.zweite_chance:
+			hud.draw_circle(Vector2(236, 91), 15, Color(0.7, 0.93, 1, 0.5))
+			hud.draw_arc(Vector2(236, 91), 15, 0, TAU, 24, Color.WHITE, 3)
+			hud.draw_circle(Vector2(231, 86), 4, Color.WHITE)
 
 
 func _male_ding_feld(m: Vector2, r: float) -> void:
@@ -998,14 +1243,20 @@ func _male_ansage(g: Vector2) -> void:
 	if uhr < 0.0:
 		var zahl := int(ceil(-uhr))
 		if zahl > 3:
-			Maler.text(hud, m, "Runde %d von %d" % [Spiel.runde_daten["runde"], Spiel.runde_daten["runden"]], 84, Color("ffe45c"), g.x)
-			Maler.text(hud, m + Vector2(0, 80), "Lauf vor dem Löffel weg!", 46, Color.WHITE, g.x)
+			Maler.text(hud, m - Vector2(0, 10), "Runde %d von %d" % [Spiel.runde_daten["runde"], Spiel.runde_daten["runden"]], 84, Color("ffe45c"), g.x)
+			var spruch: Array = strecke.MOTTO_TEXTE.get(strecke.motto, ["Lauf vor dem Löffel weg!", ""])
+			Maler.text(hud, m + Vector2(0, 72), spruch[0], 60 if strecke.motto else 46, Color("5ff0ff") if strecke.motto else Color.WHITE, g.x)
+			Maler.text(hud, m + Vector2(0, 130), spruch[1], 42, Color.WHITE, g.x)
 		else:
 			var t := fposmod(-uhr, 1.0)
 			Maler.text(hud, m + Vector2(0, 40), str(zahl), int(150 + 90 * t), Maler.FARBEN[zahl], g.x)
+			if strecke.motto:
+				Maler.text(hud, m + Vector2(0, 120), strecke.MOTTO_TEXTE[strecke.motto][1], 42, Color.WHITE, g.x)
 	elif uhr < 0.9:
 		Maler.text(hud, m, "LOS!", int(170 + 60 * uhr), Color("5fff5a"), g.x)
 	elif tabelle.is_empty() and ehrung.is_empty():
+		if ansage_uhr < 1.3:
+			Maler.text(hud, m, ansage, int(90 + 40 * minf(ansage_uhr * 6.0, 1.0)), Color(Color("ffe45c"), minf((1.3 - ansage_uhr) * 3.0, 1.0)), g.x)
 		if not ich_dabei:
 			Maler.text(hud, Vector2(g.x / 2.0, 130), "Du schaust zu. Nächste Runde bist du dabei!", 38, Color("ffe45c"), g.x)
 		elif figuren[ich]["z"] & 32:

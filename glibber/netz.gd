@@ -274,7 +274,7 @@ func melde(art: String, daten: Dictionary) -> void:
 	_bremse[id] -= 1.0
 	if art == "fertig":
 		r["turnier"].fertig(id, float(daten.get("zeit", -1.0)), int(daten.get("sterne", 0)))
-	elif art in ["platt", "sahne", "gummi"] and daten.size() <= 3:
+	elif art in ["platt", "sahne", "gummi", "klatsche"] and daten.size() <= 3:
 		for anderer in r["leute"]:
 			if anderer != id:
 				effekt.rpc_id(anderer, id, art, daten)

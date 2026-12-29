@@ -105,7 +105,11 @@ Spielen: https://totenreich.no-net.de/spiele/glibber/ (Handy quer halten)
 - **Neuer Raum** → „Freunde einladen“ (Link) oder den 4-stelligen Code sagen. **Alleine üben** geht gegen 0–9 Computer.
 - Links/rechts mit dem linken Daumen, springen (auch doppelt) rechts, lila Knopf = Überraschung.
   Am Computer: Pfeile oder WASD, Leertaste, E.
-- Anderen auf den Kopf hüpfen macht sie platt. Punkte gibt es für den Platz und für Sterne.
+- Anderen auf den Kopf hüpfen macht sie platt und klaut 3 Sterne. Punkte gibt es für den Platz und für Sterne.
+- Der Löffel jagt immer den Hintersten und stößt alle 9 Sekunden zu. Einmal pro Runde darf man ihm entwischen.
+  Wer vorne liegt, muss auf die Klatsche von oben achten (roter Schatten).
+- Wer ohne Fehler läuft, bekommt Schwung (blauer Balken) und wird schneller. „Knapp!“ gibt 2 Sterne extra.
+- Ab Runde 2 hat jede Runde ein Motto: Mondschein, Butter, Licht aus oder Turbo.
 
 Zum Basteln (oben in jeder Datei „HIER DARFST DU AUSPROBIEREN!“): `koerper.gd` (Laufen, Springen),
 `strecke.gd` (Küche, Löffel), `turnier.gd` (Punkte, Runden), `rennen.gd` (Überraschungen), `maler.gd` (Farben).

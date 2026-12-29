@@ -7,14 +7,29 @@ extends RefCounted
 #  HIER DARFST DU AUSPROBIEREN!
 # ================================================================
 var abschnitte_pro_runde := 11     # wie lang die Strecke ist
-var loeffel_start := 3.0           # ab wann der Riesenlöffel losläuft (Sekunden)
-var loeffel_tempo := 150.0         # wie schnell er am Anfang ist
-var loeffel_schneller := 2.0       # wie viel schneller er jede Sekunde wird
-var loeffel_hoechstens := 250.0    # schneller wird er nicht (plus 15 pro Runde)
+var loeffel_start := 2.0           # ab wann der Riesenlöffel losläuft (Sekunden)
+var loeffel_tempo := 190.0         # so schnell ist er am Anfang mindestens
+var loeffel_schneller := 2.0       # und jede Sekunde wird er so viel schneller
+var loeffel_hoechstens := 380.0    # so schnell rennt er, wenn alle weit weg sind
+var loeffel_abstand := 480.0       # so dicht will er am Hintersten dranbleiben
+var angriff_pause := 9.0           # alle so viele Sekunden stößt er zu
+var angriff_weite := 430.0         # und zwar so weit
 # ================================================================
 
 const ZELLE := 400.0
 const WASSER_Y := 780.0
+# Ab Runde 2 hat jede Runde ein Motto (welches, steckt in der Saat)
+const MOTTOS := ["mond", "butter", "nacht", "turbo"]
+const MOTTO_TEXTE := {
+	"mond": ["Mondschein-Runde", "Alle sind federleicht!"],
+	"butter": ["Butter-Runde", "Vorsicht, rutschig!"],
+	"nacht": ["Licht aus!", "Wer hat den Stecker gezogen?"],
+	"turbo": ["Turbo-Runde", "Alles ist schneller. Auch der Löffel!"]}
+# So läuft ein Angriff ab: ausholen, zustoßen, stehen bleiben, zurückziehen (Sekunden)
+const AUSHOLEN := 1.3
+const STOSS := 0.45
+const BLEIBT := 0.5
+const ZURUECK := 1.8
 
 var platten := []    # {"r": Rect2, "art": "boden"/"brett"/"keks"/"fahr", bei "fahr" auch "weg", "tempo", "phase"}
 var gefahren := []   # {"art": "gabel"/"herd"/"tomate", "x", "y", ...}
@@ -23,6 +38,8 @@ var sterne := []     # Zuckersterne: Vector2
 var kisten := []     # Überraschungen: Vector2
 var ziel_x := 0.0
 var runde := 1
+var motto := ""
+var _loeffel := -650.0   # wo der Löffel ist (ohne Angriff)
 var _zellen := {}
 var _z := RandomNumberGenerator.new()
 var _x := 0.0
@@ -31,6 +48,8 @@ var _y := 540.0
 
 func _init(saat: int, neue_runde: int) -> void:
 	runde = neue_runde
+	if runde > 1:
+		motto = MOTTOS[saat % MOTTOS.size()]
 	_z.seed = saat
 	_x = -900.0
 	_boden(1350.0)   # Startbereich
@@ -72,19 +91,51 @@ func nahe_platten(x: float) -> Array:
 	return _zellen.get(int(floor(x / ZELLE)), [])
 
 
+# Wie lange der aktuelle Angriff schon läuft (negativ: gerade kein Angriff)
+func angriff_seit(zeit: float) -> float:
+	var t := fposmod(zeit - loeffel_start, angriff_pause) - (angriff_pause - AUSHOLEN - STOSS - BLEIBT - ZURUECK)
+	return t if zeit > loeffel_start else -1.0
+
+
+func holt_aus(zeit: float) -> bool:
+	var t := angriff_seit(zeit)
+	return t >= 0.0 and t < AUSHOLEN
+
+
+# Wie weit der Löffel durch den Angriff weiter vorne ist
+func _stoss(zeit: float) -> float:
+	var t := angriff_seit(zeit)
+	if t < 0.0:
+		return 0.0
+	if t < AUSHOLEN:
+		return -70.0 * sin(t / AUSHOLEN * PI / 2.0)
+	t -= AUSHOLEN
+	if t < STOSS:
+		return lerpf(-70.0, angriff_weite, 1.0 - pow(1.0 - t / STOSS, 2.0))
+	t -= STOSS + BLEIBT
+	return angriff_weite * (1.0 if t < 0.0 else 1.0 - smoothstep(0.0, ZURUECK, t))
+
+
 # Wo der Riesenlöffel gerade ist
 func loeffel_x(zeit: float) -> float:
-	var t := maxf(zeit - loeffel_start, 0.0)
-	var spitze := loeffel_hoechstens + 15.0 * runde
-	var t_spitze := (spitze - loeffel_tempo) / loeffel_schneller
-	var weg := loeffel_tempo * minf(t, t_spitze) + loeffel_schneller * 0.5 * pow(minf(t, t_spitze), 2.0)
-	weg += spitze * maxf(t - t_spitze, 0.0)
-	return -650.0 + weg
+	return _loeffel + _stoss(zeit)
+
+
+# Der Löffel jagt immer den Hintersten. Ist der weit weg, rennt er, ist er dicht dran, lässt er ihm eine Chance.
+func treibe_loeffel(delta: float, zeit: float, hinterster: float) -> void:
+	if zeit < loeffel_start:
+		return
+	var mindestens := minf(loeffel_tempo + 8.0 * runde + loeffel_schneller * (zeit - loeffel_start), 270.0)
+	var schnell := clampf(mindestens + (hinterster - _loeffel - loeffel_abstand) * 0.5, mindestens, loeffel_hoechstens)
+	_loeffel += schnell * {"turbo": 1.15, "mond": 0.88, "butter": 0.94}.get(motto, 1.0) * delta
 
 
 # Wo die Rettungsblase jemanden absetzt. Ist der Löffel dort schon zu nah, dann weiter vorne.
 func rettung(ort: Vector2, zeit: float) -> Vector2:
-	var grenze := loeffel_x(zeit + 1.0) + 320.0
+	var grenze := loeffel_x(zeit)
+	for i in 5:   # auch ein Angriff in den nächsten Sekunden zählt
+		grenze = maxf(grenze, loeffel_x(zeit + 0.5 * i) + 125.0 * i)
+	grenze += 200.0
 	if ort.x >= grenze:
 		return ort
 	for p in platten:

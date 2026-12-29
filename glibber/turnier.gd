@@ -51,7 +51,10 @@ func _naechste_runde() -> void:
 	uhr = -VORLAUF
 	_erster = -1.0
 	_warten = 0.0
+	var letztes_motto := _saat % 4
 	_saat = randi() % 1000000000
+	if _saat % 4 == letztes_motto:   # nicht zweimal hintereinander das gleiche Motto (siehe strecke.gd)
+		_saat += 1
 	for s in spieler.values():
 		s.merge({"dabei": true, "fertig": false, "zeit": -1.0, "x": 0.0, "sterne": 0}, true)
 	ereignis.emit("runde", {"runde": runde, "runden": runden, "saat": _saat, "spieler": liste()})
