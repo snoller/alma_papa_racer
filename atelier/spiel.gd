@@ -83,6 +83,13 @@ func _name_aus_spielekiste() -> String:
 
 
 func speichere() -> void:
+	schreibe()
+	var austausch = get_node_or_null("/root/Austausch")   # hat das Atelier einen Code? Dann auch auf dem Server sichern
+	if austausch != null:
+		austausch.melde(aktiv)
+
+
+func schreibe() -> void:   # nur auf dieses Gerät
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "erklaert", erklaert)
@@ -116,17 +123,23 @@ func _uebernimm_altes(c: ConfigFile) -> void:
 	ateliers["1"] = {"name": "Zwirn", "wer": mein_name if name_fest else "Romy", "farbe": "a3121f", "stand": st, "letzter": c.get_value("atelier", "letzter", {}), "angefangen": ang}
 
 
-func gruende(name: String, wer: String, farbe: String) -> void:
+func freie_nummer() -> String:
 	var nr := 1
 	while ateliers.has(str(nr)):
 		nr += 1
+	return str(nr)
+
+
+func gruende(name: String, wer: String, farbe: String) -> void:
+	var nr := freie_nummer()
 	speichere()
-	ateliers[str(nr)] = {"name": name, "wer": wer, "farbe": farbe, "stand": neuer_stand(), "letzter": {}, "angefangen": {}}
-	waehle(str(nr))
+	ateliers[nr] = {"name": name, "wer": wer, "farbe": farbe, "stand": neuer_stand(), "letzter": {}, "angefangen": {}}
+	waehle(nr)
 
 
 func aendere(id: String, name: String, wer: String, farbe: String) -> void:
 	ateliers[id].merge({"name": name, "wer": wer, "farbe": farbe}, true)
+	_stempel(id, "name")
 	if id == aktiv:
 		nenne(wer)
 	speichere()
@@ -137,8 +150,8 @@ func waehle(id: String, merken := true) -> void:
 		speichere()   # erst das alte Atelier sichern
 	aktiv = id
 	var a: Dictionary = ateliers[id]
-	stand = neuer_stand()
-	stand.merge(a["stand"], true)
+	a["stand"].merge(neuer_stand())   # was in alten Ständen noch fehlt
+	stand = a["stand"]
 	letzter = a["letzter"]
 	angefangen = a["angefangen"]
 	name_fest = a["wer"] != "Romy" or name_fest and mein_name == "Romy"
@@ -164,8 +177,33 @@ func eigen(text: String) -> String:   # in Briefen und Texten den eigenen Namen 
 	return text.replace("{wer}", mein_name).replace("{haus}", haus())
 
 
-func lookbook_ordner() -> String:
-	return "user://lookbook" if aktiv in ["", "1"] else "user://lookbook_" + aktiv
+func lookbook_ordner(id := aktiv) -> String:
+	return "user://lookbook" if id in ["", "1"] else "user://lookbook_" + id
+
+
+# Jede Änderung bekommt einen Zeitstempel. So weiß ein zweites Gerät, was neuer ist (siehe austausch.gd)
+func _stempel(id: String, was: String) -> void:
+	if ateliers.has(id):
+		if not ateliers[id].has("zeiten"):
+			ateliers[id]["zeiten"] = {}
+		ateliers[id]["zeiten"][was] = int(Time.get_unix_time_from_system())
+
+
+func setze_letzten(e: Dictionary) -> void:
+	if hash(e) != hash(letzter):
+		letzter = e.duplicate(true)
+		_stempel(aktiv, "letzter")
+
+
+func setze_angefangen(auftrag: String, e: Dictionary) -> void:
+	if hash(e) != hash(angefangen.get(auftrag, {})):
+		angefangen[auftrag] = e.duplicate(true)
+		_stempel(aktiv, auftrag)
+
+
+func auftrag_fertig(auftrag: String) -> void:
+	angefangen.erase(auftrag)
+	_stempel(aktiv, auftrag)
 
 
 # ---------- Ton ----------

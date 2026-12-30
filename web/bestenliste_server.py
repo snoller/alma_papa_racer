@@ -20,6 +20,7 @@ https://totenreich.no-net.de/bestenliste hierher weiter (mit Passwortschutz).
                                               Beim Racer sind die "punkte" Hundertstelsekunden, da ist weniger besser.
 
   GET/POST /bestenliste/tier               -> das Familien-Tier, siehe tier.py
+  POST /bestenliste/atelier                -> Ateliers auf mehreren Geräten, siehe ateliers.py
   POST /bestenliste/pinnwand               -> die Pinnwand der Startseite, siehe pinnwand.py
 
 Gespeichert wird in ~/godot/bestenliste.json (die besten 200), maeuse-tage.json (die letzten 30 Tage)
@@ -36,6 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import ateliers            # Ateliers auf mehreren Geräten (ateliers.py, liegt daneben)
 import pinnwand            # die Pinnwand auf der Startseite (pinnwand.py, liegt daneben)
 import tier                # das Familien-Tier (tier.py)
 
@@ -279,16 +281,16 @@ class Anfrage(BaseHTTPRequestHandler):
     def _fuer_tier(self) -> bool:
         return self.path.split("?")[0].rstrip("/") == "/bestenliste/tier"
 
-    def _pinnwand_post(self) -> None:
+    def _dienst_post(self, dienst) -> None:   # Pinnwand und Ateliers: beide haben lade() und bearbeite()
         laenge = int(self.headers.get("Content-Length", "0") or 0)
         if laenge <= 0 or laenge > 4000:
             return self._antworte(400, {"fehler": "zu groß"})
         rohdaten = self.rfile.read(laenge)
         with sperre:
             tier.lade(os.path.dirname(datei))
-            pinnwand.lade(os.path.dirname(datei))
+            dienst.lade(os.path.dirname(datei))
             try:
-                antwort = pinnwand.bearbeite(json.loads(rohdaten.decode("utf-8")), self.headers.get("X-Real-IP") or self.client_address[0])
+                antwort = dienst.bearbeite(json.loads(rohdaten.decode("utf-8")), self.headers.get("X-Real-IP") or self.client_address[0])
             except (ValueError, TypeError, AttributeError, KeyError) as fehler:
                 return self._antworte(400, {"fehler": str(fehler) if type(fehler) is ValueError else "ungültig"})
         self._antworte(200, antwort)
@@ -403,7 +405,9 @@ class Anfrage(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.path.split("?")[0].rstrip("/") == "/bestenliste/pinnwand":
-            return self._pinnwand_post()
+            return self._dienst_post(pinnwand)
+        if self.path.split("?")[0].rstrip("/") == "/bestenliste/atelier":
+            return self._dienst_post(ateliers)
         if self._fuer_tier():
             return self._tier_post()
         if self._fuer_maeuse():

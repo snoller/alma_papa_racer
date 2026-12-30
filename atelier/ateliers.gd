@@ -36,7 +36,8 @@ static func liste(a) -> void:
 	var h := g.y > g.x
 	var blatt: Control = a.blatt
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
-	UI.schild(blatt, "Unsere Ateliers", Rect2(180, 22, g.x - 360, 76), 58, UI.TINTE, UI.kursiv)
+	UI.schild(blatt, "Unsere Ateliers", Rect2(176, 22, g.x - 420, 76), 54, UI.TINTE, UI.kursiv)
+	UI.knopf(blatt, "Mit Code öffnen", Rect2(g.x - 220, 24, 200, 52), "linie", 18, a.codeeingabe)
 	UI.knopf(blatt, "Zurück", Rect2(20, 24, 140, 52), "linie", 18, a.start)
 	var rolle := ScrollContainer.new()
 	rolle.position = Vector2(0, 118)
@@ -84,7 +85,10 @@ static func liste(a) -> void:
 			UI.text(c, Vector2(22, 236), "%d von %d Aufträgen" % [st["sterne"].size(), Auftraege.LISTE.size()], 23, Color("4d443c")))
 		Aufstieg.taler(k, Rect2(b - 142, 172, 130, 44), int(st["taler"]), UI.TINTE, 28)
 		k.pressed.connect(a.wechsle.bind(id))
-		UI.knopf(k, "Ändern", Rect2(b - 142, 214, 124, 40), "text", 25, a.gruenden.bind(id))
+		UI.knopf(k, "Ändern", Rect2(b - 142, 210, 126, 44), "text", 25, a.gruenden.bind(id))
+		UI.knopf(k, "Code %s" % at["code"] if at.has("code") else "Code anlegen", Rect2(b - 306, 210, 158, 44), "text", 25, func():
+			a.gruende_id = id
+			a.codeseite())
 	feld.custom_minimum_size = Vector2(g.x - 4, 24 + ceilf((ids.size() + 1) / float(pro)) * (hoehe + 16))
 
 
@@ -114,6 +118,8 @@ static func gruenden(a) -> void:
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.62)))
 	if not Spiel.ateliers.is_empty():
 		UI.knopf(blatt, "Zurück", Rect2(20, 20, 140, 52), "hell", 18, a.ateliers)
+	if neu:   # vielleicht gibt es auf einem anderen Gerät schon eins
+		UI.knopf(blatt, "Ich habe einen Code", Rect2(g.x - 270, 20, 250, 52), "hell", 18, a.codeeingabe)
 	var b := minf(g.x - 48.0, 620.0) if h else 540.0
 	var x := (g.x - b) / 2.0 if h else 64.0
 	var y := 96.0 if h else 92.0
@@ -173,3 +179,131 @@ static func gruenden(a) -> void:
 		else:
 			Spiel.aendere(id, e["name"].strip_edges(), e["wer"].strip_edges(), e["farbe"])
 			a.wechsle(id))
+
+
+# ---------- Der Code: dasselbe Atelier auf einem anderen Gerät ----------
+
+static func _ziffern(eltern: Node, r: Rect2, code: String) -> Control:   # vier Kärtchen wie an der Garderobe
+	return UI.bild(eltern, r, func(c):
+		var z: String = c.get_meta("code", code)
+		var b: float = (r.size.x - 3 * 16.0) / 4.0
+		for i in 4:
+			var k := Rect2(i * (b + 16.0), 0, b, r.size.y)
+			c.draw_rect(Rect2(k.position + Vector2(4, 7), k.size), Color(0, 0, 0, 0.3))
+			c.draw_rect(k, UI.PAPIER)
+			c.draw_rect(k.grow(-7), UI.ROT, false, 2.0)
+			if i < z.length():
+				UI.text(c, k.get_center() + Vector2(0, r.size.y * 0.24), z[i], int(r.size.y * 0.68), UI.TINTE, b)
+			else:
+				c.draw_line(Vector2(k.position.x + b * 0.28, r.size.y * 0.74), Vector2(k.end.x - b * 0.28, r.size.y * 0.74), UI.LINIE, 4.0))
+
+
+static func _seite(a, name: String) -> Array:   # dunkle Seite mit Zurück-Knopf, gibt [linker Rand, Breite, oben] zurück
+	var g: Vector2 = a.g
+	a._seite(name, Rect2(Vector2.ZERO, Vector2(10, 10)))
+	a.rahmen.visible = false
+	UI.bild(a.blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.70)))
+	UI.knopf(a.blatt, "Zurück", Rect2(20, 20, 140, 52), "hell", 18, func():
+		if Spiel.ateliers.is_empty():
+			a.gruenden("")
+		else:
+			a.ateliers())
+	var b := minf(g.x - 60.0, 620.0)
+	return [(g.x - b) / 2.0, b, 170.0 if g.y > g.x else 84.0]
+
+
+static func code_zeigen(a) -> void:
+	var m := _seite(a, "codeseite")
+	var x: float = m[0]
+	var b: float = m[1]
+	var y: float = m[2]
+	var id: String = a.gruende_id
+	var at: Dictionary = Spiel.ateliers[id]
+	UI.schild(a.blatt, "Atelier " + at["name"], Rect2(x, y, b, 70), 54, UI.PAPIER, UI.kursiv)
+	if not at.has("code"):
+		for i in 3:
+			UI.schild(a.blatt, ["Mit einem Code öffnest du dein Atelier", "auch auf einem anderen Handy oder Tablet.", "Alles kommt mit: Taler, Entwürfe und Lookbook."][i], Rect2(x, y + 92 + i * 42, b, 42), 29, UI.PAPIER, UI.kursiv)
+		var k: Array = [null]
+		k[0] = UI.knopf(a.blatt, "Code anlegen", Rect2(x, y + 262, b, 80), "rot", 26, func():
+			if k[0].has_meta("wartet"):
+				return
+			k[0].set_meta("wartet", true)
+			k[0].text = "EINEN MOMENT ..."
+			var code: String = await Austausch.neuer_code(id)
+			if a.seite != "codeseite":
+				return
+			if code.is_empty():
+				k[0].remove_meta("wartet")
+				k[0].text = "CODE ANLEGEN"
+				a._melde_gross(Austausch.fehler)
+			else:
+				Spiel.ton("glissando")
+				a.codeseite())
+		return
+	_ziffern(a.blatt, Rect2(x + b * 0.10, y + 96, b * 0.80, 170), at["code"])
+	var zeilen := ["So geht es auf dem anderen Gerät:", "Atelier öffnen, „Atelier wechseln“ antippen,", "dann „Mit Code öffnen“ und die vier Zahlen eingeben."]
+	for i in 3:
+		UI.schild(a.blatt, zeilen[i], Rect2(x, y + 296 + i * 40, b, 40), 27, Color("f0d28a") if i == 0 else UI.PAPIER, UI.kursiv)
+	var stand := UI.schild(a.blatt, "", Rect2(x, y + 432, b, 36), 23, Color(UI.PAPIER, 0.85))
+	var zeig := func():
+		var um: int = at.get("gesichert_um", 0)
+		var vor := int((Time.get_unix_time_from_system() - um) / 60.0)
+		stand.text = Austausch.fehler if not Austausch.fehler.is_empty() else ("Noch nicht gesichert." if um == 0 else ("Gerade eben gesichert." if vor < 2 else "Zuletzt gesichert vor %d Minuten." % vor if vor < 120 else "Zuletzt gesichert vor %d Stunden." % int(vor / 60.0)))
+	zeig.call()
+	await Austausch.gleiche_ab(id)
+	if is_instance_valid(stand):
+		zeig.call()
+
+
+static func code_oeffnen(a) -> void:
+	var m := _seite(a, "codeeingabe")
+	var x: float = m[0]
+	var b: float = m[1]
+	var y: float = m[2]
+	UI.schild(a.blatt, "Atelier mit Code öffnen", Rect2(x, y, b, 70), 50, UI.PAPIER, UI.kursiv)
+	UI.schild(a.blatt, "Tippe auf die Karten und gib die vier Zahlen ein.", Rect2(x, y + 72, b, 40), 27, UI.PAPIER, UI.kursiv)
+	var r := Rect2(x + b * 0.10, y + 136, b * 0.80, 170)
+	var karten := _ziffern(a.blatt, r, "")
+	var f := UI.eingabe(a.blatt, r, "", "", 4, 34)   # liegt unsichtbar über den Karten
+	f.modulate.a = 0.0
+	f.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	f.text_changed.connect(func(w: String):
+		var nur := ""
+		for z in w:
+			if z in "0123456789":
+				nur += z
+		if nur != w:
+			f.text = nur
+			f.caret_column = nur.length()
+		karten.set_meta("code", nur)
+		karten.queue_redraw())
+	var k: Array = [null]
+	k[0] = UI.knopf(a.blatt, "Öffnen", Rect2(x, y + 346, b, 80), "rot", 26, func():
+		if k[0].has_meta("wartet"):
+			return
+		if f.text.length() < 4:
+			f.grab_focus()
+			a._melde_gross("Der Code hat vier Zahlen.")
+			return
+		if Spiel.ateliers.size() >= HOECHSTENS and not Spiel.ateliers.values().any(func(q): return q.get("code", "") == f.text):
+			a._melde_gross("Hier ist kein Platz mehr für noch ein Atelier.")
+			return
+		k[0].set_meta("wartet", true)
+		k[0].text = "WIRD GEÖFFNET ..."
+		var id: String = await Austausch.oeffne(f.text)
+		if a.seite != "codeeingabe":
+			return
+		if id.is_empty():
+			k[0].remove_meta("wartet")
+			k[0].text = "ÖFFNEN"
+			a._melde_gross(Austausch.fehler)
+			f.text = ""
+			karten.set_meta("code", "")
+			karten.queue_redraw()
+			return
+		Spiel.name_fest = true
+		Spiel.ton("umzug")
+		a.wechsle(id)
+		a._melde_gross("Willkommen im Atelier %s!" % Spiel.haus()))
+	f.text_submitted.connect(func(_t): k[0].pressed.emit())
+	f.grab_focus.call_deferred()

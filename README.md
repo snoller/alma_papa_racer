@@ -196,6 +196,7 @@ Zettel aufhängen, für Titelbilder aus dem Atelier abstimmen (ein bis drei Herz
 Von der Dachkammer nach ganz oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)
 
 - Jeder kann ein eigenes Atelier gründen, mit Namen, Farbe, eigenen Talern, Aufträgen und Lookbook (`ateliers.gd`, gespeichert in `spiel.gd`). Auf einem Gerät passen acht.
+  Mit einem vierstelligen Code öffnet man sein Atelier auch auf anderen Geräten (`austausch.gd`, Dienst: `web/ateliers.py`, gespeichert in `~/godot/ateliers/`). Spielen zwei Geräte gleichzeitig, wird beides zusammengeführt.
   In den Briefen stehen dafür `{haus}` (Name vom Atelier) und `{wer}` (wer dort entwirft).
 - Der Aufstieg: Dachkammer, Laden an der Ecke, Salon am Park, Modehaus. In jeder Werkstatt warten drei Aufträge (`auftraege.gd`: Briefe, Wünsche, Lohn, Preise).
   Vom Lohn kauft Romy bessere Maschinen und Lampen (`maschinen.gd`). `haeuser.gd` malt die Werkstätten, `aufstieg.gd` die Seiten dazu.
@@ -207,7 +208,7 @@ Von der Dachkammer nach ganz oben. Spielen: https://totenreich.no-net.de/spiele/
 - `stoffe/figur.gdshaderinc`: die Formeln für Figur und Kleidung, `stoffe/stoff.gdshaderinc`: wie Samt, Seide, Tüll und Co. aussehen, `muster.gd`: die Muster.
 - `modell.gd`: zieht das Model an, jeder Schnitt verwandelt sich fließend in den nächsten. `verzierung.gd`: Sticken, Knöpfe, Perlen, Taschen.
 - `titelbild.gd`: Hintergründe und Schlagzeilen vom Magazin. `atelier.gd`: alle Seiten des Spiels.
-- Entwürfe und Lookbook liegen nur auf dem eigenen Gerät. Einen Spielserver braucht das Atelier nicht. Schrift: EB Garamond (freie Lizenz, siehe `atelier/schrift/LIZENZ.txt`).
+- Ohne Code liegen Entwürfe und Lookbook nur auf dem eigenen Gerät. Einen Spielserver braucht das Atelier nicht. Schrift: EB Garamond (freie Lizenz, siehe `atelier/schrift/LIZENZ.txt`).
 
 ## Familien-Tier (tier/)
 

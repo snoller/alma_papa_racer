@@ -112,6 +112,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_umbauen)
 	_umbauen()
 	Spiel.musik("musik_atelier")
+	Austausch.geaendert.connect(_vom_anderen_geraet)
+	get_window().focus_entered.connect(func(): _schau_nach())
+	_schau_nach()
 	if Spiel.ateliers.is_empty():   # zum ersten Mal hier: ein eigenes Atelier gründen
 		gruenden("")
 	else:
@@ -185,6 +188,28 @@ func ateliers() -> void:
 	Ateliers.liste(self)
 
 
+const RUHIG := ["start", "ateliers", "auftraege", "werkstatt", "lookbook"]   # hier darf sich die Seite von selbst erneuern
+
+func _schau_nach() -> void:   # hat ein anderes Gerät an diesem Atelier weitergearbeitet?
+	if seite in RUHIG or seite.is_empty():
+		Austausch.gleiche_ab(Spiel.aktiv)
+
+
+func _vom_anderen_geraet() -> void:
+	if seite in RUHIG:
+		_neu_anfangen(seite)
+
+
+func codeseite() -> void:
+	_hintergrund(ort_bild())
+	Ateliers.code_zeigen(self)
+
+
+func codeeingabe() -> void:
+	_hintergrund(ort_bild())
+	Ateliers.code_oeffnen(self)
+
+
 var gruende_id := ""
 var gruende_werte := {}
 
@@ -213,16 +238,17 @@ func wechsle(id: String) -> void:
 	Spiel.waehle(id)
 	Spiel.harfe(int(id))
 	_neu_anfangen()
+	Austausch.gleiche_ab(id)
 
 
-func _neu_anfangen() -> void:   # alles vom vorigen Atelier vergessen
+func _neu_anfangen(wohin := "start") -> void:   # alles vom vorigen Atelier vergessen
 	auftrag = {}
 	titel = {}
 	ergebnis = {}
 	genaeht = 0
 	entwurf = Spiel.letzter.duplicate(true) if Spiel.letzter.has("stoffe") else Entwurf.neu()
 	raum_name = ""
-	start()
+	call(wohin)
 
 
 func auftraege() -> void:
@@ -557,9 +583,9 @@ func _schau_hin() -> void:
 
 func _merke() -> void:
 	if not auftrag.is_empty():
-		Spiel.angefangen[auftrag["id"]] = entwurf.duplicate(true)
+		Spiel.setze_angefangen(auftrag["id"], entwurf)
 	else:
-		Spiel.letzter = entwurf.duplicate(true)
+		Spiel.setze_letzten(entwurf)
 	Spiel.speichere()
 
 
@@ -1352,7 +1378,7 @@ func _abrechnen() -> void:
 		return
 	ergebnis = {}
 	var st: Dictionary = Spiel.stand
-	Spiel.letzter = entwurf.duplicate(true)
+	Spiel.setze_letzten(entwurf)
 	if auftrag.is_empty():
 		var l: int = Auftraege.lohn_frei(int(st["werkstatt"]), sterne)
 		st["taler"] += l
@@ -1365,7 +1391,7 @@ func _abrechnen() -> void:
 	var l: int = Auftraege.lohn(auftrag, sterne, st["sterne"].has(id))
 	st["taler"] += l
 	st["sterne"][id] = maxi(sterne, int(st["sterne"].get(id, 0)))
-	Spiel.angefangen.erase(id)
+	Spiel.auftrag_fertig(id)
 	Spiel.speichere()
 	offen = auftrag
 	auftrag = {}
@@ -1412,12 +1438,54 @@ func _sichere(t) -> void:
 func _ins_lookbook(t) -> void:
 	DirAccess.make_dir_recursive_absolute(Spiel.lookbook_ordner())
 	var id := "%d" % int(Time.get_unix_time_from_system())
+	_lookbook_bild(t, id)
+	var f := FileAccess.open("%s/%s.json" % [Spiel.lookbook_ordner(), id], FileAccess.WRITE)
+	f.store_string(JSON.stringify({"entwurf": entwurf, "titel": titel}))
+
+
+func _lookbook_bild(t, id: String) -> Image:
 	var b: Image = t.get_texture().get_image()
 	b.resize(450, 600, Image.INTERPOLATE_LANCZOS)
 	b.convert(Image.FORMAT_RGB8)
 	b.save_jpg("%s/%s.jpg" % [Spiel.lookbook_ordner(), id], 0.9)
-	var f := FileAccess.open("%s/%s.json" % [Spiel.lookbook_ordner(), id], FileAccess.WRITE)
-	f.store_string(JSON.stringify({"entwurf": entwurf, "titel": titel}))
+	return b
+
+
+# Entwürfe vom anderen Gerät kommen ohne Bild an. Hier werden sie nacheinander fotografiert
+func _fotografiere(fehlt: Array) -> void:
+	for f in fehlt:
+		var d := _lies_lookbook(f[0])
+		if d.is_empty() or seite != "lookbook":
+			return
+		var e: Dictionary = d["entwurf"]
+		var t = Titelbild.new()
+		verzierung.male_neu(e)
+		t.baue(e, d["titel"], verzierung.bilder(e))
+		add_child(t)
+		for i in 4:
+			await RenderingServer.frame_post_draw
+		var b := _lookbook_bild(t, f[0])
+		t.queue_free()
+		if is_instance_valid(f[1]):
+			f[1].texture_normal = ImageTexture.create_from_image(b)
+			f[1].get_child(0).queue_redraw()
+
+
+func _lies_lookbook(id: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [Spiel.lookbook_ordner(), id]))
+	if not d is Dictionary or not d.get("entwurf") is Dictionary:
+		return {}
+	var e: Dictionary = Entwurf.neu()
+	e.merge(d["entwurf"], true)
+	for s in e["stoffe"].values():   # aus der Datei kommen nur Kommazahlen
+		s["stoff"] = int(s["stoff"])
+	e["model"]["haar"] = int(e["model"]["haar"])
+	var ti: Dictionary = {"grund": 0, "dreh": 0.38, "name": e["name"]}
+	ti.merge(d.get("titel", {}), true)
+	for w in ["grund", "stoff"]:
+		if ti.has(w):
+			ti[w] = int(ti[w])
+	return {"entwurf": e, "titel": ti}
 
 
 func lookbook() -> void:
@@ -1448,13 +1516,20 @@ func lookbook() -> void:
 	rolle.add_child(feld)
 	var pro := 2 if hoch() else 4
 	var b := (g.x - 40.0 - (pro - 1) * 20.0) / pro
+	var fehlt := []
 	for i in da.size():
 		var id: String = da[i]
-		var bild := Image.load_from_file("%s/%s.jpg" % [Spiel.lookbook_ordner(), id])
-		if bild == null:
-			continue
 		var k := TextureButton.new()
-		k.texture_normal = ImageTexture.create_from_image(bild)
+		var pfad := "%s/%s.jpg" % [Spiel.lookbook_ordner(), id]
+		var bild: Image = Image.load_from_file(pfad) if FileAccess.file_exists(pfad) else null
+		if bild != null:
+			k.texture_normal = ImageTexture.create_from_image(bild)
+		else:
+			fehlt.append([id, k])
+			UI.bild(k, Rect2(0, 0, b, b * 4.0 / 3.0), func(c):
+				if k.texture_normal == null:
+					c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("ddd3c2"))
+					UI.text(c, c.size / 2.0, "wird fotografiert ...", 24, UI.TINTE, c.size.x - 20, UI.kursiv))
 		k.ignore_texture_size = true
 		k.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT
 		k.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -1463,17 +1538,14 @@ func lookbook() -> void:
 		k.pressed.connect(_oeffne.bind(id))
 		feld.add_child(k)
 	feld.custom_minimum_size = Vector2(g.x - 4, ceilf(da.size() / float(pro)) * (b * 4.0 / 3.0 + 22) + 30)
+	_fotografiere(fehlt)
 
 
 func _oeffne(id: String) -> void:
-	var d = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [Spiel.lookbook_ordner(), id]))
-	if not d is Dictionary:
+	var d := _lies_lookbook(id)
+	if d.is_empty():
 		return
-	entwurf = Entwurf.neu()
-	entwurf.merge(d["entwurf"], true)
-	for s in entwurf["stoffe"].values():
-		s["stoff"] = int(s["stoff"])
-	entwurf["model"]["haar"] = int(entwurf["model"]["haar"])
+	entwurf = d["entwurf"]
 	auftrag = {}
 	titel = {}
 	ergebnis = {}
