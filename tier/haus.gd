@@ -294,7 +294,7 @@ func _andere(e: Dictionary) -> void:
 
 func _baue_knoepfe() -> void:
 	var t := _t()
-	var name := str([ort, hochkant(), _g(), t.get("krank", false), t.get("licht", true), baden])
+	var name := str([ort, hochkant(), _g(), t.get("krank", false), t.get("licht", true), t.get("schlaeft", false), baden])
 	if name == knopf_name:
 		return
 	knopf_name = name
@@ -307,7 +307,7 @@ func _baue_knoepfe() -> void:
 				liste = [["Fertig gebadet", Color("38b449"), "herz", func(): _bade_ende()]]
 			else:
 				liste = [["Füttern", Color("f28a1c"), "essen", blaetter.essen.bind("fuettern")], ["Spielen", Color("ff4f79"), "ball", blaetter.spiele],
-					["Baden", Color("2f9fe0"), "seife", _bade_los], ["Licht aus" if t["licht"] else "Licht an", Color("5a4fd0"), "mond" if t["licht"] else "lampe", _licht]]
+					["Baden", Color("2f9fe0"), "seife", _bade_los], ["Licht an" if not t["licht"] else ("Licht aus" if t["schlaeft"] else "Schlafen"), Color("5a4fd0"), "mond" if t["licht"] else "lampe", _licht]]
 				if t["krank"]:
 					liste.append(["Medizin", Color("e8404f"), "medizin", _medizin])
 				liste += [["Gestalten", Color("a050d8"), "pinsel", blaetter.gestalten], ["Tagebuch", Color("8a6a4a"), "buch", blaetter.tagebuch], ["Familie", Color("38a06a"), "leute", blaetter.familie]]
@@ -442,10 +442,25 @@ func _licht() -> void:
 	Spiel.ton("licht")
 	Leben.z["tier"]["licht"] = an
 	_baue_knoepfe()
-	tue("licht", {"an": an}, func(a):
-		if a.get("punkte", 0) > 0:
-			sage("Gute Nacht, %s." % Spiel.mein_name, 3.0)
-			Spiel.ton("gaehn"))
+	tue("licht", {"an": an}, _licht_antwort)
+
+
+func _licht_antwort(a: Dictionary) -> void:
+	match a.get("art", ""):
+		"nicht_muede":
+			zeige_gesicht("staunt", 1.5)
+			sage("Ich bin doch gar nicht müde!", 3.0)
+			Spiel.ton("kicher")
+		"nickerchen":
+			sage("Gääähn. Nur ein kleines Nickerchen ...", 3.0)
+			Spiel.ton("gaehn")
+		"wach":
+			sage("Bin wieder wach!", 2.5)
+			Spiel.ton("froh")
+		_:
+			if a.get("punkte", 0) > 0:
+				sage("Gute Nacht, %s." % Spiel.mein_name, 3.0)
+				Spiel.ton("gaehn")
 
 
 func _bade_los() -> void:

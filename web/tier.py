@@ -247,7 +247,11 @@ def ein_schritt(f: dict, t: float, h: float) -> None:
     if frisch:
         k["schlaeft"] = False
     elif nacht(t):
+        k["nickerchen"] = False
         k["schlaeft"] = True if k["energie"] < 97 or k["schlaeft"] else k["schlaeft"]
+    elif k["schlaeft"] and k.get("nickerchen"):   # Mittagsschlaf: bis es ausgeruht ist oder jemand Licht macht
+        if k["energie"] >= 92 or k["licht"]:
+            k["schlaeft"], k["licht"], k["nickerchen"] = False, True, False
     elif k["schlaeft"] and (k["energie"] >= 60 if stunde(t) > 9 else k["energie"] >= 45 or stunde(t) > 8.5):
         k["schlaeft"], k["licht"] = False, True
     elif k["energie"] < 6:
@@ -255,7 +259,7 @@ def ein_schritt(f: dict, t: float, h: float) -> None:
 
     haufen = len(k["haufen"])
     if k["schlaeft"]:
-        k["energie"] += ERHOLUNG * (0.45 if k["licht"] else 1.0) * h
+        k["energie"] += ERHOLUNG * (0.45 if k["licht"] else 1.0) * (2.5 if k.get("nickerchen") and not nacht(t) else 1.0) * h
         k["satt"] -= HUNGER * 0.3 * h
         k["laune"] -= (1.5 if k["licht"] and nacht(t) else 0.0) * h
         k["sauber"] -= SCHMUTZ * 0.2 * h
@@ -425,14 +429,27 @@ def tu_waschen(f, wer, d, t):
 def tu_licht(f, wer, d, t):
     k = f["tier"]
     k["licht"] = bool(d.get("an"))
-    dazu = 0
+    dazu, wie = 0, "licht"
+    if not nacht(t):   # tagsüber: Mittagsschlaf, wenn es müde genug ist
+        if k["licht"] and k["schlaeft"]:
+            k["schlaeft"], k["nickerchen"], wie = False, False, "wach"
+        elif not k["licht"] and not k["schlaeft"]:
+            if k["energie"] >= 75:
+                k["licht"] = True
+                return {"art": "nicht_muede"}
+            k["schlaeft"], k["nickerchen"], wie = True, True, "nickerchen"
+            tag = oertlich(t).date().isoformat()
+            if k.get("nickerchen_tag") != tag:
+                k["nickerchen_tag"] = tag
+                dazu = punkte(f, wer, 3, "kuscheln", t)
+            notiere(f, t, wer, "licht", f"{wer} hat {k['name']} zum Mittagsschlaf hingelegt")
     if not k["licht"] and nacht(t) and k.get("licht_tag") != (tag := oertlich(t - 7 * 3600).date().isoformat()):
         k["licht_tag"] = tag   # Gute-Nacht-Punkte gibt es einmal pro Nacht
         k["schlaeft"] = True
         dazu = punkte(f, wer, 5, "kuscheln", t)
         notiere(f, t, wer, "licht", f"{wer} hat Gute Nacht gesagt")
     ereignis(f, t, wer, "licht", an=k["licht"])
-    return {"art": "licht", "punkte": dazu}
+    return {"art": wie, "punkte": dazu}
 
 
 def tu_wecken(f, wer, d, t):
@@ -443,7 +460,7 @@ def tu_wecken(f, wer, d, t):
     if nacht(t) or k["energie"] < 30:   # dreht sich grummelnd um und schläft weiter
         ereignis(f, t, wer, "grummel")
         return {"art": "grummel"}
-    k["schlaeft"], k["licht"] = False, True
+    k["schlaeft"], k["licht"], k["nickerchen"] = False, True, False
     ereignis(f, t, wer, "wecken")
     return {"art": "wach"}
 

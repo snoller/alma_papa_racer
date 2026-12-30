@@ -242,7 +242,7 @@ func code_eingeben() -> void:
 const ERKLAERUNG := [
 	["Erst einmal: ausbrüten!", "Reibt das Ei mit dem Finger, bis es ganz warm ist.\nDas dauert keine halbe Minute, dann schlüpft euer Tier.\nZu zweit geht es schneller!"],
 	["Es braucht euch!", "Unter dem Namen seht ihr, wie es ihm geht:\nBauch, Laune, Sauberkeit, Schlaf und Gesundheit.\nEs lebt nach echter Uhrzeit und schläft nachts."],
-	["Kümmert euch!", "Füttern, spielen, baden. Mit dem Finger streicheln.\nHäufchen antippen, dann sind sie weg.\nJeder findet heraus, was es am liebsten isst!"],
+	["Kümmert euch!", "Füttern, spielen, baden. Mit dem Finger streicheln.\nHäufchen antippen, dann sind sie weg.\nIst es müde? „Schlafen“ macht das Licht aus."],
 	["Macht es zu eurem Tier!", "Fürs Kümmern gibt es Taler für alle, zum Beispiel\nfür Hüte und Tapeten. Ihr könnt sein Fell bemalen, ihm\nSätze beibringen und ein eigenes Lied komponieren."],
 	["Vorsicht, es kann schmollen!", "Kümmert sich tagelang niemand, zieht es ins Zelt.\nDann heißt es entschuldigen. Kommt eine Woche\nkeiner, kann es sterben. Im Urlaub passt Oma auf!"]]
 
