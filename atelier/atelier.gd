@@ -683,6 +683,13 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 	s.set_deferred("scroll_horizontal", rolle_merken.get(merk, wohin))
 	s.get_h_scroll_bar().value_changed.connect(func(w): rolle_merken[merk] = int(w))
 	_blaetterpfeile(p, s, karte)
+	s.gui_input.connect(func(ev: InputEvent):   # Mausrad über den Karten: die ganze Seite rollt, mit Umschalttaste die Reihe
+		if ev is InputEventMouseButton and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and not ev.shift_pressed:
+			var aussen := p.get_parent() as ScrollContainer
+			if aussen != null:
+				if ev.pressed:
+					aussen.scroll_vertical += int((70.0 if ev.button_index == MOUSE_BUTTON_WHEEL_DOWN else -70.0) * (ev.factor if ev.factor > 0.0 else 1.0))
+				s.accept_event())
 	return y + karte.y + 16.0
 
 
