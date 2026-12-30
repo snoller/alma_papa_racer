@@ -58,7 +58,7 @@ static func auftraege(a) -> void:
 	var offen: String = Auftraege.naechster(Spiel.stand).get("id", "")
 	for ort in Auftraege.ORTE.size():
 		var da: bool = ort <= int(Spiel.stand["werkstatt"])
-		UI.schild(feld, Auftraege.ORTE[ort]["name"], Rect2(26, y, g.x - 60, 44), 30, UI.ROT if da else UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+		UI.schild(feld, Spiel.eigen(Auftraege.ORTE[ort]["name"]), Rect2(26, y, g.x - 60, 44), 30, UI.ROT if da else UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 48.0
 		if not da:   # Hier war Romy noch nicht
 			UI.bild(feld, Rect2(24, y, g.x - 48, 84), func(c):
@@ -158,14 +158,14 @@ static func werkstatt(a) -> void:
 	p.size = feld.size
 	blatt.add_child(p)
 	var b := feld.size.x
-	UI.schild(p, Auftraege.ORTE[ort]["name"], Rect2(26, 12, b - 190, 58), 42, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.schild(p, Spiel.eigen(Auftraege.ORTE[ort]["name"]), Rect2(26, 12, b - 190, 58), 42, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
 	taler(p, Rect2(b - 156, 14, 150, 52), st["taler"], UI.TINTE, 34)
 	# Romys Können
 	var stufe: int = Auftraege.stufe(st["erfahrung"])
 	UI.bild(p, Rect2(26, 74, b - 52, 56), func(c):
 		var bis: int = Auftraege.STUFEN[mini(stufe + 1, 5)][1]
 		var von: int = Auftraege.STUFEN[stufe][1]
-		UI.text(c, Vector2(0, 24), "Romy ist " + Auftraege.STUFEN[stufe][0], 25, UI.TINTE)
+		UI.text(c, Vector2(0, 24), Spiel.eigen("{wer} ist ") + Auftraege.STUFEN[stufe][0], 25, UI.TINTE)
 		var ziel := "Nächste Stufe: " + str(Auftraege.STUFEN[stufe + 1][0]) if stufe < 5 else "Besser geht es nicht"
 		var w := UI.schrift.get_string_size(ziel, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 		UI.text(c, Vector2(c.size.x - w, 24), ziel, 21, Color("6a6158"))
@@ -193,7 +193,7 @@ static func _angebot(a, p: Control, r: Rect2, was: String) -> void:
 	bild.clip_contents = true
 	var x := r.position.x + bb * 1.18 + 28.0
 	var w := r.end.x - x - 16.0
-	UI.schild(p, d["name"], Rect2(x, r.position.y + 10, w, 40), 31, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.schild(p, Spiel.eigen(d["name"]), Rect2(x, r.position.y + 10, w, 40), 31, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
 	UI.schild(p, d["text"], Rect2(x, r.position.y + 50, w, 30), 21, Color("5a5048"), null, HORIZONTAL_ALIGNMENT_LEFT)
 	var kr := Rect2(x, r.end.y - 72, w, 58)
 	if voll:
@@ -298,7 +298,7 @@ static func umzug(a) -> void:
 		var m := Vector2(g.x / 2.0, g.y * 0.44)
 		c.draw_rect(Rect2(0, m.y - 110, g.x, 196), Color(0.05, 0.03, 0.05, 0.66 * sicht))
 		UI.text(c, m + Vector2(0, -52), "WILLKOMMEN!", 26, Color(UI.PAPIER, sicht), g.x - 60, UI.gesperrt(8))
-		UI.text(c, m + Vector2(0, 12), Auftraege.ORTE[ort]["name"], 68, Color("ffe3a0") * Color(1, 1, 1, sicht), g.x - 60, UI.kursiv)
+		UI.text(c, m + Vector2(0, 12), Spiel.eigen(Auftraege.ORTE[ort]["name"]), 68, Color("ffe3a0") * Color(1, 1, 1, sicht), g.x - 60, UI.kursiv)
 		UI.text(c, m + Vector2(0, 58), Auftraege.ORTE[ort]["text"], 28, Color(UI.PAPIER, sicht), g.x - 60, UI.kursiv))
 	bild.set_meta("lebt", true)
 	Spiel.ton("umzug")
@@ -343,7 +343,7 @@ static func bilanz(a) -> void:
 	UI.bild(blatt, Rect2(x, y, b, 74), func(c):
 		var von: int = Auftraege.STUFEN[stufe][1]
 		var bis: int = Auftraege.STUFEN[mini(stufe + 1, 5)][1]
-		UI.text(c, Vector2(b / 2.0, 26), ("Romy ist jetzt %s!" if auf else "Romy ist %s") % Auftraege.STUFEN[stufe][0], 27, UI.ROT if auf else UI.TINTE, b, UI.kursiv)
+		UI.text(c, Vector2(b / 2.0, 26), Spiel.eigen("{wer} ist jetzt %s!" if auf else "{wer} ist %s") % Auftraege.STUFEN[stufe][0], 27, UI.ROT if auf else UI.TINTE, b, UI.kursiv)
 		c.draw_line(Vector2(30, 52), Vector2(b - 30, 52), UI.LINIE, 9.0)
 		c.draw_line(Vector2(30, 52), Vector2(30 + (b - 60) * (1.0 if bis == von else clampf(float(Spiel.stand["erfahrung"] - von) / (bis - von), 0.0, 1.0)), 52), UI.GOLD, 9.0))
 	y += 88.0
@@ -379,8 +379,8 @@ static func bilanz(a) -> void:
 			if f.text.strip_edges().is_empty():
 				f.grab_focus()
 				return
-			Spiel.mein_name = f.text.strip_edges()
 			Spiel.name_fest = true
+			Spiel.nenne(f.text.strip_edges())
 			Spiel.speichere()
 			f.queue_free()
 			kopf[0].queue_free()

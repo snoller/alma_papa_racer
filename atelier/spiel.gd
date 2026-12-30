@@ -3,6 +3,7 @@ extends Node
 # Es merkt sich Name und Einstellungen, spielt Töne und kümmert sich um Hoch- und Querformat.
 
 const SPEICHER := "user://atelier.cfg"
+const UI := preload("res://ui.gd")
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
@@ -15,9 +16,9 @@ var effekt_lautstaerke := -2.0
 var mein_name := ""
 var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
 var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
-var stand := {             # wie weit Romy schon ist
-	"taler": 0, "sterne": {},   # Auftrag -> beste Sterne
-	"werkstatt": 0, "maschine": 0, "lampe": 0, "erfahrung": 0, "rekord": 0}
+var ateliers := {}         # alle Ateliers auf diesem Gerät: Nummer -> {"name", "wer", "farbe", "stand", "letzter", "angefangen"}
+var aktiv := ""            # in welchem wird gerade gearbeitet?
+var stand := neuer_stand() # wie weit ist dieses Atelier?
 var letzter := {}          # der Entwurf, an dem ich zuletzt gearbeitet habe
 var angefangen := {}       # Auftrag -> der angefangene Entwurf dafür
 var musik_an := true
@@ -26,6 +27,11 @@ var toene_an := true
 var _musik: AudioStreamPlayer
 var _musik_name := ""
 var _toene := []
+
+
+static func neuer_stand() -> Dictionary:
+	return {"taler": 0, "sterne": {},   # Auftrag -> beste Sterne
+		"werkstatt": 0, "maschine": 0, "lampe": 0, "erfahrung": 0, "rekord": 0}
 
 
 func _ready() -> void:
@@ -40,14 +46,12 @@ func _ready() -> void:
 	if mein_name.is_empty():
 		mein_name = namen_ideen.pick_random()
 	erklaert = c.get_value("ich", "erklaert", false)
-	stand.merge(c.get_value("atelier", "stand", {}), true)
-	if not c.has_section_key("atelier", "stand") and c.get_value("atelier", "auftrag", 0) > 0:   # schon vor dem Aufstieg gespielt
-		stand["sterne"]["x1"] = 2
-		stand["taler"] = 140
-	letzter = c.get_value("atelier", "letzter", {})
-	angefangen = c.get_value("atelier", "angefangen", {})
-	if c.get_value("atelier", "geheim", {}).has("stoffe") and not angefangen.has("x1"):
-		angefangen["x1"] = c.get_value("atelier", "geheim", {})
+	ateliers = c.get_value("ateliers", "alle", {})
+	aktiv = c.get_value("ateliers", "aktiv", "")
+	if ateliers.is_empty():
+		_uebernimm_altes(c)
+	if ateliers.has(aktiv):
+		waehle(aktiv, false)
 	musik_an = c.get_value("ton", "musik", true)
 	toene_an = c.get_value("ton", "toene", true)
 	speichere()
@@ -79,19 +83,89 @@ func _name_aus_spielekiste() -> String:
 
 
 func speichere() -> void:
-	if name_fest and OS.has_feature("web"):
-		JavaScriptBridge.eval("try{localStorage.setItem('spielekiste_name', %s)}catch(e){}" % JSON.stringify(mein_name))
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ich", "name_fest", name_fest)
-	c.set_value("atelier", "stand", stand)
-	c.set_value("atelier", "letzter", letzter)
-	c.set_value("atelier", "angefangen", angefangen)
-	c.set_value("atelier", "geheim", {})
+	if ateliers.has(aktiv):
+		ateliers[aktiv].merge({"stand": stand, "letzter": letzter, "angefangen": angefangen}, true)
+		if name_fest:
+			ateliers[aktiv]["wer"] = mein_name
+	c.set_value("ateliers", "alle", ateliers)
+	c.set_value("ateliers", "aktiv", aktiv)
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)
 	c.save(SPEICHER)
+
+
+# ---------- Jeder sein eigenes Atelier ----------
+
+# Bis zum 30. Dezember 2026 gab es nur eins, es hieß immer "Zwirn" und gehörte Romy
+func _uebernimm_altes(c: ConfigFile) -> void:
+	if not c.has_section("atelier"):
+		return
+	var st := neuer_stand()
+	st.merge(c.get_value("atelier", "stand", {}), true)
+	if not c.has_section_key("atelier", "stand") and c.get_value("atelier", "auftrag", 0) > 0:
+		st["sterne"]["x1"] = 2
+		st["taler"] = 140
+	var ang: Dictionary = c.get_value("atelier", "angefangen", {})
+	if c.get_value("atelier", "geheim", {}).has("stoffe") and not ang.has("x1"):
+		ang["x1"] = c.get_value("atelier", "geheim", {})
+	aktiv = "1"
+	ateliers["1"] = {"name": "Zwirn", "wer": mein_name if name_fest else "Romy", "farbe": "a3121f", "stand": st, "letzter": c.get_value("atelier", "letzter", {}), "angefangen": ang}
+
+
+func gruende(name: String, wer: String, farbe: String) -> void:
+	var nr := 1
+	while ateliers.has(str(nr)):
+		nr += 1
+	speichere()
+	ateliers[str(nr)] = {"name": name, "wer": wer, "farbe": farbe, "stand": neuer_stand(), "letzter": {}, "angefangen": {}}
+	waehle(str(nr))
+
+
+func aendere(id: String, name: String, wer: String, farbe: String) -> void:
+	ateliers[id].merge({"name": name, "wer": wer, "farbe": farbe}, true)
+	if id == aktiv:
+		nenne(wer)
+	speichere()
+
+
+func waehle(id: String, merken := true) -> void:
+	if merken and ateliers.has(aktiv) and aktiv != id:
+		speichere()   # erst das alte Atelier sichern
+	aktiv = id
+	var a: Dictionary = ateliers[id]
+	stand = neuer_stand()
+	stand.merge(a["stand"], true)
+	letzter = a["letzter"]
+	angefangen = a["angefangen"]
+	name_fest = a["wer"] != "Romy" or name_fest and mein_name == "Romy"
+	mein_name = a["wer"]
+	UI.ROT = Color(a["farbe"])
+	if merken:
+		nenne(mein_name)
+		speichere()
+
+
+# So heiße ich ab jetzt, auch in den anderen Spielen der Spielekiste
+func nenne(name: String) -> void:
+	mein_name = name
+	if name_fest and OS.has_feature("web"):
+		JavaScriptBridge.eval("try{localStorage.setItem('spielekiste_name', %s)}catch(e){}" % JSON.stringify(name))
+
+
+func haus() -> String:   # der Name vom Atelier
+	return ateliers[aktiv]["name"] if ateliers.has(aktiv) else "Zwirn"
+
+
+func eigen(text: String) -> String:   # in Briefen und Texten den eigenen Namen einsetzen
+	return text.replace("{wer}", mein_name).replace("{haus}", haus())
+
+
+func lookbook_ordner() -> String:
+	return "user://lookbook" if aktiv in ["", "1"] else "user://lookbook_" + aktiv
 
 
 # ---------- Ton ----------

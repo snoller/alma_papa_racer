@@ -193,8 +193,10 @@ Zettel aufhängen, für Titelbilder aus dem Atelier abstimmen (ein bis drei Herz
 
 ## Atelier Zwirn (atelier/)
 
-Romy Zwirn näht in einer Dachkammer und will nach oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)
+Von der Dachkammer nach ganz oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)
 
+- Jeder kann ein eigenes Atelier gründen, mit Namen, Farbe, eigenen Talern, Aufträgen und Lookbook (`ateliers.gd`, gespeichert in `spiel.gd`). Auf einem Gerät passen acht.
+  In den Briefen stehen dafür `{haus}` (Name vom Atelier) und `{wer}` (wer dort entwirft).
 - Der Aufstieg: Dachkammer, Laden an der Ecke, Salon am Park, Modehaus. In jeder Werkstatt warten drei Aufträge (`auftraege.gd`: Briefe, Wünsche, Lohn, Preise).
   Vom Lohn kauft Romy bessere Maschinen und Lampen (`maschinen.gd`). `haeuser.gd` malt die Werkstätten, `aufstieg.gd` die Seiten dazu.
 - Genäht wird selbst (`naht.gd`): halten = nähen, ziehen = lenken, vor Stecknadeln loslassen. Seide rutscht, Jeans ist störrisch. Punkte kommen in die Bestenliste.

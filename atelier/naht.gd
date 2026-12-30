@@ -224,7 +224,7 @@ func _zeige_karte() -> void:
 	UI.knopf(_karte, "Los geht's", Rect2(o + Vector2(40, h - 116), Vector2(b * 0.56, 76)), "rot", 26, func():
 		karte = false
 		_karte.queue_free())
-	UI.knopf(_karte, "Romy näht", Rect2(o + Vector2(b * 0.56 + 56, h - 116), Vector2(b * 0.44 - 96, 76)), "linie", 20, func(): fertig.emit({}))
+	UI.knopf(_karte, "Näh du für mich", Rect2(o + Vector2(b * 0.56 + 56, h - 116), Vector2(b * 0.44 - 96, 76)), "linie", 20, func(): fertig.emit({}))
 
 
 func _zeichen(c: Control, m: Vector2, welches: int) -> void:

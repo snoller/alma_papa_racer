@@ -82,11 +82,12 @@ func _male_grund() -> void:
 		_grund.draw_circle(Vector2.ZERO, lerpf(430.0, 90.0, i / 12.0), Color(0, 0, 0, 0.035))
 	_grund.draw_set_transform(Vector2.ZERO)
 	var schrift := UI.gesperrt(6, UI.fett)
-	var name := "ZWIRN"
-	var gross := 100
-	while schrift.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x < G.x - 96.0:
+	var name := Spiel.haus().to_upper()
+	var gross := 60
+	while schrift.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x < G.x - 96.0 and gross < 400:
 		gross += 4
-	_grund.draw_string(schrift, Vector2(44, 92 + gross * 0.66), name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross, Color(f[2]))
+	var links := (G.x - schrift.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross).x) / 2.0   # kurze Namen stehen in der Mitte
+	_grund.draw_string(schrift, Vector2(links - 2.0, 92 + maxf(gross * 0.66, 120.0)), name, HORIZONTAL_ALIGNMENT_LEFT, -1, gross, Color(f[2]))
 
 
 func b_unten(f: Array) -> Color:   # dunkler Ton passend zum Hintergrund
@@ -117,12 +118,12 @@ func _male_vorne() -> void:
 	# rechts: kleine Schlagzeilen
 	var rechts := []
 	if not _daten.get("schlagzeile", []).is_empty():
-		rechts.append(_daten["schlagzeile"])
+		rechts.append([Spiel.eigen(_daten["schlagzeile"][0]).to_upper(), _daten["schlagzeile"][1]])
 	if _entwurf["details"].any(func(d): return d["art"] == "tasche"):
 		rechts.append(["TASCHEN!", "Was steckt darin?"])
 	if not _entwurf["details"].is_empty():
 		rechts.append(["VON HAND", "%d Stiche Liebe" % (_entwurf["details"].size() * 137 + 212)])
-	rechts.append(["ROMY ZWIRN", "Der neue Stern"])
+	rechts.append([Spiel.mein_name.to_upper(), "Der neue Stern"])
 	y = 436.0
 	for z in rechts.slice(0, 3):
 		var b1 := UI.gesperrt(3, UI.fett).get_string_size(z[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
@@ -139,7 +140,7 @@ func _male_vorne() -> void:
 		name = "Ohne Titel"
 	var gross := UI.passend(UI.kursiv, name, G.x - 420.0, 118)
 	UI.text(_vorne, Vector2(54, G.y - 104), name, gross, farbe, 0.0, UI.kursiv)
-	UI.text(_vorne, Vector2(58, G.y - 54), "ENTWORFEN VON " + (Spiel.mein_name.to_upper() if Spiel.name_fest else "ROMY ZWIRN"), 27, farbe, 0.0, UI.gesperrt(4))
+	UI.text(_vorne, Vector2(58, G.y - 54), "ENTWORFEN VON " + Spiel.mein_name.to_upper(), 27, farbe, 0.0, UI.gesperrt(4))
 	# Strichcode, wie es sich gehört
 	var o := G - Vector2(236, 150)
 	_vorne.draw_rect(Rect2(o, Vector2(180, 96)), Color("fbf8f0"))

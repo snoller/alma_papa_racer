@@ -16,6 +16,7 @@ const Titelbild := preload("res://titelbild.gd")
 const Auftraege := preload("res://auftraege.gd")
 const Aufstieg := preload("res://aufstieg.gd")
 const Naht := preload("res://naht.gd")
+const Ateliers := preload("res://ateliers.gd")
 const Pinnwand := preload("res://pinnwand.gd")
 
 var seite := ""
@@ -111,7 +112,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_umbauen)
 	_umbauen()
 	Spiel.musik("musik_atelier")
-	start()
+	if Spiel.ateliers.is_empty():   # zum ersten Mal hier: ein eigenes Atelier gründen
+		gruenden("")
+	else:
+		start()
 
 
 func hoch() -> bool:
@@ -176,6 +180,51 @@ func ort_bild() -> String:
 
 
 # Die Seiten vom Aufstieg stehen in aufstieg.gd
+func ateliers() -> void:
+	_hintergrund(ort_bild())
+	Ateliers.liste(self)
+
+
+var gruende_id := ""
+var gruende_werte := {}
+
+func gruenden(id: String) -> void:   # id leer = ein neues
+	gruende_id = id
+	gruende_werte = {"name": "", "wer": Spiel.mein_name if Spiel.name_fest and Spiel.ateliers.is_empty() else "", "farbe": Ateliers.FARBEN[Spiel.ateliers.size() % Ateliers.FARBEN.size()]}
+	if not id.is_empty():
+		for w in gruende_werte:
+			gruende_werte[w] = Spiel.ateliers[id][w]
+	gruendung()
+
+
+func gruendung() -> void:
+	_hintergrund(ort_bild())
+	Ateliers.gruenden(self)
+
+
+func eroeffne(name: String, wer: String, farbe: String) -> void:
+	Spiel.name_fest = true
+	Spiel.gruende(name, wer, farbe)
+	Spiel.ton("umzug")
+	_neu_anfangen()
+
+
+func wechsle(id: String) -> void:
+	Spiel.waehle(id)
+	Spiel.harfe(int(id))
+	_neu_anfangen()
+
+
+func _neu_anfangen() -> void:   # alles vom vorigen Atelier vergessen
+	auftrag = {}
+	titel = {}
+	ergebnis = {}
+	genaeht = 0
+	entwurf = Spiel.letzter.duplicate(true) if Spiel.letzter.has("stoffe") else Entwurf.neu()
+	raum_name = ""
+	start()
+
+
 func auftraege() -> void:
 	_hintergrund(ort_bild())
 	Aufstieg.auftraege(self)
@@ -251,7 +300,7 @@ func start() -> void:
 	var b := g.x - 80.0 if h else 480.0
 	var mitte := HORIZONTAL_ALIGNMENT_CENTER if h else HORIZONTAL_ALIGNMENT_LEFT
 	UI.schild(blatt, "ATELIER", Rect2(x + 4, 34 if h else 84, b, 40), 30, Color(UI.PAPIER, 0.85), UI.gesperrt(14), mitte)
-	UI.schild(blatt, "Zwirn", Rect2(x - 4, 58 if h else 112, b, 170), 168, UI.PAPIER, UI.kursiv, mitte)
+	UI.schild(blatt, Spiel.haus(), Rect2(x - 4, 58 if h else 112, b, 170), 168, UI.PAPIER, UI.kursiv, mitte)
 	var y := g.y * 0.725 if h else 306.0
 	var n: Dictionary = Auftraege.naechster(Spiel.stand)
 	if not n.is_empty():
@@ -262,11 +311,12 @@ func start() -> void:
 	else:
 		UI.knopf(blatt, "Alle Aufträge geschafft", Rect2(x, y, b, 80), "rot", 26, auftraege)
 	UI.knopf(blatt, "Frei entwerfen", Rect2(x, y + 92, b, 70), "hell", 24, func(): _beginne({}))
-	var hb := b / 2.0 - 6
-	UI.knopf(blatt, "Aufträge", Rect2(x, y + 174, hb, 60), "hell", 21, auftraege)
-	UI.knopf(blatt, "Werkstatt", Rect2(x + hb + 12, y + 174, hb, 60), "hell", 21, werkstatt)
-	UI.knopf(blatt, "Lookbook", Rect2(x, y + 246, hb, 60), "hell", 21, lookbook)
-	UI.knopf(blatt, "Alle Spiele", Rect2(x + hb + 12, y + 246, hb, 60), "hell", 21, func():
+	var hb := (b - 20.0) / 3.0
+	UI.knopf(blatt, "Aufträge", Rect2(x, y + 174, hb, 60), "hell", 20, auftraege)
+	UI.knopf(blatt, "Werkstatt", Rect2(x + hb + 10, y + 174, hb, 60), "hell", 20, werkstatt)
+	UI.knopf(blatt, "Lookbook", Rect2(x + (hb + 10) * 2.0, y + 174, hb, 60), "hell", 20, lookbook)
+	UI.knopf(blatt, "Atelier wechseln", Rect2(x, y + 246, b * 0.56, 60), "hell", 20, ateliers)
+	UI.knopf(blatt, "Alle Spiele", Rect2(x + b * 0.56 + 10, y + 246, b * 0.44 - 10, 60), "hell", 20, func():
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("location.href = '/'"))
 	if Spiel.stand["sterne"].size() > 0:
@@ -352,6 +402,7 @@ func brief() -> void:
 
 
 func _brief_auf(inhalt: String, knopf: String, weiter: Callable, lohn := 0) -> void:
+	inhalt = Spiel.eigen(inhalt)
 	Spiel.ton("siegel" if lohn == 0 else "papier")
 	for k in blatt.get_children():
 		k.queue_free()
@@ -1180,7 +1231,7 @@ func _male_naehen(c: Control, t: float, stoff: Color) -> void:
 	c.draw_rect(Rect2(x0 - 9, y - 158, 18, 44 + n), Color("aab0be"))   # Nadelstange
 	c.draw_line(Vector2(x0, y - 116 + n), Vector2(x0, y - 4 + n), Color("eef2fa"), 5.0, true)
 	c.draw_polyline(PackedVector2Array([Vector2(x0 - 38, y - 330), Vector2(x0 - 44, y - 190 + n * 0.5), Vector2(x0 - 16, y - 120 + n), Vector2(x0 - 1, y - 16 + n)]), Color("e8cb80"), 2.5, true)
-	UI.text(c, Vector2(g.x / 2.0, g.y - (g.y * 0.14)), "Romy näht die ganze Nacht ...", 46, UI.PAPIER, g.x - 60, UI.kursiv)
+	UI.text(c, Vector2(g.x / 2.0, g.y - (g.y * 0.14)), Spiel.eigen("{wer} näht die ganze Nacht ..."), 46, UI.PAPIER, g.x - 60, UI.kursiv)
 
 
 func enthuellung() -> void:
@@ -1243,7 +1294,7 @@ func titelseite() -> void:
 	von.text_changed.connect(func(w):
 		Spiel.name_fest = not w.strip_edges().is_empty()
 		if Spiel.name_fest:
-			Spiel.mein_name = w.strip_edges()
+			Spiel.nenne(w.strip_edges())
 		Spiel.speichere()
 		t.beschrifte(titel))
 	y += 70.0
@@ -1308,7 +1359,7 @@ func _abrechnen() -> void:
 		Spiel.speichere()
 		Spiel.ton("taler")
 		lookbook()
-		_melde_gross("Verkauft! Romy bekommt %d Taler." % l)
+		_melde_gross(Spiel.eigen("Verkauft! {wer} bekommt %d Taler.") % l)
 		return
 	var id: String = auftrag["id"]
 	var l: int = Auftraege.lohn(auftrag, sterne, st["sterne"].has(id))
@@ -1358,16 +1409,14 @@ func _sichere(t) -> void:
 #  LOOKBOOK
 # =================================================================
 
-const ORDNER := "user://lookbook"
-
 func _ins_lookbook(t) -> void:
-	DirAccess.make_dir_recursive_absolute(ORDNER)
+	DirAccess.make_dir_recursive_absolute(Spiel.lookbook_ordner())
 	var id := "%d" % int(Time.get_unix_time_from_system())
 	var b: Image = t.get_texture().get_image()
 	b.resize(450, 600, Image.INTERPOLATE_LANCZOS)
 	b.convert(Image.FORMAT_RGB8)
-	b.save_jpg("%s/%s.jpg" % [ORDNER, id], 0.9)
-	var f := FileAccess.open("%s/%s.json" % [ORDNER, id], FileAccess.WRITE)
+	b.save_jpg("%s/%s.jpg" % [Spiel.lookbook_ordner(), id], 0.9)
+	var f := FileAccess.open("%s/%s.json" % [Spiel.lookbook_ordner(), id], FileAccess.WRITE)
 	f.store_string(JSON.stringify({"entwurf": entwurf, "titel": titel}))
 
 
@@ -1380,8 +1429,8 @@ func lookbook() -> void:
 	UI.schild(blatt, "Lookbook", Rect2(0, 22, g.x, 76), 66, UI.TINTE, UI.kursiv)
 	UI.knopf(blatt, "Zurück", Rect2(20, 24, 140, 52), "linie", 18, start)
 	var da := []
-	if DirAccess.dir_exists_absolute(ORDNER):
-		for n in DirAccess.get_files_at(ORDNER):
+	if DirAccess.dir_exists_absolute(Spiel.lookbook_ordner()):
+		for n in DirAccess.get_files_at(Spiel.lookbook_ordner()):
 			if n.ends_with(".json"):
 				da.append(n.get_basename())
 	da.sort()
@@ -1401,7 +1450,7 @@ func lookbook() -> void:
 	var b := (g.x - 40.0 - (pro - 1) * 20.0) / pro
 	for i in da.size():
 		var id: String = da[i]
-		var bild := Image.load_from_file("%s/%s.jpg" % [ORDNER, id])
+		var bild := Image.load_from_file("%s/%s.jpg" % [Spiel.lookbook_ordner(), id])
 		if bild == null:
 			continue
 		var k := TextureButton.new()
@@ -1417,7 +1466,7 @@ func lookbook() -> void:
 
 
 func _oeffne(id: String) -> void:
-	var d = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [ORDNER, id]))
+	var d = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [Spiel.lookbook_ordner(), id]))
 	if not d is Dictionary:
 		return
 	entwurf = Entwurf.neu()

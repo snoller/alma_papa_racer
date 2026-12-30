@@ -124,14 +124,14 @@ static func laden(c: CanvasItem, g: Vector2, maschine: int) -> void:
 			Maler.scheibe(c, b + Vector2(e[0], e[1]) * s, e[2] * s, Color("5d8a50").lightened(0.06 * (e[2] % 4)))
 	# Schriftzug auf der Scheibe und Markise
 	if schild:
-		UI.text(c, f.position + Vector2(f.size.x / 2.0, f.size.y * 0.40), "Zwirn", int(96 * s), Color(1, 0.98, 0.92, 0.88), f.size.x, UI.kursiv)
+		UI.text(c, f.position + Vector2(f.size.x / 2.0, f.size.y * 0.40), Spiel.haus(), int(96 * s), Color(1, 0.98, 0.92, 0.88), f.size.x - 60 * s, UI.kursiv)
 	if schild:
 		UI.text(c, f.position + Vector2(f.size.x / 2.0, f.size.y * 0.40 + 34 * s), "MODE NACH MASS", int(19 * s), Color(1, 0.98, 0.92, 0.85), f.size.x, UI.gesperrt(6))
 	var n := 12
 	for k in n:
 		var x := f.position.x - 14 * s + k * (f.size.x + 28 * s) / n
 		var b := (f.size.x + 28 * s) / n
-		var fa := Color("a3121f") if k % 2 == 0 else Color("f7f2e9")
+		var fa := UI.ROT if k % 2 == 0 else Color("f7f2e9")
 		Raum.vier(c, Vector2(x, f.position.y - 8 * s), Vector2(x + b, f.position.y - 8 * s), Vector2(x + b, f.position.y + 52 * s), Vector2(x, f.position.y + 52 * s), fa.darkened(0.25), fa.darkened(0.25), fa, fa)
 		Maler.scheibe(c, Vector2(x + b / 2.0, f.position.y + 52 * s), b / 2.0, fa)
 	for k: float in [-1.0, 1.0]:
@@ -221,7 +221,7 @@ static func salon(c: CanvasItem, g: Vector2, maschine: int) -> void:
 		var x := m.x + d * (352.0 * s if not hoch else 332.0)
 		for i in 5:
 			var a := x + d * i * 15 * s
-			Raum.vier(c, Vector2(a, 44 * s if not hoch else m.y - 640), Vector2(a + d * 15 * s, 44 * s if not hoch else m.y - 640), Vector2(a + d * 19 * s, m.y - 8 * s), Vector2(a + d * 2 * s, m.y - 8 * s), Color("7a2438"), Color("b04a5c"), Color("7a2438"), Color("4a1220"))
+			Raum.vier(c, Vector2(a, 44 * s if not hoch else m.y - 640), Vector2(a + d * 15 * s, 44 * s if not hoch else m.y - 640), Vector2(a + d * 19 * s, m.y - 8 * s), Vector2(a + d * 2 * s, m.y - 8 * s), UI.ROT.lerp(Color("7a4a58"), 0.35), UI.ROT.lerp(Color("e0a0a8"), 0.38), UI.ROT.lerp(Color("7a4a58"), 0.35), UI.ROT.darkened(0.5))
 	# Kronleuchter
 	var l := Vector2(m.x, 104 * s) if not hoch else Vector2(m.x, m.y - 640)
 	c.draw_line(Vector2(l.x, 0), l, Color("a8843c"), 4 * s)
@@ -301,11 +301,13 @@ static func modehaus(c: CanvasItem, g: Vector2, maschine: int) -> void:
 	var l := Vector2(m.x, 190 * s) if not hoch else Vector2(m.x, m.y - 520)
 	if schild:
 		Maler.weich(c, l + Vector2(0, -30) * s, Vector2(330, 140) * s, Color(1, 0.45, 0.6, 0.42))
-		for d in [[14, Color(1, 0.4, 0.6, 0.12)], [7, Color(1, 0.5, 0.65, 0.25)]]:
-			c.draw_string_outline(UI.kursiv, l - Vector2(300 * s, 0), "Zwirn", HORIZONTAL_ALIGNMENT_CENTER, 600 * s, int(130 * s), int(d[0] * s), d[1])
-		UI.text(c, l, "Zwirn", int(130 * s), Color("fff0f2"), 600 * s, UI.kursiv)
+		var gross := UI.passend(UI.kursiv, Spiel.haus(), 590 * s, int(130 * s))
+		var neon := Color.from_hsv(UI.ROT.h, clampf(UI.ROT.s, 0.0, 0.7), 1.0)
+		for d in [[14, Color(neon, 0.14)], [7, Color(neon, 0.30)]]:
+			c.draw_string_outline(UI.kursiv, l - Vector2(300 * s, 0), Spiel.haus(), HORIZONTAL_ALIGNMENT_CENTER, 600 * s, gross, int(d[0] * s), d[1])
+		UI.text(c, l, Spiel.haus(), gross, Color("fff0f2"), 600 * s, UI.kursiv)
 	# Einrichtung
-	_tisch(c, m + Vector2(-460, 16) * s if not hoch else Vector2(110, m.y + 14), s, maschine, Color("2a2430"), Color("d8b05a"), Color("a3121f"))
+	_tisch(c, m + Vector2(-460, 16) * s if not hoch else Vector2(110, m.y + 14), s, maschine, Color("2a2430"), Color("d8b05a"), UI.ROT)
 	_ballen(c, m + Vector2(420, 6) * s if not hoch else Vector2(g.x - 122, m.y + 6), 262 * s, 410 * s, 4, s, Color("d8b05a"), Color("4a3a4c"))
 	_bueste(c, m + Vector2(366, 26) * s if not hoch else Vector2(g.x - 172, m.y + 30), s, Color("3a323e"), Color("d8b05a"))
 	for d: float in [-1.0, 1.0]:   # Strahler

@@ -5,7 +5,7 @@ const PAPIER := Color("f7f2e9")
 const TINTE := Color("1a1512")
 const GRAU := Color("8d8379")
 const LINIE := Color("cfc4b4")
-const ROT := Color("a3121f")
+static var ROT := Color("a3121f")   # die Farbe vom eigenen Atelier
 const GOLD := Color("b8903f")
 
 static var schrift: Font = preload("res://schrift/EBGaramond-Regular.ttf")
@@ -119,7 +119,7 @@ static func eingabe(eltern: Node, r: Rect2, wert: String, tipp: String, laenge: 
 	f.add_theme_color_override("font_placeholder_color", GRAU)
 	f.add_theme_color_override("caret_color", ROT)
 	for n in ["normal", "focus"]:
-		var k := flach(Color(1, 1, 1, 0.5), TINTE if n == "normal" else GOLD, 0)
+		var k := flach(Color("fffdf8"), TINTE if n == "normal" else GOLD, 0)
 		k.border_width_bottom = 2
 		f.add_theme_stylebox_override(n, k)
 	f.text_submitted.connect(func(_t): f.release_focus())
