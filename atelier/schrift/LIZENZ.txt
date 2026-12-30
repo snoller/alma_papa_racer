@@ -1,0 +1,5 @@
+EB Garamond
+Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+
+Diese Schrift steht unter der SIL Open Font License, Version 1.1.
+Den ganzen Text der Lizenz gibt es unter https://openfontlicense.org

@@ -14,6 +14,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 - **tisch/**: Kein Handy bei Tisch! Partyspiel für 1–10 Leute, jeder am eigenen Gerät.
 - **flitzer/**: Sternenflitzer. Seitwärts-Shooter wie früher am Automaten, 1–4 Leute zusammen.
 - **tier/**: Familien-Tier. Ein Tamagotchi für die ganze Familie, das auf dem Server weiterlebt.
+- **atelier/**: Atelier Zwirn. Mode entwerfen in der Dachkammer: Schnitt, Stoff, Verzierungen, Laufsteg und Titelbild.
 - **racer/**: Alma & Papa Racer. 3D-Autorennen auf drei Strecken, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
 
 ## Starten
@@ -181,6 +182,18 @@ Shooter im Stil der alten Automaten-Klassiker: Der Weltraumwal hat Bauchweh, dre
 - `ansicht.gd`: das eigene Schiff, Schüsse und Kugeln, rechnet jedes Gerät selbst. `partie.gd`: Treffer, Punkte, Leben (online auf dem Server).
 - `bilder.gd`: malt beim Start alle Figuren einmal auf ein großes Bild, das spart viel Rechenkraft.
 - Nach Level 3 geht es schwerer von vorne los. Server: Port 9087, `wss://…/netz/port9087` (richtet sich selbst ein).
+
+## Atelier Zwirn (atelier/)
+
+Romy Zwirn näht in einer Dachkammer und will nach oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)
+
+- Erster Auftrag: ein anonymer Brief mit vier Wünschen, dafür gibt es nur fünf Stoffreste. „Frei entwerfen“ hat alle Stoffe, Farben und Muster.
+  Das Spiel prüft nur, ob die Wünsche erfüllt sind. Ob etwas schön ist, entscheidet ihr.
+- `entwurf.gd`: alle Schnitte, Stoffe, Farben und Reste. Ein neuer Schnitt ist eine neue Zeile mit ein paar Zahlen.
+- `stoffe/figur.gdshaderinc`: die Formeln für Figur und Kleidung, `stoffe/stoff.gdshaderinc`: wie Samt, Seide, Tüll und Co. aussehen, `muster.gd`: die Muster.
+- `modell.gd`: zieht das Model an, jeder Schnitt verwandelt sich fließend in den nächsten. `verzierung.gd`: Sticken, Knöpfe, Perlen, Taschen.
+- `titelbild.gd`: Hintergründe und Schlagzeilen vom Magazin. `atelier.gd`: alle Seiten des Spiels.
+- Entwürfe und Lookbook liegen nur auf dem eigenen Gerät. Einen Spielserver braucht das Atelier nicht. Schrift: EB Garamond (freie Lizenz, siehe `atelier/schrift/LIZENZ.txt`).
 
 ## Familien-Tier (tier/)
 

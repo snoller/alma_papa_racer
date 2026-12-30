@@ -1,0 +1,1308 @@
+extends Control
+# ATELIER ZWIRN: Startseite, Geheimauftrag, Entwurfstisch, Enthüllung und Lookbook.
+# Der Entwurf selbst steht in entwurf.gd, das Model in modell.gd, die Verzierungen in verzierung.gd.
+
+const UI := preload("res://ui.gd")
+const Kino := preload("res://kino.gd")
+const Entwurf := preload("res://entwurf.gd")
+const Modell := preload("res://modell.gd")
+const Muster := preload("res://muster.gd")
+const Skizze := preload("res://skizze.gd")
+const Verzierung := preload("res://verzierung.gd")
+const Raum := preload("res://dachkammer.gd")
+const Maler := preload("res://maler.gd")
+const Titelbild := preload("res://titelbild.gd")
+
+const BRIEF := "Mademoiselle Zwirn,\n\nich weiß, was Sie mit einem alten Vorhang\nanstellen können. Nähen Sie mir ein Kleid\nfür eine einzige Nacht.\n\nEs soll bis zum Boden reichen.\nEs soll dunkel sein wie der Himmel\nüber den Dächern.\nUnd irgendwo soll es funkeln.\n\nVergessen Sie die Tasche nicht.\nIch muss etwas verstecken.\n\nFragen Sie nicht, wer ich bin."
+const ANTWORT := "Mademoiselle,\n\nniemand hat mich erkannt.\nAber alle haben geschaut.\n\nBehalten Sie den Rest vom Honorar\nund kaufen Sie eine bessere Lampe.\nSie werden sie brauchen."
+
+var seite := ""
+var g := Vector2(1280, 720)
+var uhr := 0.0
+var entwurf := {}
+var auftrag := false             # gerade am Geheimauftrag?
+
+var hinter: Control              # Dachkammer oder Bühne
+var raum: SubViewport
+var raum_name := ""
+var rahmen: SubViewportContainer
+var platz := Rect2()             # wo das Model auf dem Bildschirm steht
+var zu_langsam := false
+var _ruckelt := 0.0
+var fenster: SubViewport
+var kamera: Camera3D
+var modell: Node3D
+var blatt: Control
+var verzierung
+
+var seitlich := 0.0              # Model aus der Mitte rücken (Anteil der Bildbreite)
+var blick := {"y": 0.98, "hoch": 2.3}   # Kamera: worauf sie schaut und wie viel Höhe sie zeigt
+var blick_soll := {"y": 0.98, "hoch": 2.3}
+var dreh := 0.35
+var dreh_tempo := 0.0
+var dreh_ziel := 999.0           # unter 100: dorthin dreht sie sich von allein
+var dreht_selbst := 0.0          # Tempo, mit dem sich das Model von allein dreht
+var greift := false
+
+# Entwurfstisch
+var reiter := "schnitt"
+var stoff_teil := "alles"
+var karten := []                 # alles, was neu gemalt werden muss, wenn sich der Entwurf ändert
+var rolle_merken := {}
+var proben: SubViewport
+var proben_gitter := []
+var werkzeug := "stich"
+var garn := "bd9238"
+var stich_gross := 0.45
+var stich_dreh := 0.0
+var spiegeln := true
+var wahlbild: Image
+var _wartet := []
+var _malt := false
+var schau_uhr := 0.0
+var vorbilder := []
+var vorbild_nr := 0
+
+
+func _ready() -> void:
+	theme = Theme.new()
+	theme.default_font = UI.schrift
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hinter = Control.new()
+	hinter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hinter.draw.connect(func():
+		if raum != null:
+			hinter.draw_texture_rect(raum.get_texture(), Rect2(Vector2.ZERO, g), false))
+	var weich := Shader.new()   # leicht unscharf, wie auf einem Foto
+	weich.code = "shader_type canvas_item; void fragment(){ vec4 s = texture(TEXTURE, UV) * 0.2; for (int i = 0; i < 8; i++){ float w = float(i) * 0.785; s += texture(TEXTURE, UV + vec2(cos(w), sin(w)) * TEXTURE_PIXEL_SIZE * (i % 2 == 0 ? 1.1 : 2.2)) * 0.1; } COLOR = vec4(s.rgb, 1.0); }"
+	var weich_mat := ShaderMaterial.new()
+	weich_mat.shader = weich
+	hinter.material = weich_mat
+	add_child(hinter)
+	rahmen = SubViewportContainer.new()
+	rahmen.stretch = true
+	rahmen.gui_input.connect(_am_model)
+	add_child(rahmen)
+	fenster = SubViewport.new()
+	fenster.own_world_3d = true
+	fenster.transparent_bg = true
+	fenster.msaa_3d = Viewport.MSAA_4X
+	rahmen.add_child(fenster)
+	kamera = Camera3D.new()
+	kamera.fov = 20.0
+	kamera.near = 0.5
+	fenster.add_child(kamera)
+	modell = Modell.new()
+	fenster.add_child(modell)
+	_schatten(fenster)
+	verzierung = Verzierung.new()
+	add_child(verzierung)
+	blatt = Control.new()
+	blatt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(blatt)
+	entwurf = Spiel.letzter.duplicate(true) if Spiel.letzter.has("stoffe") else Entwurf.neu()
+	vorbilder = _vorbilder()
+	get_viewport().size_changed.connect(_umbauen)
+	_umbauen()
+	Spiel.musik("musik_atelier")
+	start()
+
+
+func hoch() -> bool:
+	return g.y > g.x
+
+
+func _umbauen() -> void:
+	g = get_viewport_rect().size
+	for c in [hinter, blatt]:
+		c.size = g
+	_hintergrund(raum_name if not raum_name.is_empty() else "male", true)
+	if not seite.is_empty():
+		call(seite)
+
+
+# Ein weicher Schatten unter den Füßen
+static func _schatten(eltern: Node) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.7, 1.7)
+	m.mesh = q
+	m.rotation.x = -PI / 2.0
+	m.position.y = 0.002
+	var s := Shader.new()
+	s.code = "shader_type spatial; render_mode unshaded, depth_draw_never; uniform float stark = 0.62; void fragment(){ float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.02, 0.012, 0.016); ALPHA = stark * pow(clamp(1.0 - d, 0.0, 1.0), 1.6); }"
+	var mat := ShaderMaterial.new()
+	mat.shader = s
+	mat.render_priority = -10
+	m.material_override = mat
+	eltern.add_child(m)
+	return m
+
+
+# Den Hintergrund nur einmal malen, danach ist er ein fertiges Bild
+func _hintergrund(welcher: String, neu := false) -> void:
+	if welcher == raum_name and not neu:
+		return
+	raum_name = welcher
+	var alt := raum
+	var gross := g
+	raum = Kino.leinwand(self, g, 1.0, _male_raum.bind(welcher, gross))
+	for i in 3:
+		await get_tree().process_frame
+	if alt != null and is_instance_valid(alt):
+		alt.queue_free()
+	hinter.queue_redraw()
+
+
+func _male_raum(c: CanvasItem, welcher: String, gross: Vector2) -> void:
+	if welcher == "male":
+		Raum.male(c, gross)
+	else:
+		Raum.buehne(c, gross)
+
+
+func _seite(name: String, wo: Rect2) -> void:
+	seite = name
+	karten.clear()
+	for k in blatt.get_children():
+		k.queue_free()
+	platz = wo
+	_schaerfe()
+	rahmen.visible = true
+	seitlich = 0.0
+	modell.licht({"licht_stark": 1.0, "kante_stark": 1.0})
+
+
+# Das Model auf guten Bildschirmen schärfer malen. Kommt das Gerät nicht mit, wieder gröber
+func _schaerfe() -> void:
+	var fein := clampf(get_window().size.x / g.x, 1.0, 1.6) if not zu_langsam else 1.0
+	rahmen.position = platz.position
+	rahmen.scale = Vector2.ONE / fein
+	rahmen.size = platz.size * fein
+	fenster.msaa_3d = Viewport.MSAA_2X if zu_langsam or fein > 1.3 else Viewport.MSAA_4X
+
+
+func zeige() -> void:   # den Entwurf anziehen
+	modell.bilder = verzierung.bilder(entwurf)
+	verzierung.male_neu(entwurf)
+	modell.zeige(entwurf)
+
+
+# =================================================================
+#  STARTSEITE
+# =================================================================
+
+func start() -> void:
+	auftrag = false
+	_hintergrund("male")
+	var h := hoch()
+	_seite("start", Rect2(0, g.y * 0.17, g.x, g.y * 0.55) if h else Rect2(Vector2.ZERO, g))
+	seitlich = 0.0 if h else -0.22
+	blick_soll = {"y": 0.95, "hoch": 2.18}
+	dreht_selbst = 0.35
+	schau_uhr = 0.0
+	_vorbild()
+	if h:
+		UI.bild(blatt, Rect2(0, g.y * 0.66, g.x, g.y * 0.34), func(c): _verlauf(c, Rect2(Vector2.ZERO, c.size), Color(0.05, 0.03, 0.04, 0), Color(0.05, 0.03, 0.04, 0.92)))
+	else:
+		UI.bild(blatt, Rect2(0, 0, g.x * 0.55, g.y), func(c): _verlauf(c, Rect2(Vector2.ZERO, c.size), Color(0.05, 0.03, 0.04, 0.80), Color(0.05, 0.03, 0.04, 0), true))
+	var x := 40.0 if h else 70.0
+	var b := g.x - 80.0 if h else 480.0
+	var mitte := HORIZONTAL_ALIGNMENT_CENTER if h else HORIZONTAL_ALIGNMENT_LEFT
+	UI.schild(blatt, "ATELIER", Rect2(x + 4, 34 if h else 84, b, 40), 30, Color(UI.PAPIER, 0.85), UI.gesperrt(14), mitte)
+	UI.schild(blatt, "Zwirn", Rect2(x - 4, 58 if h else 112, b, 170), 168, UI.PAPIER, UI.kursiv, mitte)
+	var y := g.y * 0.735 if h else 316.0
+	var neu := Spiel.auftrag == 0
+	UI.knopf(blatt, "Der Geheimauftrag" if neu else "Geheimauftrag, noch einmal", Rect2(x, y, b, 82), "rot", 27, brief)
+	UI.knopf(blatt, "Frei entwerfen", Rect2(x, y + 96, b, 74), "hell", 25, func(): _beginne(false))
+	UI.knopf(blatt, "Lookbook", Rect2(x, y + 184, b / 2.0 - 6, 62), "hell", 21, lookbook)
+	UI.knopf(blatt, "Alle Spiele", Rect2(x + b / 2.0 + 6, y + 184, b / 2.0 - 6, 62), "hell", 21, func():
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("location.href = '/'"))
+	_ton_knopf(Vector2(g.x - 150, 20))
+
+
+func _ton_knopf(o: Vector2) -> void:
+	var k := UI.knopf(blatt, "", Rect2(o, Vector2(134, 46)), "hell", 17, func():
+		var an := not Spiel.toene_an
+		Spiel.setze_toene(an)
+		Spiel.setze_musik(an))
+	var zeig := func(): k.text = "TON AN" if Spiel.toene_an else "TON AUS"
+	k.pressed.connect(zeig)
+	zeig.call()
+
+
+static func _verlauf(c: Control, r: Rect2, a: Color, b: Color, quer := false) -> void:
+	c.draw_polygon(PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]), PackedColorArray([a, b, b, a] if quer else [a, a, b, b]))
+
+
+# Auf der Startseite verwandelt sich ein Kleid ins nächste
+func _vorbild() -> void:
+	modell.bilder = {}
+	modell.zeige(vorbilder[vorbild_nr % vorbilder.size()])
+	vorbild_nr += 1
+
+
+func _vorbilder() -> Array:
+	var liste := []
+	var st := func(nr: int, farbe: String, muster := "", f2 := "17131a", f3 := "a3121f", gross := 0.45) -> Dictionary:
+		var s: Dictionary = Entwurf.neuer_stoff(nr, farbe)
+		s.merge({"muster": muster, "farbe2": f2, "farbe3": f3, "gross": gross}, true)
+		return s
+	for v in [
+		[{"ober": "carmen", "aermel": "lang", "unten": "meer", "laenge": 1.0, "schleppe": 0.7, "weite": 0.5, "falten": 0.5}, {"haut": 1, "haar": 0, "haarfarbe": 2}, {"alle": st.call(1, "10382f")}],
+		[{"ober": "herz", "unten": "ball", "laenge": 1.0, "ueber": "wolke", "weite": 0.35, "guertel": "band"}, {"haut": 4, "haar": 3, "haarfarbe": 1}, {"alle": st.call(5, "b9737a"), "unten": st.call(2, "e4bfb4"), "ueber": st.call(4, "f0d4cc"), "guertel": st.call(2, "4d0c1c")}],
+		[{"ober": "rund", "aermel": "kurz", "unten": "teller", "laenge": 0.36, "guertel": "band"}, {"haut": 0, "haar": 1, "haarfarbe": 0}, {"alle": st.call(0, "f4efe6", "hahnentritt"), "guertel": st.call(6, "a3121f")}],
+		[{"ober": "boot", "aermel": "lang", "unten": "fluss", "laenge": 1.0, "falten": 0.35}, {"haut": 1, "haar": 0, "haarfarbe": 5}, {"alle": st.call(8, "fffaf2"), "ueber": st.call(4, "ffffff")}],
+		[{"ober": "neck", "unten": "marlene", "laenge": 1.0, "guertel": "breit"}, {"haut": 5, "haar": 4, "haarfarbe": 0}, {"alle": st.call(2, "f3ebdc"), "guertel": st.call(6, "17131a")}],
+		[{"ober": "v", "tief": 0.6, "aermel": "ballon", "unten": "stufen", "laenge": 0.75, "locker": 0.7}, {"haut": 2, "haar": 2, "haarfarbe": 2}, {"alle": st.call(2, "f2e6d8", "blumen", "b8324a", "3f6a4a", 0.6)}]]:
+		var e: Dictionary = Entwurf.neu()
+		e.merge(v[0], true)
+		e["model"].merge(v[1], true)
+		for t in e["stoffe"]:
+			if v[2].has(t):
+				e["stoffe"][t] = v[2][t]
+			elif t != "ueber" and t != "guertel":
+				e["stoffe"][t] = v[2]["alle"].duplicate()
+		liste.append(e)
+	return liste
+
+
+# =================================================================
+#  DER GEHEIMAUFTRAG
+# =================================================================
+
+func brief() -> void:
+	_seite("brief", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.72)))
+	var b := minf(g.x - 60.0, 620.0)
+	var u := Vector2(b, b * 0.62)
+	var o := (g - u) / 2.0
+	UI.schild(blatt, "Kurz nach Mitternacht raschelt es an der Tür.", Rect2(20, o.y - 110, g.x - 40, 60), 38, UI.PAPIER, UI.kursiv)
+	var k := Button.new()   # schwarzer Umschlag mit rotem Siegel
+	k.flat = true
+	k.position = o
+	k.size = u
+	k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var bild := UI.bild(k, Rect2(Vector2.ZERO, u), func(c):
+		c.draw_rect(Rect2(Vector2(8, 14), u), Color(0, 0, 0, 0.5))
+		_verlauf(c, Rect2(Vector2.ZERO, u), Color("26222a"), Color("121015"))
+		c.draw_polyline(PackedVector2Array([Vector2(0, u.y), Vector2(u.x * 0.42, u.y * 0.46), Vector2(u.x * 0.58, u.y * 0.46), u]), Color(1, 1, 1, 0.10), 2.0, true)
+		c.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(u.x, 0), Vector2(u.x * 0.54, u.y * 0.58), Vector2(u.x * 0.46, u.y * 0.58)]), Color("302b36"))
+		c.draw_polyline(PackedVector2Array([Vector2.ZERO, Vector2(u.x * 0.46, u.y * 0.58), Vector2(u.x * 0.54, u.y * 0.58), Vector2(u.x, 0)]), Color(0, 0, 0, 0.6), 3.0, true)
+		var m := Vector2(u.x / 2.0, u.y * 0.55)
+		var r := u.x * 0.085
+		var siegel := PackedVector2Array()
+		for i in 28:
+			siegel.append(m + Vector2.from_angle(i * TAU / 28.0) * r * (1.0 + 0.07 * sin(i * 2.7)))
+		c.draw_colored_polygon(siegel, Color("8a0f1a"))
+		c.draw_circle(m, r * 0.74, Color("a81624"))
+		c.draw_arc(m, r * 0.74, PI * 0.9, PI * 1.7, 20, Color(1, 0.7, 0.7, 0.5), 3.0, true)
+		UI.text(c, m + Vector2(0, r * 0.36), "X", int(r * 1.0), Color("5a0810"), r * 2.0, UI.kursiv))
+	bild.name = "Umschlag"
+	k.pressed.connect(_brief_auf.bind(BRIEF, "Auftrag annehmen", func(): _beginne(true)))
+	blatt.add_child(k)
+	UI.schild(blatt, "Antippen, um das Siegel zu brechen", Rect2(20, o.y + u.y + 46, g.x - 40, 40), 26, Color(UI.PAPIER, 0.75))
+	UI.knopf(blatt, "Zurück", Rect2(24, 24, 150, 52), "hell", 19, start)
+	Spiel.ton("papier")
+
+
+func _brief_auf(inhalt: String, knopf: String, weiter: Callable) -> void:
+	Spiel.ton("siegel")
+	for k in blatt.get_children():
+		k.queue_free()
+	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.72)))
+	var b := minf(g.x - 48.0, 620.0)
+	var zeilen := inhalt.split("\n")
+	var gross := mini(30, int((g.y - 260.0) / zeilen.size() / 1.30))
+	var zh := gross * 1.30
+	var hoehe := zeilen.size() * zh + 120.0
+	var o := Vector2((g.x - b) / 2.0, maxf((g.y - hoehe - 100.0) / 2.0, 10.0))
+	UI.bild(blatt, Rect2(o, Vector2(b, hoehe)), func(c):
+		c.draw_rect(Rect2(Vector2(10, 14), c.size), Color(0, 0, 0, 0.45))
+		_verlauf(c, Rect2(Vector2.ZERO, c.size), Color("fbf6ea"), Color("efe5d0"))
+		for i in zeilen.size():
+			UI.text(c, Vector2(54, 64 + i * zh), zeilen[i], gross, UI.TINTE, 0.0, UI.kursiv)
+		UI.text(c, Vector2(b - 110, hoehe - 30), "X", 60, UI.ROT, 0.0, UI.kursiv))
+	UI.knopf(blatt, knopf, Rect2(g.x / 2.0 - 210, minf(o.y + hoehe + 24, g.y - 84), 420, 72), "rot", 24, weiter)
+
+
+# Was sich die geheimnisvolle Person wünscht, und ob es schon stimmt
+func wuensche() -> Array:
+	var funkelt: bool = 5 in Entwurf.benutzt(entwurf) or entwurf["details"].any(func(d): return d["art"] in ["strass", "perle"])
+	return [["Bodenlang", entwurf["laenge"] > 0.9, "Bodenlang wird es unter „Schnitt“ mit dem Regler Länge."],
+		["Dunkel wie die Nacht", Entwurf.helligkeit(entwurf) < 0.24, "Dunkler wird es unter „Stoff“, zum Beispiel mit Samt."],
+		["Etwas, das funkelt", funkelt, "Zum Funkeln nimm Zirkus-Glitzer, Perlen oder Strass."],
+		["Eine Tasche", entwurf["details"].any(func(d): return d["art"] == "tasche"), "Die Tasche findest du unter „Verzieren“."]]
+
+
+func _beginne(geheim: bool) -> void:
+	auftrag = geheim
+	if geheim and Spiel.geheim.has("stoffe"):
+		entwurf = Spiel.geheim.duplicate(true)
+	elif geheim:
+		entwurf = Entwurf.neu()
+		for t in entwurf["stoffe"]:
+			entwurf["stoffe"][t] = Entwurf.neuer_stoff(2, Entwurf.RESTE[1]["farbe"])
+		entwurf["stoffe"]["ueber"] = Entwurf.neuer_stoff(4, Entwurf.RESTE[3]["farbe"])
+	elif Spiel.letzter.has("stoffe"):
+		entwurf = Spiel.letzter.duplicate(true)
+	else:
+		entwurf = Entwurf.neu()
+		for t in ["ober", "unten", "aermel"]:
+			entwurf["stoffe"][t] = Entwurf.neuer_stoff(2, "a3121f")
+	reiter = "schnitt"
+	stoff_teil = "alles"
+	rolle_merken.clear()
+	_hinweis.call_deferred("Mit dem Finger kannst du sie drehen.")
+	dreh_ziel = 0.35
+	dreh_tempo = 0.0
+	tisch()
+
+
+# =================================================================
+#  DER ENTWURFSTISCH
+# =================================================================
+
+const REITER := {"schnitt": "Schnitt", "stoff": "Stoff", "extras": "Extras", "zier": "Verzieren", "model": "Model"}
+
+func tisch() -> void:
+	_hintergrund("male")
+	var h := hoch()
+	var hoehe := clampf(g.y * 0.43, 520.0, 700.0)
+	var feld := Rect2(0, g.y - hoehe, g.x, hoehe) if h else Rect2(g.x - 560, 0, 560, g.y)
+	_seite("tisch", Rect2(0, 70, g.x, g.y - hoehe - 60) if h else Rect2(0, 0, g.x - 560, g.y))
+	dreht_selbst = 0.0
+	seitlich = -0.09 if h else 0.0
+	zeige()
+	_schau_hin()
+	# Kopfzeile
+	UI.knopf(blatt, "Zurück", Rect2(16, 16, 140, 52), "hell", 18, func():
+		_merke()
+		start())
+	UI.knopf(blatt, "Fertig", Rect2((g.x if h else g.x - 560) - 176, 16, 160, 52), "rot", 21, fertig)
+	if auftrag:
+		karten.append(UI.bild(blatt, Rect2(20, 84, 300, 150), func(c):
+			var w := wuensche()
+			c.draw_rect(Rect2(Vector2(-8, -10), Vector2(270, 152)), Color(0.05, 0.03, 0.05, 0.62))
+			for i in w.size():
+				var y := 24.0 + i * 33.0
+				c.draw_circle(Vector2(11, y - 8), 10, Color(0, 0, 0, 0.35))
+				c.draw_arc(Vector2(11, y - 8), 10, 0, TAU, 20, UI.PAPIER, 1.6, true)
+				if w[i][1]:
+					c.draw_polyline(PackedVector2Array([Vector2(5, y - 8), Vector2(10, y - 3), Vector2(19, y - 16)]), UI.GOLD, 3.5, true)
+				UI.text(c, Vector2(31, y + 1), w[i][0], 24, Color(0, 0, 0, 0.6), 0.0, UI.kursiv)
+				UI.text(c, Vector2(30, y), w[i][0], 24, UI.PAPIER if not w[i][1] else Color("f0d28a"), 0.0, UI.kursiv)))
+	# Das Papier mit den Reitern
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel", UI.flach(UI.PAPIER))
+	p.position = feld.position
+	p.size = feld.size
+	blatt.add_child(p)
+	var fr := UI.gesperrt(2)
+	var breiten := {}
+	var summe := 0.0
+	for r in REITER:
+		breiten[r] = fr.get_string_size(REITER[r].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		summe += breiten[r]
+	var luft := (feld.size.x - summe) / REITER.size()
+	var x0 := 0.0
+	for r in REITER:
+		var k := Button.new()
+		k.flat = true
+		var bt: float = breiten[r] + luft
+		k.position = Vector2(x0, 0)
+		k.size = Vector2(bt, 64)
+		k.text = REITER[r].to_upper()
+		k.add_theme_font_override("font", UI.gesperrt(2))
+		k.add_theme_font_size_override("font_size", 19)
+		var an: bool = r == reiter
+		for n in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			k.add_theme_color_override(n, UI.TINTE if an else UI.GRAU)
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		k.pressed.connect(func():
+			Spiel.ton("klick")
+			reiter = r
+			_merke()
+			if r == "model":
+				dreh_ziel = 0.3
+			tisch())
+		p.add_child(k)
+		if an:
+			UI.bild(p, Rect2(x0, 58, bt, 4), func(c): c.draw_rect(Rect2(luft / 2.0, 0, bt - luft, 3), UI.ROT))
+		x0 += bt
+	UI.bild(p, Rect2(0, 63, feld.size.x, 2), func(c): c.draw_rect(Rect2(0, 0, c.size.x, 1.5), UI.LINIE))
+	var rolle := ScrollContainer.new()
+	rolle.position = Vector2(0, 66)
+	rolle.size = feld.size - Vector2(0, 66)
+	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(rolle)
+	var inhalt := Control.new()
+	inhalt.mouse_filter = Control.MOUSE_FILTER_PASS
+	rolle.add_child(inhalt)
+	var y: float = call("_reiter_" + reiter, inhalt, feld.size.x)
+	inhalt.custom_minimum_size = Vector2(feld.size.x - 2, y + 24)
+	var name := reiter
+	rolle.set_deferred("scroll_vertical", rolle_merken.get(name, 0))
+	rolle.get_v_scroll_bar().value_changed.connect(func(w): rolle_merken[name] = int(w))
+
+
+func _schau_hin() -> void:
+	match reiter:
+		"model":
+			blick_soll = {"y": 1.60, "hoch": 0.78}
+		"zier":
+			blick_soll = {"y": 1.02, "hoch": 1.86}
+		_:
+			blick_soll = {"y": 0.94, "hoch": 2.12}
+
+
+func _merke() -> void:
+	if auftrag:
+		Spiel.geheim = entwurf.duplicate(true)
+	else:
+		Spiel.letzter = entwurf.duplicate(true)
+	Spiel.speichere()
+
+
+func geaendert() -> void:
+	zeige()
+	_probe_neu()
+	for k in karten:
+		if is_instance_valid(k):
+			k.queue_redraw()
+
+
+func _ueberschrift(p: Control, y: float, text: String) -> float:
+	UI.schild(p, text, Rect2(26, y + 12, p.size.x if p.size.x > 100 else 500, 38), 27, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+	return y + 54.0
+
+
+# Eine Reihe Karten zum seitlich Wischen. eintraege: [[Name, Beschriftung]], malen(c, name, groesse), an(name) -> bool
+func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array, malen: Callable, an: Callable, waehle: Callable) -> float:
+	var s := ScrollContainer.new()
+	s.position = Vector2(0, y)
+	s.size = Vector2(breit, karte.y + 12)
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	s.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_child(s)
+	var z := HBoxContainer.new()
+	z.add_theme_constant_override("separation", 10)
+	z.mouse_filter = Control.MOUSE_FILTER_PASS
+	s.add_child(z)
+	var luft := Control.new()
+	luft.custom_minimum_size = Vector2(14, 1)
+	z.add_child(luft)
+	for e in eintraege:
+		var k := Button.new()
+		k.custom_minimum_size = karte
+		k.flat = true
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var name = e[0]
+		var text: String = e[1]
+		var c := UI.bild(k, Rect2(Vector2.ZERO, karte), func(c):
+			var aktiv: bool = an.call(name)
+			c.draw_rect(Rect2(Vector2.ZERO, karte), Color("fffdf8") if aktiv else Color(1, 1, 1, 0.35))
+			c.draw_rect(Rect2(Vector2.ZERO, karte).grow(-1), UI.TINTE if aktiv else UI.LINIE, false, 3.0 if aktiv else 1.5)
+			malen.call(c, name, karte)
+			if not text.is_empty():
+				UI.text(c, Vector2(karte.x / 2.0, karte.y - 11), text, 19, UI.TINTE if aktiv else UI.GRAU, karte.x - 8))
+		karten.append(c)
+		k.pressed.connect(func():
+			Spiel.ton("stoff")
+			waehle.call(name)
+			geaendert())
+		z.add_child(k)
+	var merk := "%s%d" % [reiter, int(y)]
+	s.set_deferred("scroll_horizontal", rolle_merken.get(merk, 0))
+	s.get_h_scroll_bar().value_changed.connect(func(w): rolle_merken[merk] = int(w))
+	return y + karte.y + 16.0
+
+
+func _schieber(p: Control, y: float, breit: float, text: String, was: String, links := "", rechts := "") -> float:
+	UI.schild(p, text, Rect2(26, y, 170, 50), 24, UI.TINTE, null, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.regler(p, Rect2(200, y + 3, breit - 250, 44), entwurf[was], func(w):
+		entwurf[was] = w
+		geaendert())
+	if not links.is_empty():
+		UI.schild(p, links, Rect2(200, y + 43, 120, 22), 18, UI.GRAU, null, HORIZONTAL_ALIGNMENT_LEFT)
+		UI.schild(p, rechts, Rect2(breit - 170, y + 43, 120, 22), 18, UI.GRAU, null, HORIZONTAL_ALIGNMENT_RIGHT)
+	return y + 72.0
+
+
+func _namen(katalog: Dictionary) -> Array:
+	return katalog.keys().map(func(k): return [k, katalog[k]["name"]])
+
+
+func _tuch(teil: String) -> Color:   # helle Fassung der Stofffarbe für die Zeichnungen
+	return Color(entwurf["stoffe"][teil]["farbe"]).lerp(Color("fffdf8"), 0.35)
+
+
+func _reiter_schnitt(p: Control, b: float) -> float:
+	var y := _ueberschrift(p, 0, "Oberteil")
+	y = _reihe(p, y, b, Vector2(124, 142), _namen(Entwurf.OBER), func(c, n, k): Skizze.ober(c, Vector2(k.x / 2.0, 104), 1.2, n, UI.TINTE, _tuch("ober")),
+		func(n): return entwurf["ober"] == n, func(n): entwurf["ober"] = n)
+	y = _schieber(p, y, b, "Ausschnitt", "tief", "hoch", "tief")
+	y = _schieber(p, y, b, "Rücken", "ruecken", "zu", "frei")
+	y = _schieber(p, y, b, "Passform", "locker", "eng", "locker")
+	y = _ueberschrift(p, y, "Ärmel")
+	y = _reihe(p, y, b, Vector2(104, 142), _namen(Entwurf.AERMEL), func(c, n, k): Skizze.aermel(c, Vector2(k.x / 2.0 - 6, 22), 1.35, n, UI.TINTE, _tuch("aermel")),
+		func(n): return entwurf["aermel"] == n, func(n): entwurf["aermel"] = n)
+	y = _ueberschrift(p, y, "Rock oder Hose")
+	y = _reihe(p, y, b, Vector2(136, 186), _namen(Entwurf.UNTEN), func(c, n, k): Skizze.unten(c, Vector2(k.x / 2.0, 18), minf(1.12, 56.0 / (16.0 + float(Entwurf.UNTEN[n].get("weite", 0.12)) * 100.0)), n, UI.TINTE, _tuch("unten")),
+		func(n): return entwurf["unten"] == n, func(n):
+			entwurf["unten"] = n
+			entwurf["laenge"] = Entwurf.UNTEN[n]["lang"]
+			tisch.call_deferred())
+	y = _schieber(p, y, b, "Länge", "laenge", "mini", "bodenlang")
+	y = _schieber(p, y, b, "Weite", "weite", "schmal", "üppig")
+	if not Entwurf.ist_hose(entwurf):
+		y = _schieber(p, y, b, "Falten", "falten", "glatt", "viele")
+		y = _schieber(p, y, b, "Schlitz", "schlitz", "ohne", "hoch")
+		y = _schieber(p, y, b, "Schleppe", "schleppe", "ohne", "lang")
+	return y
+
+
+# ---------- Stoff ----------
+
+const TEILE := {"alles": "Alles", "ober": "Oberteil", "unten": "Rock", "aermel": "Ärmel", "ueber": "Überwurf", "guertel": "Gürtel"}
+
+func _gemeint() -> Array:   # welche Teile bekommen den Stoff?
+	return ["ober", "unten", "aermel"] if stoff_teil == "alles" else [stoff_teil]
+
+
+func _stoff() -> Dictionary:
+	return entwurf["stoffe"][_gemeint()[0]]
+
+
+func _setze_stoff(werte: Dictionary) -> void:
+	for t in _gemeint():
+		entwurf["stoffe"][t].merge(werte, true)
+
+
+func _reiter_stoff(p: Control, b: float) -> float:
+	var da := ["alles", "ober", "unten"]
+	if entwurf["aermel"] != "ohne":
+		da.append("aermel")
+	if entwurf["ueber"] != "ohne":
+		da.append("ueber")
+	if entwurf["guertel"] != "ohne":
+		da.append("guertel")
+	if not stoff_teil in da:
+		stoff_teil = "alles"
+	var y := 14.0
+	y = _reihe(p, y, b, Vector2(112, 46), da.map(func(t): return [t, ""]), func(c, n, k):
+			var t: String = TEILE[n] if n != "unten" or not Entwurf.ist_hose(entwurf) else "Hose"
+			UI.text(c, Vector2(k.x / 2.0, 31), t, 22, UI.TINTE, k.x - 8),
+		func(n): return stoff_teil == n, func(n):
+			stoff_teil = n
+			tisch.call_deferred())
+	_baue_proben()
+	var tex := proben.get_texture()
+	if auftrag:
+		y = _ueberschrift(p, y, "Was die Dachkammer hergibt")
+		y = _reihe(p, y, b, Vector2(168, 190), range(5).map(func(i): return [i, Entwurf.RESTE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(7, 7, k.x - 14, 146), Rect2((n % 3) * 240 + 46, int(n / 3.0) * 240 + 46, 156, 148)),
+			func(n): return _stoff()["stoff"] == Entwurf.RESTE[n]["stoff"], func(n): _setze_stoff({"stoff": Entwurf.RESTE[n]["stoff"], "farbe": Entwurf.RESTE[n]["farbe"], "muster": ""}))
+		UI.schild(p, "Mehr hat Romy heute nicht. Aus Resten wird Mode!", Rect2(26, y + 6, b - 52, 40), 23, UI.GRAU, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+		return y + 50.0
+	y = _ueberschrift(p, y, "Stoff")
+	y = _reihe(p, y, b, Vector2(140, 164), range(9).map(func(i): return [i, Entwurf.STOFFE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(6, 6, k.x - 12, 128), Rect2((n % 3) * 240 + 46, int(n / 3.0) * 240 + 46, 150, 150)),
+		func(n): return _stoff()["stoff"] == n, func(n): _setze_stoff({"stoff": n}))
+	y = _farbwahl(p, y, b, "Farbe", func(): return _stoff()["farbe"], func(f): _setze_stoff({"farbe": f}))
+	y = _ueberschrift(p, y, "Muster")
+	var namen := [["", "Uni"]]
+	for m in Muster.NAMEN:
+		if m != "spitze":
+			namen.append([m, Muster.NAMEN[m]])
+	y = _reihe(p, y, b, Vector2(116, 134), namen, func(c, n, k):
+			if n == "":
+				c.draw_rect(Rect2(7, 7, k.x - 14, 96), Color(_stoff()["farbe"])),
+		func(n): return _stoff()["muster"] == n, func(n):
+			_setze_stoff({"muster": n})
+			tisch.call_deferred())
+	_musterproben(p)
+	if not _stoff()["muster"].is_empty() or _stoff()["stoff"] in [7, 8]:
+		UI.schild(p, "Größe", Rect2(26, y, 170, 50), 24, UI.TINTE, null, HORIZONTAL_ALIGNMENT_LEFT)
+		UI.regler(p, Rect2(200, y + 3, b - 250, 44), _stoff()["gross"], func(w):
+			_setze_stoff({"gross": w})
+			geaendert())
+		y += 60.0
+		y = _farbwahl(p, y, b, "Zweite Farbe", func(): return _stoff()["farbe2"], func(f): _setze_stoff({"farbe2": f}))
+		y = _farbwahl(p, y, b, "Dritte Farbe", func(): return _stoff()["farbe3"], func(f): _setze_stoff({"farbe3": f}))
+	return y
+
+
+# Die Muster-Karten bekommen ein kleines Bild, das die gewählten Farben zeigt
+func _musterproben(p: Control) -> void:
+	for k in p.find_children("*", "HBoxContainer", true, false):
+		if k.get_child_count() > 10 and k.get_child(1).custom_minimum_size == Vector2(116, 134):
+			var i := 0
+			for m in Muster.NAMEN:
+				if m == "spitze":
+					continue
+				i += 1
+				var t := TextureRect.new()
+				t.texture = Muster.bild(m)
+				t.position = Vector2(7, 7)
+				t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				t.size = Vector2(102, 96)
+				t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var mat := ShaderMaterial.new()
+				mat.shader = preload("res://stoffe/musterprobe.gdshader")
+				t.material = mat
+				var farben := func():
+					for f in [["f1", "farbe"], ["f2", "farbe2"], ["f3", "farbe3"]]:
+						mat.set_shader_parameter(f[0], Color(_stoff()[f[1]]))
+				farben.call()
+				t.draw.connect(farben)
+				karten.append(t)
+				k.get_child(1 + i).add_child(t)
+				t.set_deferred("size", Vector2(102, 96))
+
+
+func _farbwahl(p: Control, y: float, b: float, titel: String, jetzt: Callable, setze: Callable) -> float:
+	y = _ueberschrift(p, y, titel)
+	var pro := 12 if b > 640 else 8
+	var gr := (b - 52.0) / pro
+	for i in Entwurf.FARBEN.size():
+		var f: Array = Entwurf.FARBEN[i]
+		var k := Button.new()
+		k.flat = true
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		k.position = Vector2(26 + (i % pro) * gr, y + int(i / float(pro)) * (gr + 2))
+		k.size = Vector2(gr, gr)
+		k.tooltip_text = f[0]
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		karten.append(UI.bild(k, Rect2(0, 0, gr, gr), func(c):
+			var an: bool = jetzt.call() == f[1]
+			var m := Vector2(gr, gr) / 2.0
+			c.draw_circle(m, gr * 0.41, Color(f[1]))
+			c.draw_arc(m, gr * 0.41, 0, TAU, 40, Color(0, 0, 0, 0.18), 1.2, true)
+			if an:
+				c.draw_arc(m, gr * 0.48, 0, TAU, 40, UI.TINTE, 2.6, true)))
+		k.pressed.connect(func():
+			Spiel.ton("klick")
+			setze.call(f[1])
+			geaendert())
+		p.add_child(k)
+	return y + ceilf(Entwurf.FARBEN.size() / float(pro)) * (gr + 2) + 4.0
+
+
+# Echte, in Falten gelegte Stoffstücke für die Karten
+func _baue_proben() -> void:
+	if proben == null:
+		proben = SubViewport.new()
+		proben.size = Vector2i(720, 720)
+		proben.own_world_3d = true
+		proben.msaa_3d = Viewport.MSAA_4X
+		add_child(proben)
+		var u := Environment.new()
+		u.background_mode = Environment.BG_COLOR
+		u.background_color = Color("d8cebe")
+		var we := WorldEnvironment.new()
+		we.environment = u
+		proben.add_child(we)
+		var k := Camera3D.new()
+		k.projection = Camera3D.PROJECTION_ORTHOGONAL
+		k.size = 1.5
+		k.position = Vector3(0, 0, 3)
+		proben.add_child(k)
+		for i in 9:
+			var m = Modell.new()
+			m.position = Vector3((i % 3 - 1) * 0.5, (1 - int(i / 3.0)) * 0.5 - 0.27, 0)
+			proben.add_child(m)
+			proben_gitter.append(m)
+			m.licht({"licht_stark": 1.9, "kante_stark": 1.5})
+	_probe_neu()
+
+
+func _probe_neu() -> void:
+	if proben == null or reiter != "stoff":
+		return
+	for i in 9:
+		var s: Dictionary
+		if auftrag:
+			if i > 4:
+				continue
+			s = Entwurf.neuer_stoff(Entwurf.RESTE[i]["stoff"], Entwurf.RESTE[i]["farbe"])
+		else:
+			s = _stoff().duplicate()
+			s["stoff"] = i
+		var w: Dictionary = Entwurf._stoff_werte(s)
+		w.merge({"teil": 16, "abstand": 0.0})
+		proben_gitter[i]._teil("probe", Modell.HAUCH if s["stoff"] in [4, 8] else Modell.STOFF, 120, 60, w)
+	proben.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # die Farben gleiten, darum kurz weitermalen
+	var t := uhr
+	set_meta("probe_bis", t + 1.2)
+
+
+# ---------- Extras und Model ----------
+
+func _reiter_extras(p: Control, b: float) -> float:
+	var y := _ueberschrift(p, 0, "Überwurf aus Tüll oder Spitze")
+	y = _reihe(p, y, b, Vector2(150, 176), _namen(Entwurf.UEBER), func(c, n, k):
+			var m := Vector2(k.x / 2.0, 22)
+			Skizze.unten(c, m, 0.98, "a", Color(UI.TINTE, 0.55), _tuch("unten"), 0.8)
+			var o: Dictionary = Entwurf.UEBER[n]
+			for i in o.get("lagen", 0):
+				var w: float = (0.20 + float(o["weite"]) * 1.3 + i * 0.035) * 100.0
+				var q := PackedVector2Array([m + Vector2(-10, 0), m + Vector2(-16, 18), m + Vector2(-16 - w * 0.95, 116 - i * 8), m + Vector2(16 + w * 0.95 + (26 if n == "schleppe" else 0), 116 - i * 8), m + Vector2(16, 18), m + Vector2(10, 0)])
+				c.draw_colored_polygon(q, Color(_tuch("ueber"), 0.40))
+				q.append(q[0])
+				c.draw_polyline(q, UI.TINTE, 1.8, true),
+		func(n): return entwurf["ueber"] == n, func(n): entwurf["ueber"] = n)
+	y = _ueberschrift(p, y, "Gürtel")
+	y = _reihe(p, y, b, Vector2(150, 120), _namen(Entwurf.GUERTEL), func(c, n, k):
+			var m := Vector2(k.x / 2.0, 78)
+			Skizze.ober(c, m, 0.85, "rund", Color(UI.TINTE, 0.5), _tuch("ober"))
+			if n != "ohne":
+				var d := 7.0 if n == "band" else 20.0
+				c.draw_rect(Rect2(m + Vector2(-19, -d + 2), Vector2(38, d)), _tuch("guertel"))
+				c.draw_rect(Rect2(m + Vector2(-19, -d + 2), Vector2(38, d)), UI.TINTE, false, 2.0),
+		func(n): return entwurf["guertel"] == n, func(n): entwurf["guertel"] = n)
+	UI.schild(p, "Den Stoff dafür suchst du unter „Stoff“ aus.", Rect2(26, y + 4, b - 52, 36), 21, UI.GRAU, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+	return y + 46.0
+
+
+func _kreise(p: Control, y: float, b: float, titel: String, farben: Array, was: String, als_nummer: bool) -> float:
+	y = _ueberschrift(p, y, titel)
+	var gr := minf((b - 52.0) / farben.size(), 74.0)
+	for i in farben.size():
+		var k := Button.new()
+		k.flat = true
+		k.position = Vector2(26 + i * gr, y)
+		k.size = Vector2(gr, gr)
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var wert = i if als_nummer else farben[i]
+		karten.append(UI.bild(k, Rect2(0, 0, gr, gr), func(c):
+			c.draw_circle(Vector2(gr, gr) / 2.0, gr * 0.38, Color(farben[i]))
+			if str(entwurf["model"][was]) == str(wert):
+				c.draw_arc(Vector2(gr, gr) / 2.0, gr * 0.46, 0, TAU, 40, UI.TINTE, 2.6, true)))
+		k.pressed.connect(func():
+			Spiel.ton("klick")
+			entwurf["model"][was] = wert
+			geaendert())
+		p.add_child(k)
+	return y + gr + 4.0
+
+
+func _reiter_model(p: Control, b: float) -> float:
+	var y := _kreise(p, 0, b, "Haut", Entwurf.HAUT, "haut", true)
+	y = _ueberschrift(p, y, "Frisur")
+	y = _reihe(p, y, b, Vector2(112, 50), Entwurf.HAARE.map(func(h): return [h[1], ""]), func(c, n, k): UI.text(c, Vector2(k.x / 2.0, 33), Entwurf.HAARE[n][0], 23, UI.TINTE, k.x - 8),
+		func(n): return entwurf["model"]["haar"] == n, func(n): entwurf["model"]["haar"] = n)
+	y = _kreise(p, y, b, "Haarfarbe", Entwurf.HAARFARBEN, "haarfarbe", true)
+	y = _kreise(p, y, b, "Lippen", ["a3121f", "4d0c1c", "c21a66", "b9737a", "b06a3c", "3a1436"], "lippen", false)
+	y = _kreise(p, y, b, "Schuhe", ["0e0c10", "a3121f", "f3ebdc", "bd9238", "101a3c", "0f5a41", "e4bfb4"], "schuhe", false)
+	return y
+
+
+# ---------- Verzieren ----------
+
+func _reiter_zier(p: Control, b: float) -> float:
+	UI.schild(p, "Such dir etwas aus und tippe oder male damit auf das Kleid.", Rect2(26, 10, b - 52, 36), 23, UI.GRAU, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+	var y := 54.0
+	y = _reihe(p, y, b, Vector2(112, 124), Verzierung.ARTEN.keys().map(func(a): return [a, Verzierung.ARTEN[a]]), func(c, n, k):
+			var m := Vector2(k.x / 2.0, 50)
+			var f := Color(garn)
+			c.draw_rect(Rect2(6, 6, k.x - 12, k.y - 40), Color("5d5560") if f.get_luminance() > 0.55 else Color(0, 0, 0, 0.03))
+			if n in ["stich", "borte", "perle"]:
+				var alt := Vector2.ZERO
+				for i in 15:
+					var q := m + Vector2(-38 + i * 5.4, sin(i * 0.62) * 15.0)
+					match n:
+						"perle":
+							Verzierung.kugel(c, q, 4.4, f)
+						"stich":
+							c.draw_line(q + Vector2(-2, -6), q + Vector2(2, 6), f.lightened(0.15 * (i % 2)), 4.0, true)
+						"borte":
+							c.draw_arc(q + Vector2(0, 4), 5.2, 0, PI, 10, f, 2.0, true)
+							if i > 0:
+								c.draw_line(alt, q, f, 5.0, true)
+					alt = q
+			else:
+				var s: float = {"knopf": 1900.0, "strass": 2200.0, "bluete": 1150.0, "schleife": 720.0, "tasche": 680.0, "stern": 1500.0, "herz": 1500.0, "falter": 1150.0}[n]
+				c.draw_set_transform(m, 0.0, Vector2(s, s))
+				Verzierung.stueck(c, n, 1.0, f)
+				c.draw_set_transform(Vector2.ZERO),
+		func(n): return werkzeug == n, func(n): werkzeug = n)
+	UI.schild(p, "Größe", Rect2(26, y, 120, 50), 24, UI.TINTE, null, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.regler(p, Rect2(150, y + 3, b - 200, 44), stich_gross, func(w): stich_gross = w)
+	y += 54.0
+	UI.schild(p, "Drehen", Rect2(26, y, 120, 50), 24, UI.TINTE, null, HORIZONTAL_ALIGNMENT_LEFT)
+	UI.regler(p, Rect2(150, y + 3, b - 200, 44), stich_dreh / TAU + 0.5, func(w): stich_dreh = (w - 0.5) * TAU)
+	y += 58.0
+	var bk := (b - 72.0) / 3.0
+	var sp := UI.knopf(p, "", Rect2(26, y, bk, 54), "linie", 17, func(): spiegeln = not spiegeln)
+	var zeig := func(): sp.text = "SPIEGELN: " + ("AN" if spiegeln else "AUS")
+	sp.pressed.connect(zeig)
+	zeig.call()
+	UI.knopf(p, "Rückgängig", Rect2(36 + bk, y, bk, 54), "linie", 17, func():
+		if not entwurf["details"].is_empty():
+			var weg: Dictionary = entwurf["details"].pop_back()
+			if weg.get("paar", false) and not entwurf["details"].is_empty():
+				entwurf["details"].pop_back()
+			geaendert())
+	UI.knopf(p, "Alles ab", Rect2(46 + bk * 2.0, y, bk, 54), "linie", 17, func():
+		entwurf["details"].clear()
+		geaendert())
+	y += 60.0
+	return _farbwahl(p, y, b, "Garn und Farbe", func(): return garn, func(f): garn = f)
+
+
+# =================================================================
+#  MIT DEM FINGER AM MODEL
+# =================================================================
+
+func _am_model(e: InputEvent) -> void:
+	if seite == "tisch" and reiter == "zier" and _zieht(e):
+		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		greift = e.pressed
+	elif e is InputEventMouseMotion and greift:
+		dreh += e.relative.x * rahmen.scale.x * 0.011
+		dreh_tempo = lerpf(dreh_tempo, e.relative.x * rahmen.scale.x * 0.011 / maxf(get_process_delta_time(), 0.004), 0.4)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		blick_soll["hoch"] = maxf(blick_soll["hoch"] * 0.92, 0.5)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		blick_soll["hoch"] = minf(blick_soll["hoch"] * 1.08, 2.4)
+
+
+# Verzieren. Gibt false zurück, wenn der Finger neben dem Kleid liegt (dann dreht sich das Model)
+func _zieht(e: InputEvent) -> bool:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed:
+			_malt = true
+			_wartet = [e.position]
+			wahlbild = null
+			dreh_tempo = 0.0
+			_lies_wahl()
+		else:
+			_malt = false
+			if wahlbild != null:
+				_stich_fertig()
+		return true
+	if e is InputEventMouseMotion and _malt:
+		if greift:   # hat neben das Kleid gegriffen
+			return false
+		_wartet.append(e.position)
+		if wahlbild != null:
+			_verarbeite()
+		return true
+	return e is InputEventMouseMotion and not greift
+
+
+# Die unsichtbare Zwillingsfigur malen und auslesen, welche Stoffstelle unter welchem Bildpunkt liegt
+func _lies_wahl() -> void:
+	var v := SubViewport.new()
+	v.size = Vector2i((rahmen.size * 0.5).ceil())
+	v.own_world_3d = true
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var u := Environment.new()
+	u.background_mode = Environment.BG_COLOR
+	u.background_color = Color.BLACK
+	var we := WorldEnvironment.new()
+	we.environment = u
+	v.add_child(we)
+	var k := Camera3D.new()
+	k.fov = kamera.fov
+	k.near = kamera.near
+	v.add_child(k)
+	v.add_child(modell.zwilling())
+	add_child(v)
+	k.global_transform = kamera.global_transform
+	k.h_offset = kamera.h_offset
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	wahlbild = v.get_texture().get_image()
+	v.queue_free()
+	_verarbeite()
+	if not _malt:
+		_stich_fertig()
+
+
+# [Teil, u, v] an dieser Stelle, oder leer
+func _stelle(p: Vector2) -> Array:
+	var q := Vector2i(p * 0.5)
+	if wahlbild == null or q.x < 0 or q.y < 0 or q.x >= wahlbild.get_width() or q.y >= wahlbild.get_height():
+		return []
+	var f := wahlbild.get_pixelv(q)
+	var r := int(f.r * 255.0 / 4.0)
+	var gr := int(f.g * 255.0 / 4.0)
+	var bl := int(f.b * 255.0 / 4.0)
+	var nr := bl % 4
+	if nr == 0:
+		return []
+	var u := r * 4 + int(gr / 16.0)
+	var v := (gr % 16) * 16 + int(bl / 4.0)
+	return [["", "ober", "unten", "aermel"][nr], (u + 0.5) / 256.0, (v + 0.5) / 256.0]
+
+
+func _verarbeite() -> void:
+	for p in _wartet:
+		var s := _stelle(p)
+		if verzierung.laufend.is_empty():
+			if s.is_empty():
+				if p == _wartet[0]:
+					greift = _malt   # daneben: drehen
+				continue
+			if werkzeug in ["stich", "borte", "perle"]:
+				verzierung.laufend = {"art": werkzeug, "auf": s[0], "farbe": garn, "gross": lerpf(0.5, 2.2, stich_gross), "punkte": [[s[1], s[2]]]}
+			else:
+				_setze_stueck(s)
+				_malt = false
+				break
+		elif not s.is_empty() and s[0] == verzierung.laufend["auf"]:
+			var alt: Array = verzierung.laufend["punkte"][-1]
+			var neu := [lerpf(alt[0], s[1], 0.55), lerpf(alt[1], s[2], 0.55)] if absf(alt[0] - s[1]) < 0.3 else [s[1], s[2]]   # etwas glätten
+			verzierung.laufend["punkte"].append(neu)
+	_wartet.clear()
+	if not verzierung.laufend.is_empty():
+		modell.bilder = verzierung.bilder(entwurf)
+		verzierung.male_neu(entwurf)
+		modell.zeige(entwurf)
+
+
+# Ärmel und Hosenbeine teilen sich ein Bild, dort erscheint alles sowieso schon doppelt
+func _hat_zwei_seiten(teil: String) -> bool:
+	return teil != "aermel" and not (teil == "unten" and Entwurf.ist_hose(entwurf))
+
+
+func _setze_stueck(s: Array) -> void:
+	var d := {"art": werkzeug, "auf": s[0], "u": s[1], "v": s[2], "farbe": garn, "gross": lerpf(0.5, 2.4, stich_gross), "dreh": stich_dreh}
+	entwurf["details"].append(d)
+	# Fast in der Mitte? Dann rutscht es genau dorthin, statt sich mit seinem Spiegelbild zu überlappen
+	var halb: float = {"tasche": 0.047, "schleife": 0.044, "falter": 0.034, "bluete": 0.030, "stern": 0.021, "herz": 0.019, "knopf": 0.0105, "strass": 0.0085}[werkzeug] * d["gross"]
+	var weg: float = absf(s[1] - 0.5) * Verzierung.GROSS[s[0]].x / verzierung.massstab(entwurf, s[0], s[2]).x
+	if spiegeln and _hat_zwei_seiten(s[0]) and weg < halb:
+		d["u"] = 0.5
+	elif spiegeln and _hat_zwei_seiten(s[0]):
+		var z := d.duplicate()
+		z["u"] = 1.0 - s[1]
+		z["dreh"] = -stich_dreh
+		d["paar"] = true
+		z["paar"] = true
+		entwurf["details"].append(z)
+	Spiel.ton("stich")
+	geaendert()
+
+
+func _stich_fertig() -> void:
+	var l: Dictionary = verzierung.laufend
+	if l.is_empty():
+		return
+	verzierung.laufend = {}
+	entwurf["details"].append(l)
+	if spiegeln and _hat_zwei_seiten(l["auf"]):
+		var z := l.duplicate(true)
+		z["punkte"] = l["punkte"].map(func(p): return [1.0 - p[0], p[1]])
+		z["paar"] = true
+		l["paar"] = true
+		entwurf["details"].append(z)
+	Spiel.ton("stich")
+	geaendert()
+
+
+# =================================================================
+#  FERTIG: nähen, enthüllen, Titelbild
+# =================================================================
+
+func fertig() -> void:
+	if auftrag:
+		var fehlt := wuensche().filter(func(w): return not w[1])
+		if not fehlt.is_empty():
+			_hinweis(fehlt[0][2])
+			Spiel.ton("nein")
+			return
+	_merke()
+	naehen()
+
+
+func _hinweis(text: String) -> void:
+	var b := minf(platz.size.x - 30.0, 600.0)
+	var l := UI.schild(blatt, text, Rect2(platz.position.x + (platz.size.x - b) / 2.0, platz.position.y + platz.size.y - 90, b, 60), 26, UI.PAPIER, UI.kursiv)
+	l.add_theme_stylebox_override("normal", UI.flach(Color(0.08, 0.05, 0.05, 0.88)))
+	var t := create_tween()
+	t.tween_interval(3.6)
+	t.tween_property(l, "modulate:a", 0.0, 0.5)
+	t.tween_callback(l.queue_free)
+
+
+# Romy näht: kurz die Nadel tanzen lassen
+func naehen() -> void:
+	_seite("naehen", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	Spiel.ton("naehmaschine")
+	var start_uhr := uhr
+	var stoff := Color(entwurf["stoffe"]["unten"]["farbe"])
+	var bild := UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c):
+		var t := uhr - start_uhr
+		_male_naehen(c, t, stoff)
+		if t > 3.0 and seite == "naehen":
+			enthuellung.call_deferred())
+	bild.set_meta("lebt", true)
+
+
+func _male_naehen(c: Control, t: float, stoff: Color) -> void:
+	_verlauf(c, Rect2(Vector2.ZERO, g), Color("1c1628"), Color("0c090c"))
+	var y := g.y * (0.56 if hoch() else 0.60)
+	var x0 := g.x * (0.42 if hoch() else 0.46)
+	Maler.weich(c, Vector2(x0 - 60, y - 120), Vector2(620, 520), Color(1.0, 0.70, 0.38, 0.42))   # Lampenlicht
+	# Der Stoff wandert Falte für Falte unter der Nadel durch
+	var oben := PackedVector2Array()
+	var hell := PackedColorArray()
+	var unten := PackedColorArray()
+	for i in 61:
+		var x := g.x * i / 60.0
+		var w := sin((x + t * 200.0) * 0.011) * 0.6 + sin((x + t * 200.0) * 0.027 + 1.0) * 0.4
+		var fern := clampf(absf(x - x0) / 330.0, 0.0, 1.0)
+		oben.append(Vector2(x, y + w * 16.0 * fern))
+		var licht := 1.0 - clampf(absf(x - x0 + 60.0) / (g.x * 0.75), 0.0, 1.0)
+		hell.append(stoff.lerp(Color("ffe2b8"), 0.10 + 0.20 * licht + 0.10 * w * fern))
+		unten.append(stoff.darkened(0.62 - 0.12 * w * fern))
+	for i in 60:
+		c.draw_polygon(PackedVector2Array([oben[i], oben[i + 1], Vector2(oben[i + 1].x, g.y), Vector2(oben[i].x, g.y)]), PackedColorArray([hell[i], hell[i + 1], unten[i + 1], unten[i]]))
+	c.draw_polyline(oben, stoff.lightened(0.35), 2.0, true)
+	for i in 60:   # die goldene Naht läuft nach links weg
+		var x := x0 - i * 26.0 - fposmod(t * 200.0, 26.0) + 26.0
+		if x < x0:
+			c.draw_line(Vector2(x, y + 60), Vector2(x - 15, y + 60), Color("e0bb66"), 4.0, true)
+	# Omas schwarze Nähmaschine mit Goldverzierung
+	var schwarz := Color("17161b")
+	var kopf := PackedVector2Array([Vector2(x0 - 62, y - 330), Vector2(x0 - 48, y - 356), Vector2(x0 - 14, y - 368), Vector2(g.x + 10, y - 368), Vector2(g.x + 10, y - 236), Vector2(x0 + 120, y - 230), Vector2(x0 + 70, y - 208), Vector2(x0 + 52, y - 158), Vector2(x0 - 50, y - 158), Vector2(x0 - 62, y - 176)])
+	c.draw_colored_polygon(kopf, schwarz)
+	c.draw_line(Vector2(x0 - 40, y - 352), Vector2(g.x, y - 358), Color(1, 0.86, 0.66, 0.35), 6.0, true)
+	c.draw_line(Vector2(x0 - 54, y - 320), Vector2(x0 - 54, y - 186), Color(1, 0.86, 0.66, 0.30), 6.0, true)
+	c.draw_line(Vector2(x0 + 84, y - 248), Vector2(g.x, y - 252), UI.GOLD, 2.5, true)
+	c.draw_line(Vector2(x0 + 84, y - 344), Vector2(g.x, y - 346), UI.GOLD, 2.5, true)
+	for i in 12:   # Ranken
+		var m := Vector2(x0 + 120 + i * 62.0, y - 298)
+		if m.x < g.x + 40.0:
+			var d := 1.0 if i % 2 == 0 else -1.0
+			c.draw_arc(m, 17.0, 0.0, PI * d * 1.5, 20, UI.GOLD, 3.0, true)
+			c.draw_arc(m + Vector2(24, 9 * d), 9.0, 0.0, -PI * d * 1.4, 14, UI.GOLD, 2.5, true)
+			c.draw_circle(m, 4.0, Color("e8cb80"))
+	UI.text(c, Vector2(x0 + 2, y - 250), "Z", 74, UI.GOLD, 90.0, UI.kursiv)
+	c.draw_rect(Rect2(x0 - 50, y - 164, 102, 8), UI.GOLD)
+	var n := absf(sin(t * 30.0)) * 46.0
+	c.draw_line(Vector2(x0 + 22, y - 158), Vector2(x0 + 22, y + 34), Color("8f95a4"), 9.0, true)   # Fuß
+	c.draw_colored_polygon(PackedVector2Array([Vector2(x0 - 40, y + 40), Vector2(x0 + 34, y + 32), Vector2(x0 + 62, y + 42), Vector2(x0 + 62, y + 54), Vector2(x0 - 32, y + 54)]), Color("b9bfcc"))
+	c.draw_line(Vector2(x0 - 34, y + 42), Vector2(x0 + 58, y + 42), Color(1, 1, 1, 0.7), 2.0, true)
+	c.draw_rect(Rect2(x0 - 9, y - 158, 18, 44 + n), Color("aab0be"))   # Nadelstange
+	c.draw_line(Vector2(x0, y - 116 + n), Vector2(x0, y - 4 + n), Color("eef2fa"), 5.0, true)
+	c.draw_polyline(PackedVector2Array([Vector2(x0 - 38, y - 330), Vector2(x0 - 44, y - 190 + n * 0.5), Vector2(x0 - 16, y - 120 + n), Vector2(x0 - 1, y - 16 + n)]), Color("e8cb80"), 2.5, true)
+	UI.text(c, Vector2(g.x / 2.0, g.y - (g.y * 0.14)), "Romy näht die ganze Nacht ...", 46, UI.PAPIER, g.x - 60, UI.kursiv)
+
+
+func enthuellung() -> void:
+	_hintergrund("buehne")
+	_seite("enthuellung", Rect2(Vector2.ZERO, g))
+	zeige()
+	modell.fertig_jetzt()
+	blick = {"y": 0.42, "hoch": 0.9}
+	blick_soll = {"y": 0.93, "hoch": 2.35 if hoch() else 2.15}
+	dreh = -2.6
+	dreht_selbst = 0.62
+	Spiel.musik("musik_schau")
+	Spiel.ton("applaus")
+	modell.licht({"licht_stark": 1.15, "kante_stark": 1.7})
+	UI.knopf(blatt, "Aufs Titelbild", Rect2(g.x / 2.0 - 210, g.y - (170 if hoch() else 92), 420, 74), "rot", 25, titelseite)
+	UI.knopf(blatt, "Noch ändern", Rect2(20, 20, 200, 52), "hell", 18, tisch)
+
+
+# ---------- Das Titelbild ----------
+
+var titel := {}
+
+func titelseite() -> void:
+	_seite("titelseite", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	if titel.is_empty() or titel.get("fuer", 0) != hash(entwurf):
+		titel = {"fuer": hash(entwurf), "grund": randi() % Titelbild.GRUENDE.size(), "dreh": 0.38, "name": entwurf["name"], "auftrag": auftrag}
+	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
+	var h := hoch()
+	var hoehe := minf(g.y - 420.0, (g.x - 60.0) * 4.0 / 3.0) if h else g.y - 40.0
+	var t = Titelbild.new()
+	t.baue(entwurf, titel, verzierung.bilder(entwurf))
+	add_child(t)
+	var bild := TextureRect.new()
+	bild.texture = t.get_texture()
+	bild.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bild.size = Vector2(hoehe * 0.75, hoehe)
+	bild.position = Vector2((g.x - bild.size.x) / 2.0, 24) if h else Vector2(60, 20)
+	UI.bild(blatt, Rect2(bild.position + Vector2(10, 14), bild.size), func(c): c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0, 0, 0, 0.25)))
+	blatt.add_child(bild)
+	bild.tree_exited.connect(t.queue_free)
+	bild.gui_input.connect(func(e: InputEvent):   # auch hier kann man sie drehen
+		if e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			titel["dreh"] += e.relative.x * 0.012
+			t.drehe(titel["dreh"]))
+	var x := 40.0 if h else bild.position.x + bild.size.x + 60.0
+	var b := g.x - 80.0 if h else minf(g.x - x - 50.0, 520.0)
+	var y := bild.position.y + bild.size.y + 22.0 if h else 60.0
+	if not h:
+		UI.schild(blatt, "Dein Titelbild", Rect2(x, y, b, 60), 50, UI.TINTE, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
+		y += 86.0
+	var n := UI.eingabe(blatt, Rect2(x, y, b, 60), titel["name"], "Wie heißt dein Entwurf?", 22)
+	n.text_changed.connect(func(w):
+		titel["name"] = w
+		entwurf["name"] = w
+		t.beschrifte(titel))
+	y += 68.0
+	var von := UI.eingabe(blatt, Rect2(x, y, b, 54), Spiel.mein_name if Spiel.name_fest else "", "Und wie heißt du?", 12, 28)
+	von.text_changed.connect(func(w):
+		Spiel.name_fest = not w.strip_edges().is_empty()
+		if Spiel.name_fest:
+			Spiel.mein_name = w.strip_edges()
+		Spiel.speichere()
+		t.beschrifte(titel))
+	y += 70.0
+	var bk := (b - 12.0) / 2.0
+	UI.knopf(blatt, "Hintergrund", Rect2(x, y, bk, 62), "linie", 19, func():
+		titel["grund"] = (titel["grund"] + 1) % Titelbild.GRUENDE.size()
+		t.beschrifte(titel))
+	UI.knopf(blatt, "Bild sichern", Rect2(x + bk + 12, y, bk, 62), "linie", 19, func(): _sichere(t))
+	y += 74.0
+	UI.knopf(blatt, "Ins Lookbook", Rect2(x, y, b, 72), "rot", 24, func():
+		_ins_lookbook(t)
+		if auftrag:
+			Spiel.auftrag = maxi(Spiel.auftrag, 1)
+			Spiel.geheim = {}   # beim nächsten Mal wieder von vorn
+			Spiel.speichere()
+			_hintergrund("male")
+			_brief_auf(ANTWORT, "Zum Lookbook", lookbook)
+		else:
+			lookbook())
+	y += 78.0
+	UI.knopf(blatt, "Zurück", Rect2(x, y, b, 46), "text", 25, enthuellung)
+	Spiel.ton("kamera")
+
+
+func _sichere(t) -> void:
+	var png: PackedByteArray = t.get_texture().get_image().save_png_to_buffer()
+	var name: String = "zwirn-%s.png" % (titel["name"].to_lower().replace(" ", "-").validate_filename() if not titel["name"].is_empty() else "entwurf")
+	if OS.has_feature("web"):
+		JavaScriptBridge.download_buffer(png, name, "image/png")
+	else:
+		var f := FileAccess.open("user://" + name, FileAccess.WRITE)
+		f.store_buffer(png)
+	Spiel.ton("kamera")
+
+
+# =================================================================
+#  LOOKBOOK
+# =================================================================
+
+const ORDNER := "user://lookbook"
+
+func _ins_lookbook(t) -> void:
+	DirAccess.make_dir_recursive_absolute(ORDNER)
+	var id := "%d" % int(Time.get_unix_time_from_system())
+	var b: Image = t.get_texture().get_image()
+	b.resize(450, 600, Image.INTERPOLATE_LANCZOS)
+	b.convert(Image.FORMAT_RGB8)
+	b.save_jpg("%s/%s.jpg" % [ORDNER, id], 0.9)
+	var f := FileAccess.open("%s/%s.json" % [ORDNER, id], FileAccess.WRITE)
+	f.store_string(JSON.stringify({"entwurf": entwurf, "titel": titel}))
+
+
+func lookbook() -> void:
+	_hintergrund("male")
+	_seite("lookbook", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	Spiel.musik("musik_atelier")
+	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
+	UI.schild(blatt, "Lookbook", Rect2(0, 22, g.x, 76), 66, UI.TINTE, UI.kursiv)
+	UI.knopf(blatt, "Zurück", Rect2(20, 24, 140, 52), "linie", 18, start)
+	var da := []
+	if DirAccess.dir_exists_absolute(ORDNER):
+		for n in DirAccess.get_files_at(ORDNER):
+			if n.ends_with(".json"):
+				da.append(n.get_basename())
+	da.sort()
+	da.reverse()
+	if da.is_empty():
+		UI.schild(blatt, "Noch leer. Dein erster Entwurf gehört auf Seite eins!", Rect2(30, g.y * 0.42, g.x - 60, 60), 30, UI.GRAU, UI.kursiv)
+		return
+	var rolle := ScrollContainer.new()
+	rolle.position = Vector2(0, 116)
+	rolle.size = g - Vector2(0, 116)
+	rolle.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	blatt.add_child(rolle)
+	var feld := Control.new()
+	feld.mouse_filter = Control.MOUSE_FILTER_PASS
+	rolle.add_child(feld)
+	var pro := 2 if hoch() else 4
+	var b := (g.x - 40.0 - (pro - 1) * 20.0) / pro
+	for i in da.size():
+		var id: String = da[i]
+		var bild := Image.load_from_file("%s/%s.jpg" % [ORDNER, id])
+		if bild == null:
+			continue
+		var k := TextureButton.new()
+		k.texture_normal = ImageTexture.create_from_image(bild)
+		k.ignore_texture_size = true
+		k.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		k.position = Vector2(20 + (i % pro) * (b + 20), int(i / float(pro)) * (b * 4.0 / 3.0 + 22))
+		k.size = Vector2(b, b * 4.0 / 3.0)
+		k.pressed.connect(_oeffne.bind(id))
+		feld.add_child(k)
+	feld.custom_minimum_size = Vector2(g.x - 4, ceilf(da.size() / float(pro)) * (b * 4.0 / 3.0 + 22) + 30)
+
+
+func _oeffne(id: String) -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("%s/%s.json" % [ORDNER, id]))
+	if not d is Dictionary:
+		return
+	entwurf = Entwurf.neu()
+	entwurf.merge(d["entwurf"], true)
+	for s in entwurf["stoffe"].values():
+		s["stoff"] = int(s["stoff"])
+	entwurf["model"]["haar"] = int(entwurf["model"]["haar"])
+	auftrag = false
+	titel = {}
+	enthuellung()
+
+
+# =================================================================
+#  JEDES BILD
+# =================================================================
+
+func _process(delta: float) -> void:
+	uhr += delta
+	if not zu_langsam and uhr > 5.0:
+		_ruckelt = maxf(_ruckelt + (delta if delta > 0.040 else -delta * 2.0), 0.0)
+		if _ruckelt > 2.5:
+			zu_langsam = true
+			_schaerfe()
+	if not greift:
+		dreh += (dreh_tempo + dreht_selbst) * delta
+		dreh_tempo *= exp(-delta * 2.2)
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		greift = false
+	modell.rotation.y = dreh
+	var k := 1.0 - exp(-delta * 4.0)
+	for w in blick:
+		blick[w] = lerpf(blick[w], blick_soll[w], k)
+	var weit: float = blick["hoch"] / (2.0 * tan(deg_to_rad(kamera.fov / 2.0)))
+	kamera.look_at_from_position(Vector3(0, blick["y"] + weit * 0.055, weit), Vector3(0, blick["y"], 0))
+	kamera.h_offset = seitlich * blick["hoch"] * rahmen.size.x / maxf(rahmen.size.y, 1.0)
+	if dreh_ziel < 100.0:   # sich zum Betrachter drehen
+		dreh = lerp_angle(dreh, dreh_ziel, 1.0 - exp(-delta * 5.0))
+		if greift or absf(angle_difference(dreh, dreh_ziel)) < 0.01:
+			dreh_ziel = 999.0
+	if seite == "start":
+		schau_uhr += delta
+		if schau_uhr > 4.6:
+			schau_uhr = 0.0
+			_vorbild()
+	if proben != null and uhr > get_meta("probe_bis", 0.0) and proben.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		proben.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	for c in blatt.get_children():
+		if c.has_meta("lebt"):
+			c.queue_redraw()

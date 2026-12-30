@@ -1,0 +1,156 @@
+extends Node
+# Dieses Skript ist in JEDER Szene da (ein "Autoload" namens Spiel).
+# Es merkt sich Name und Einstellungen, spielt Töne und kümmert sich um Hoch- und Querformat.
+
+const SPEICHER := "user://atelier.cfg"
+
+# ================================================================
+#  HIER DARFST DU AUSPROBIEREN!
+# ================================================================
+var namen_ideen := ["Papa", "Mama", "Oma", "Opa", "Tante", "Onkel"]
+var musik_lautstaerke := -9.0    # in Dezibel: 0 = laut, -20 = leise
+var effekt_lautstaerke := -2.0
+# ================================================================
+
+var mein_name := ""
+var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
+var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
+var auftrag := 0           # so viele Aufträge hat Romy schon geschafft
+var letzter := {}          # der Entwurf, an dem ich zuletzt gearbeitet habe
+var geheim := {}           # der angefangene Geheimauftrag
+var musik_an := true
+var toene_an := true
+
+var _musik: AudioStreamPlayer
+var _musik_name := ""
+var _toene := []
+
+
+func _ready() -> void:
+	randomize()
+	var c := _lade()
+	mein_name = c.get_value("ich", "name", "")
+	name_fest = c.get_value("ich", "name_fest", false) and not mein_name.is_empty()
+	var ueberall := _name_aus_spielekiste()   # in einem anderen Spiel schon eingegeben?
+	if not ueberall.is_empty():
+		mein_name = ueberall
+		name_fest = true
+	if mein_name.is_empty():
+		mein_name = namen_ideen.pick_random()
+	erklaert = c.get_value("ich", "erklaert", false)
+	auftrag = c.get_value("atelier", "auftrag", 0)
+	letzter = c.get_value("atelier", "letzter", {})
+	geheim = c.get_value("atelier", "geheim", {})
+	musik_an = c.get_value("ton", "musik", true)
+	toene_an = c.get_value("ton", "toene", true)
+	speichere()
+	_musik = AudioStreamPlayer.new()
+	_musik.volume_db = musik_lautstaerke
+	add_child(_musik)
+	for i in 10:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = effekt_lautstaerke
+		add_child(p)
+		_toene.append(p)
+	get_window().size_changed.connect(_pruefe_format)
+	_pruefe_format()
+
+
+# ---------- Speichern ----------
+
+func _lade() -> ConfigFile:
+	var c := ConfigFile.new()
+	c.load(SPEICHER)
+	return c
+
+
+# Der Name gilt in allen Spielen der Spielekiste. Im Browser liegt er dafür im gemeinsamen Speicher der Seite.
+func _name_aus_spielekiste() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	return str(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('spielekiste_name')||''}catch(e){return ''}})()")).strip_edges().left(12)
+
+
+func speichere() -> void:
+	if name_fest and OS.has_feature("web"):
+		JavaScriptBridge.eval("try{localStorage.setItem('spielekiste_name', %s)}catch(e){}" % JSON.stringify(mein_name))
+	var c := _lade()
+	c.set_value("ich", "name", mein_name)
+	c.set_value("ich", "erklaert", erklaert)
+	c.set_value("ich", "name_fest", name_fest)
+	c.set_value("atelier", "auftrag", auftrag)
+	c.set_value("atelier", "letzter", letzter)
+	c.set_value("atelier", "geheim", geheim)
+	c.set_value("ton", "musik", musik_an)
+	c.set_value("ton", "toene", toene_an)
+	c.save(SPEICHER)
+
+
+# ---------- Ton ----------
+# Alle Klänge liegen in sounds/. Man kann sie durch eigene .wav-Dateien mit gleichem Namen ersetzen!
+
+func ton(name: String, hoehe := 1.0) -> void:
+	if not toene_an or _toene.is_empty():
+		return
+	var klang = load("res://sounds/%s.wav" % name)
+	if klang == null:
+		return
+	var spieler: AudioStreamPlayer = _toene[0]
+	for p: AudioStreamPlayer in _toene:
+		if not p.playing:
+			spieler = p
+			break
+	spieler.stream = klang
+	spieler.pitch_scale = hoehe
+	spieler.play()
+
+
+func musik(name: String) -> void:
+	if _musik == null or (name == _musik_name and _musik.playing):
+		return
+	_musik_name = name
+	musik_tempo(1.0)
+	var klang: AudioStreamWAV = load("res://sounds/%s.wav" % name)
+	if klang == null:
+		return
+	klang.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	klang.loop_begin = 0
+	klang.loop_end = int(klang.get_length() * klang.mix_rate)
+	_musik.stream = klang
+	if musik_an:
+		_musik.play()
+
+
+# Schnellere Musik = mehr Aufregung (1 = normal)
+func musik_tempo(wie: float) -> void:
+	if _musik != null and absf(_musik.pitch_scale - wie) > 0.01:
+		_musik.pitch_scale = wie
+
+
+func setze_musik(an: bool) -> void:
+	musik_an = an
+	speichere()
+	if an:
+		_musik.play()
+	else:
+		_musik.stop()
+
+
+func setze_toene(an: bool) -> void:
+	toene_an = an
+	speichere()
+
+
+# Handy kurz brummen lassen (geht auf Android; iPhones erlauben das im Browser nicht)
+func brumm(ms: int) -> void:
+	if OS.has_feature("mobile") or OS.has_feature("web"):
+		Input.vibrate_handheld(ms)
+
+
+# ---------- Hoch- oder Querformat: Entwerfen geht in beidem ----------
+
+func _pruefe_format() -> void:
+	var g := get_window().size
+	var soll := Vector2i(720, 1280) if g.y > g.x else Vector2i(1280, 720)
+	if get_window().content_scale_size != soll:
+		get_window().content_scale_size = soll
