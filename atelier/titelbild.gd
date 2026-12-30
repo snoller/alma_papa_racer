@@ -98,8 +98,8 @@ func _male_vorne() -> void:
 	var f: Array = GRUENDE[_daten["grund"]]
 	var farbe := Color(f[2])
 	var akzent := Color(f[3])
-	UI.text(_vorne, Vector2(56, 60), "MODE AUS DER DACHKAMMER", 25, farbe, 0.0, UI.gesperrt(4))
-	var heft := "NR. 1  ·  WINTER"
+	UI.text(_vorne, Vector2(56, 60), _daten.get("zeile", "MODE AUS DER DACHKAMMER"), 25, farbe, 0.0, UI.gesperrt(4))
+	var heft := "NR. %d  ·  WINTER" % int(_daten.get("nummer", 1))
 	var breit := UI.gesperrt(4).get_string_size(heft, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 	UI.text(_vorne, Vector2(G.x - 56 - breit, 60), heft, 25, farbe, 0.0, UI.gesperrt(4))
 	# links: der Stoff, um den es geht
@@ -116,8 +116,8 @@ func _male_vorne() -> void:
 	UI.text(_vorne, Vector2(58, y - 18), ZEILEN[haupt][1], 30, farbe)
 	# rechts: kleine Schlagzeilen
 	var rechts := []
-	if _daten.get("auftrag", false):
-		rechts.append(["GEHEIM", "Wer trug dieses Kleid?"])
+	if not _daten.get("schlagzeile", []).is_empty():
+		rechts.append(_daten["schlagzeile"])
 	if _entwurf["details"].any(func(d): return d["art"] == "tasche"):
 		rechts.append(["TASCHEN!", "Was steckt darin?"])
 	if not _entwurf["details"].is_empty():

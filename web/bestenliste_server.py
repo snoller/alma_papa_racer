@@ -57,6 +57,7 @@ SPIELE = {
     "tisch": {"von": 0, "bis": 6000, "weniger": False},
     "tier": {"von": 1, "bis": 840, "weniger": False},         # Pflegepunkte in einer Woche
     "flitzer": {"von": 0, "bis": 9000000, "weniger": False},
+    "atelier": {"von": 1, "bis": 120000, "weniger": False},   # Nahtpunkte
     "racer-1": {"von": 800, "bis": 60000, "weniger": True},   # je Strecke eine Liste, schnellste Runde
     "racer-2": {"von": 1000, "bis": 60000, "weniger": True},
     "racer-3": {"von": 1000, "bis": 60000, "weniger": True},

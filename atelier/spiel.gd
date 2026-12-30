@@ -15,9 +15,11 @@ var effekt_lautstaerke := -2.0
 var mein_name := ""
 var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
 var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
-var auftrag := 0           # so viele Aufträge hat Romy schon geschafft
+var stand := {             # wie weit Romy schon ist
+	"taler": 0, "sterne": {},   # Auftrag -> beste Sterne
+	"werkstatt": 0, "maschine": 0, "lampe": 0, "erfahrung": 0, "rekord": 0}
 var letzter := {}          # der Entwurf, an dem ich zuletzt gearbeitet habe
-var geheim := {}           # der angefangene Geheimauftrag
+var angefangen := {}       # Auftrag -> der angefangene Entwurf dafür
 var musik_an := true
 var toene_an := true
 
@@ -38,9 +40,14 @@ func _ready() -> void:
 	if mein_name.is_empty():
 		mein_name = namen_ideen.pick_random()
 	erklaert = c.get_value("ich", "erklaert", false)
-	auftrag = c.get_value("atelier", "auftrag", 0)
+	stand.merge(c.get_value("atelier", "stand", {}), true)
+	if not c.has_section_key("atelier", "stand") and c.get_value("atelier", "auftrag", 0) > 0:   # schon vor dem Aufstieg gespielt
+		stand["sterne"]["x1"] = 2
+		stand["taler"] = 140
 	letzter = c.get_value("atelier", "letzter", {})
-	geheim = c.get_value("atelier", "geheim", {})
+	angefangen = c.get_value("atelier", "angefangen", {})
+	if c.get_value("atelier", "geheim", {}).has("stoffe") and not angefangen.has("x1"):
+		angefangen["x1"] = c.get_value("atelier", "geheim", {})
 	musik_an = c.get_value("ton", "musik", true)
 	toene_an = c.get_value("ton", "toene", true)
 	speichere()
@@ -78,9 +85,10 @@ func speichere() -> void:
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ich", "name_fest", name_fest)
-	c.set_value("atelier", "auftrag", auftrag)
+	c.set_value("atelier", "stand", stand)
 	c.set_value("atelier", "letzter", letzter)
-	c.set_value("atelier", "geheim", geheim)
+	c.set_value("atelier", "angefangen", angefangen)
+	c.set_value("atelier", "geheim", {})
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)
 	c.save(SPEICHER)

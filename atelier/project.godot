@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 [autoload]
 
 Spiel="*res://spiel.gd"
+Bestenliste="*res://bestenliste.gd"
 
 [display]
 

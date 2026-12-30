@@ -13,14 +13,19 @@ const Raum := preload("res://dachkammer.gd")
 const Maler := preload("res://maler.gd")
 const Titelbild := preload("res://titelbild.gd")
 
-const BRIEF := "Mademoiselle Zwirn,\n\nich weiß, was Sie mit einem alten Vorhang\nanstellen können. Nähen Sie mir ein Kleid\nfür eine einzige Nacht.\n\nEs soll bis zum Boden reichen.\nEs soll dunkel sein wie der Himmel\nüber den Dächern.\nUnd irgendwo soll es funkeln.\n\nVergessen Sie die Tasche nicht.\nIch muss etwas verstecken.\n\nFragen Sie nicht, wer ich bin."
-const ANTWORT := "Mademoiselle,\n\nniemand hat mich erkannt.\nAber alle haben geschaut.\n\nBehalten Sie den Rest vom Honorar\nund kaufen Sie eine bessere Lampe.\nSie werden sie brauchen."
+const Auftraege := preload("res://auftraege.gd")
+const Aufstieg := preload("res://aufstieg.gd")
+const Naht := preload("res://naht.gd")
 
 var seite := ""
 var g := Vector2(1280, 720)
 var uhr := 0.0
 var entwurf := {}
-var auftrag := false             # gerade am Geheimauftrag?
+var auftrag := {}                # der Auftrag, an dem Romy gerade näht (leer = freier Entwurf)
+var offen := {}                  # der Brief, der gerade gezeigt wird
+var ergebnis := {}               # wie gut wurde genäht? {"punkte", "sterne", ...}
+var genaeht := 0                 # Kennzahl vom zuletzt genähten Entwurf: unverändert muss er nicht noch einmal unter die Nadel
+var naht: Control
 
 var hinter: Control              # Dachkammer oder Bühne
 var raum: SubViewport
@@ -116,8 +121,10 @@ func _umbauen() -> void:
 	g = get_viewport_rect().size
 	for c in [hinter, blatt]:
 		c.size = g
-	_hintergrund(raum_name if not raum_name.is_empty() else "male", true)
-	if not seite.is_empty():
+	_hintergrund(raum_name if not raum_name.is_empty() else ort_bild() + "_start", true)
+	if seite == "naehspiel" and is_instance_valid(naht):   # mitten in der Naht nicht von vorn anfangen
+		naht.neue_groesse(g)
+	elif not seite.is_empty():
 		call(seite)
 
 
@@ -155,10 +162,42 @@ func _hintergrund(welcher: String, neu := false) -> void:
 
 
 func _male_raum(c: CanvasItem, welcher: String, gross: Vector2) -> void:
-	if welcher == "male":
-		Raum.male(c, gross)
-	else:
+	if welcher == "buehne":
 		Raum.buehne(c, gross)
+	else:
+		Aufstieg.Haeuser.schild = not welcher.ends_with("start")
+		Aufstieg.male_ort(c, gross, int(Spiel.stand["werkstatt"]), int(Spiel.stand["maschine"]))
+		Aufstieg.Haeuser.schild = true
+
+
+func ort_bild() -> String:
+	return Auftraege.ORTE[int(Spiel.stand["werkstatt"])]["bild"]
+
+
+# Die Seiten vom Aufstieg stehen in aufstieg.gd
+func auftraege() -> void:
+	_hintergrund(ort_bild())
+	Aufstieg.auftraege(self)
+
+
+func werkstatt() -> void:
+	_hintergrund(ort_bild())
+	Aufstieg.werkstatt(self)
+
+
+func umzug() -> void:
+	Aufstieg.umzug(self)
+
+
+func bilanz() -> void:
+	Aufstieg.bilanz(self)
+
+
+func zeige_letztes() -> void:   # was Romy zuletzt genäht hat, steht in der Werkstatt
+	var e: Dictionary = Spiel.letzter if Spiel.letzter.has("stoffe") else vorbilder[0]
+	modell.bilder = verzierung.bilder(e)
+	verzierung.male_neu(e)
+	modell.zeige(e)
 
 
 func _seite(name: String, wo: Rect2) -> void:
@@ -193,8 +232,8 @@ func zeige() -> void:   # den Entwurf anziehen
 # =================================================================
 
 func start() -> void:
-	auftrag = false
-	_hintergrund("male")
+	auftrag = {}
+	_hintergrund(ort_bild() + "_start")
 	var h := hoch()
 	_seite("start", Rect2(0, g.y * 0.17, g.x, g.y * 0.55) if h else Rect2(Vector2.ZERO, g))
 	seitlich = 0.0 if h else -0.22
@@ -204,6 +243,7 @@ func start() -> void:
 	_vorbild()
 	if h:
 		UI.bild(blatt, Rect2(0, g.y * 0.66, g.x, g.y * 0.34), func(c): _verlauf(c, Rect2(Vector2.ZERO, c.size), Color(0.05, 0.03, 0.04, 0), Color(0.05, 0.03, 0.04, 0.92)))
+		UI.bild(blatt, Rect2(0, 0, g.x, 330), func(c): _verlauf(c, Rect2(Vector2.ZERO, c.size), Color(0.05, 0.03, 0.04, 0.86), Color(0.05, 0.03, 0.04, 0)))
 	else:
 		UI.bild(blatt, Rect2(0, 0, g.x * 0.55, g.y), func(c): _verlauf(c, Rect2(Vector2.ZERO, c.size), Color(0.05, 0.03, 0.04, 0.80), Color(0.05, 0.03, 0.04, 0), true))
 	var x := 40.0 if h else 70.0
@@ -211,14 +251,25 @@ func start() -> void:
 	var mitte := HORIZONTAL_ALIGNMENT_CENTER if h else HORIZONTAL_ALIGNMENT_LEFT
 	UI.schild(blatt, "ATELIER", Rect2(x + 4, 34 if h else 84, b, 40), 30, Color(UI.PAPIER, 0.85), UI.gesperrt(14), mitte)
 	UI.schild(blatt, "Zwirn", Rect2(x - 4, 58 if h else 112, b, 170), 168, UI.PAPIER, UI.kursiv, mitte)
-	var y := g.y * 0.735 if h else 316.0
-	var neu := Spiel.auftrag == 0
-	UI.knopf(blatt, "Der Geheimauftrag" if neu else "Geheimauftrag, noch einmal", Rect2(x, y, b, 82), "rot", 27, brief)
-	UI.knopf(blatt, "Frei entwerfen", Rect2(x, y + 96, b, 74), "hell", 25, func(): _beginne(false))
-	UI.knopf(blatt, "Lookbook", Rect2(x, y + 184, b / 2.0 - 6, 62), "hell", 21, lookbook)
-	UI.knopf(blatt, "Alle Spiele", Rect2(x + b / 2.0 + 6, y + 184, b / 2.0 - 6, 62), "hell", 21, func():
+	var y := g.y * 0.725 if h else 306.0
+	var n: Dictionary = Auftraege.naechster(Spiel.stand)
+	if not n.is_empty():
+		var text: String = "Der Geheimauftrag" if n["id"] == "x1" else ("Ein neuer Brief von X" if n["wer"] == "X" else "Post von " + n["wer"])
+		UI.knopf(blatt, text, Rect2(x, y, b, 80), "rot", 26, zeige_brief.bind(n))
+	elif Auftraege.darf_umziehen(Spiel.stand):
+		UI.knopf(blatt, "Zeit zum Umziehen!", Rect2(x, y, b, 80), "rot", 26, werkstatt)
+	else:
+		UI.knopf(blatt, "Alle Aufträge geschafft", Rect2(x, y, b, 80), "rot", 26, auftraege)
+	UI.knopf(blatt, "Frei entwerfen", Rect2(x, y + 92, b, 70), "hell", 24, func(): _beginne({}))
+	var hb := b / 2.0 - 6
+	UI.knopf(blatt, "Aufträge", Rect2(x, y + 174, hb, 60), "hell", 21, auftraege)
+	UI.knopf(blatt, "Werkstatt", Rect2(x + hb + 12, y + 174, hb, 60), "hell", 21, werkstatt)
+	UI.knopf(blatt, "Lookbook", Rect2(x, y + 246, hb, 60), "hell", 21, lookbook)
+	UI.knopf(blatt, "Alle Spiele", Rect2(x + hb + 12, y + 246, hb, 60), "hell", 21, func():
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("location.href = '/'"))
+	if Spiel.stand["sterne"].size() > 0:
+		Aufstieg.taler(blatt, Rect2(24, 20, 150, 46), Spiel.stand["taler"], UI.PAPIER, 30)
 	_ton_knopf(Vector2(g.x - 150, 20))
 
 
@@ -269,89 +320,83 @@ func _vorbilder() -> Array:
 
 
 # =================================================================
-#  DER GEHEIMAUFTRAG
+#  EIN BRIEF KOMMT AN
 # =================================================================
 
+func zeige_brief(a: Dictionary) -> void:
+	offen = a
+	brief()
+
+
 func brief() -> void:
+	_hintergrund(ort_bild())
 	_seite("brief", Rect2(Vector2.ZERO, Vector2(10, 10)))
 	rahmen.visible = false
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.72)))
 	var b := minf(g.x - 60.0, 620.0)
 	var u := Vector2(b, b * 0.62)
 	var o := (g - u) / 2.0
-	UI.schild(blatt, "Kurz nach Mitternacht raschelt es an der Tür.", Rect2(20, o.y - 110, g.x - 40, 60), 38, UI.PAPIER, UI.kursiv)
-	var k := Button.new()   # schwarzer Umschlag mit rotem Siegel
+	UI.schild(blatt, offen["auftakt"], Rect2(20, o.y - 110, g.x - 40, 60), 38, UI.PAPIER, UI.kursiv)
+	var k := Button.new()
 	k.flat = true
 	k.position = o
 	k.size = u
 	k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	var bild := UI.bild(k, Rect2(Vector2.ZERO, u), func(c):
-		c.draw_rect(Rect2(Vector2(8, 14), u), Color(0, 0, 0, 0.5))
-		_verlauf(c, Rect2(Vector2.ZERO, u), Color("26222a"), Color("121015"))
-		c.draw_polyline(PackedVector2Array([Vector2(0, u.y), Vector2(u.x * 0.42, u.y * 0.46), Vector2(u.x * 0.58, u.y * 0.46), u]), Color(1, 1, 1, 0.10), 2.0, true)
-		c.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(u.x, 0), Vector2(u.x * 0.54, u.y * 0.58), Vector2(u.x * 0.46, u.y * 0.58)]), Color("302b36"))
-		c.draw_polyline(PackedVector2Array([Vector2.ZERO, Vector2(u.x * 0.46, u.y * 0.58), Vector2(u.x * 0.54, u.y * 0.58), Vector2(u.x, 0)]), Color(0, 0, 0, 0.6), 3.0, true)
-		var m := Vector2(u.x / 2.0, u.y * 0.55)
-		var r := u.x * 0.085
-		var siegel := PackedVector2Array()
-		for i in 28:
-			siegel.append(m + Vector2.from_angle(i * TAU / 28.0) * r * (1.0 + 0.07 * sin(i * 2.7)))
-		c.draw_colored_polygon(siegel, Color("8a0f1a"))
-		c.draw_circle(m, r * 0.74, Color("a81624"))
-		c.draw_arc(m, r * 0.74, PI * 0.9, PI * 1.7, 20, Color(1, 0.7, 0.7, 0.5), 3.0, true)
-		UI.text(c, m + Vector2(0, r * 0.36), "X", int(r * 1.0), Color("5a0810"), r * 2.0, UI.kursiv))
-	bild.name = "Umschlag"
-	k.pressed.connect(_brief_auf.bind(BRIEF, "Auftrag annehmen", func(): _beginne(true)))
+	UI.bild(k, Rect2(Vector2.ZERO, u), func(c): Aufstieg.umschlag(c, Rect2(Vector2.ZERO, u), offen))
+	k.pressed.connect(_brief_auf.bind(offen["brief"], "Auftrag annehmen", func(): _beginne(offen)))
 	blatt.add_child(k)
-	UI.schild(blatt, "Antippen, um das Siegel zu brechen", Rect2(20, o.y + u.y + 46, g.x - 40, 40), 26, Color(UI.PAPIER, 0.75))
+	UI.schild(blatt, "Antippen, um das Siegel zu brechen", Rect2(20, o.y + u.y + 46, g.x - 40, 40), 26, Color(UI.PAPIER, 0.85))
 	UI.knopf(blatt, "Zurück", Rect2(24, 24, 150, 52), "hell", 19, start)
 	Spiel.ton("papier")
 
 
-func _brief_auf(inhalt: String, knopf: String, weiter: Callable) -> void:
-	Spiel.ton("siegel")
+func _brief_auf(inhalt: String, knopf: String, weiter: Callable, lohn := 0) -> void:
+	Spiel.ton("siegel" if lohn == 0 else "papier")
 	for k in blatt.get_children():
 		k.queue_free()
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color(0.03, 0.02, 0.03, 0.72)))
+	var h := hoch()
 	var b := minf(g.x - 48.0, 620.0)
 	var zeilen := inhalt.split("\n")
-	var gross := mini(30, int((g.y - 260.0) / zeilen.size() / 1.30))
+	var gross := mini(30, int((g.y - (300.0 if h else 170.0)) / zeilen.size() / 1.30))
+	gross = UI.passend(UI.kursiv, inhalt, b - 100.0, gross)
 	var zh := gross * 1.30
-	var hoehe := zeilen.size() * zh + 120.0
-	var o := Vector2((g.x - b) / 2.0, maxf((g.y - hoehe - 100.0) / 2.0, 10.0))
+	var hoehe := zeilen.size() * zh + 116.0
+	var o := Vector2((g.x - b) / 2.0, maxf((g.y - hoehe - 100.0) / 2.0, 10.0)) if h else Vector2(g.x * 0.40 - b / 2.0, maxf((g.y - hoehe) / 2.0, 10.0))
 	UI.bild(blatt, Rect2(o, Vector2(b, hoehe)), func(c):
 		c.draw_rect(Rect2(Vector2(10, 14), c.size), Color(0, 0, 0, 0.45))
 		_verlauf(c, Rect2(Vector2.ZERO, c.size), Color("fbf6ea"), Color("efe5d0"))
 		for i in zeilen.size():
-			UI.text(c, Vector2(54, 64 + i * zh), zeilen[i], gross, UI.TINTE, 0.0, UI.kursiv)
-		UI.text(c, Vector2(b - 110, hoehe - 30), "X", 60, UI.ROT, 0.0, UI.kursiv))
-	UI.knopf(blatt, knopf, Rect2(g.x / 2.0 - 210, minf(o.y + hoehe + 24, g.y - 84), 420, 72), "rot", 24, weiter)
+			UI.text(c, Vector2(54, 62 + i * zh), zeilen[i], gross, UI.TINTE, 0.0, UI.kursiv)
+		Aufstieg.siegel(c, Vector2(b - 74, hoehe - 66), 42.0, offen))
+	var kr := Rect2(g.x / 2.0 - 210, minf(o.y + hoehe + 24, g.y - 84), 420, 72) if h else Rect2(o.x + b + 36, g.y / 2.0 - 36, minf(g.x - o.x - b - 60, 340), 76)
+	if lohn > 0:
+		Aufstieg.taler(blatt, Rect2(kr.position.x + (60 if not h else 130), o.y - 74 if h and o.y > 80 else kr.position.y - 78, 220, 60), lohn, Color("ffe3a0"), 46)
+	UI.knopf(blatt, knopf, kr, "rot", 24, weiter)
 
 
-# Was sich die geheimnisvolle Person wünscht, und ob es schon stimmt
+# Was gewünscht ist, ob es schon stimmt, und wo man es findet
 func wuensche() -> Array:
-	var funkelt: bool = 5 in Entwurf.benutzt(entwurf) or entwurf["details"].any(func(d): return d["art"] in ["strass", "perle"])
-	return [["Bodenlang", entwurf["laenge"] > 0.9, "Bodenlang wird es unter „Schnitt“ mit dem Regler Länge."],
-		["Dunkel wie die Nacht", Entwurf.helligkeit(entwurf) < 0.24, "Dunkler wird es unter „Stoff“, zum Beispiel mit Samt."],
-		["Etwas, das funkelt", funkelt, "Zum Funkeln nimm Zirkus-Glitzer, Perlen oder Strass."],
-		["Eine Tasche", entwurf["details"].any(func(d): return d["art"] == "tasche"), "Die Tasche findest du unter „Verzieren“."]]
+	return auftrag.get("wuensche", []).map(func(w): return [Auftraege.WUENSCHE[w][0], Auftraege.erfuellt(w, entwurf), Auftraege.WUENSCHE[w][1]])
 
 
-func _beginne(geheim: bool) -> void:
-	auftrag = geheim
-	if geheim and Spiel.geheim.has("stoffe"):
-		entwurf = Spiel.geheim.duplicate(true)
-	elif geheim:
+func _beginne(a: Dictionary) -> void:
+	auftrag = a
+	genaeht = 0
+	titel = {}
+	if not a.is_empty() and Spiel.angefangen.has(a["id"]):
+		entwurf = Spiel.angefangen[a["id"]].duplicate(true)
+	elif a.get("id", "") == "x1":
 		entwurf = Entwurf.neu()
 		for t in entwurf["stoffe"]:
 			entwurf["stoffe"][t] = Entwurf.neuer_stoff(2, Entwurf.RESTE[1]["farbe"])
 		entwurf["stoffe"]["ueber"] = Entwurf.neuer_stoff(4, Entwurf.RESTE[3]["farbe"])
-	elif Spiel.letzter.has("stoffe"):
+	elif a.is_empty() and Spiel.letzter.has("stoffe"):
 		entwurf = Spiel.letzter.duplicate(true)
 	else:
 		entwurf = Entwurf.neu()
 		for t in ["ober", "unten", "aermel"]:
-			entwurf["stoffe"][t] = Entwurf.neuer_stoff(2, "a3121f")
+			entwurf["stoffe"][t] = Entwurf.neuer_stoff(2, "a3121f" if a.is_empty() else "dcc7a0")
 	reiter = "schnitt"
 	stoff_teil = "alles"
 	rolle_merken.clear()
@@ -368,7 +413,7 @@ func _beginne(geheim: bool) -> void:
 const REITER := {"schnitt": "Schnitt", "stoff": "Stoff", "extras": "Extras", "zier": "Verzieren", "model": "Model"}
 
 func tisch() -> void:
-	_hintergrund("male")
+	_hintergrund(ort_bild())
 	var h := hoch()
 	var hoehe := clampf(g.y * 0.43, 520.0, 700.0)
 	var feld := Rect2(0, g.y - hoehe, g.x, hoehe) if h else Rect2(g.x - 560, 0, 560, g.y)
@@ -382,18 +427,18 @@ func tisch() -> void:
 		_merke()
 		start())
 	UI.knopf(blatt, "Fertig", Rect2((g.x if h else g.x - 560) - 176, 16, 160, 52), "rot", 21, fertig)
-	if auftrag:
+	if not auftrag.is_empty():
 		karten.append(UI.bild(blatt, Rect2(20, 84, 300, 150), func(c):
 			var w := wuensche()
-			c.draw_rect(Rect2(Vector2(-8, -10), Vector2(270, 152)), Color(0.05, 0.03, 0.05, 0.62))
+			c.draw_rect(Rect2(Vector2(-8, -10), Vector2(284, 20 + w.size() * 33.0)), Color(0.05, 0.03, 0.05, 0.62))
 			for i in w.size():
 				var y := 24.0 + i * 33.0
 				c.draw_circle(Vector2(11, y - 8), 10, Color(0, 0, 0, 0.35))
 				c.draw_arc(Vector2(11, y - 8), 10, 0, TAU, 20, UI.PAPIER, 1.6, true)
 				if w[i][1]:
 					c.draw_polyline(PackedVector2Array([Vector2(5, y - 8), Vector2(10, y - 3), Vector2(19, y - 16)]), UI.GOLD, 3.5, true)
-				UI.text(c, Vector2(31, y + 1), w[i][0], 24, Color(0, 0, 0, 0.6), 0.0, UI.kursiv)
-				UI.text(c, Vector2(30, y), w[i][0], 24, UI.PAPIER if not w[i][1] else Color("f0d28a"), 0.0, UI.kursiv)))
+				UI.text(c, Vector2(31, y + 1), w[i][0], UI.passend(UI.kursiv, w[i][0], 240.0, 24), Color(0, 0, 0, 0.6), 0.0, UI.kursiv)
+				UI.text(c, Vector2(30, y), w[i][0], UI.passend(UI.kursiv, w[i][0], 240.0, 24), UI.PAPIER if not w[i][1] else Color("f0d28a"), 0.0, UI.kursiv)))
 	# Das Papier mit den Reitern
 	var p := Panel.new()
 	p.add_theme_stylebox_override("panel", UI.flach(UI.PAPIER))
@@ -459,8 +504,8 @@ func _schau_hin() -> void:
 
 
 func _merke() -> void:
-	if auftrag:
-		Spiel.geheim = entwurf.duplicate(true)
+	if not auftrag.is_empty():
+		Spiel.angefangen[auftrag["id"]] = entwurf.duplicate(true)
 	else:
 		Spiel.letzter = entwurf.duplicate(true)
 	Spiel.speichere()
@@ -603,11 +648,11 @@ func _reiter_stoff(p: Control, b: float) -> float:
 			tisch.call_deferred())
 	_baue_proben()
 	var tex := proben.get_texture()
-	if auftrag:
+	if auftrag.get("ort", 1) == 0:
 		y = _ueberschrift(p, y, "Schätze aus der Dachkammer")
 		y = _reihe(p, y, b, Vector2(168, 190), range(5).map(func(i): return [i, Entwurf.RESTE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(7, 7, k.x - 14, 146), Rect2(((n + 9) % 3) * 240 + 46, int((n + 9) / 3.0) * 240 + 46, 156, 148)),
 			func(n): return _stoff()["stoff"] == Entwurf.RESTE[n]["stoff"] and _stoff()["farbe"] == Entwurf.RESTE[n]["farbe"], func(n): _setze_stoff({"stoff": Entwurf.RESTE[n]["stoff"], "farbe": Entwurf.RESTE[n]["farbe"], "muster": ""}))
-	y = _ueberschrift(p, y, "Alle Stoffe" if auftrag else "Stoff")
+	y = _ueberschrift(p, y, "Alle Stoffe" if auftrag.get("ort", 1) == 0 else "Stoff")
 	y = _reihe(p, y, b, Vector2(140, 164), range(9).map(func(i): return [i, Entwurf.STOFFE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(6, 6, k.x - 12, 128), Rect2((n % 3) * 240 + 46, int(n / 3.0) * 240 + 46, 150, 150)),
 		func(n): return _stoff()["stoff"] == n, func(n): _setze_stoff({"stoff": n}))
 	y = _farbwahl(p, y, b, "Farbe", func(): return _stoff()["farbe"], func(f): _setze_stoff({"farbe": f}))
@@ -1009,14 +1054,56 @@ func _stich_fertig() -> void:
 # =================================================================
 
 func fertig() -> void:
-	if auftrag:
-		var fehlt := wuensche().filter(func(w): return not w[1])
-		if not fehlt.is_empty():
-			_hinweis(fehlt[0][2])
-			Spiel.ton("nein")
-			return
+	var fehlt := wuensche().filter(func(w): return not w[1])
+	if not fehlt.is_empty():
+		_hinweis(fehlt[0][2])
+		Spiel.ton("nein")
+		return
 	_merke()
-	naehen()
+	if genaeht == _kennzahl():
+		enthuellung()
+	else:
+		naehspiel()
+
+
+func _kennzahl() -> int:   # ändert sich, sobald am Kleid etwas anders ist (Name und Model zählen nicht)
+	var e := entwurf.duplicate(true)
+	e.erase("name")
+	e.erase("model")
+	return hash(e)
+
+
+# Selbst nähen! Das Spiel dafür steht in naht.gd
+func naehspiel() -> void:
+	_seite("naehspiel", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	naht = Naht.new()
+	naht.g = g
+	naht.entwurf = entwurf
+	naht.maschine = int(Spiel.stand["maschine"])
+	naht.lampe = int(Spiel.stand["lampe"])
+	naht.koennen = Auftraege.stufe(Spiel.stand["erfahrung"])
+	naht.schwer = int(auftrag.get("ort", Spiel.stand["werkstatt"]))
+	naht.fertig.connect(_genaeht)
+	blatt.add_child(naht)
+
+
+func _genaeht(e: Dictionary) -> void:
+	genaeht = _kennzahl()
+	if e.is_empty():   # Romy hat allein genäht
+		ergebnis = {"punkte": 0, "sterne": 1}
+		naehen()
+		return
+	ergebnis = e
+	var vorher: int = Auftraege.stufe(Spiel.stand["erfahrung"])
+	for w in e["naehte"]:
+		Spiel.stand["erfahrung"] += int(round(w * 12.0))
+	ergebnis["aufgestiegen"] = Auftraege.stufe(Spiel.stand["erfahrung"]) > vorher
+	ergebnis["rekord"] = e["punkte"] > int(Spiel.stand["rekord"])
+	Spiel.stand["rekord"] = maxi(e["punkte"], int(Spiel.stand["rekord"]))
+	Spiel.speichere()
+	Spiel.ton("applaus" if e["sterne"] == 3 else "glissando")
+	bilanz()
 
 
 func _hinweis(text: String) -> void:
@@ -1119,7 +1206,8 @@ func titelseite() -> void:
 	_seite("titelseite", Rect2(Vector2.ZERO, Vector2(10, 10)))
 	rahmen.visible = false
 	if titel.is_empty() or titel.get("fuer", 0) != hash(entwurf):
-		titel = {"fuer": hash(entwurf), "grund": randi() % Titelbild.GRUENDE.size(), "dreh": 0.38, "name": entwurf["name"], "auftrag": auftrag}
+		titel = {"fuer": hash(entwurf), "grund": randi() % Titelbild.GRUENDE.size(), "dreh": 0.38, "name": entwurf["name"], "schlagzeile": auftrag.get("schlagzeile", []),
+			"zeile": Auftraege.ORTE[int(Spiel.stand["werkstatt"])]["zeile"], "nummer": Spiel.stand["sterne"].size() + (0 if Spiel.stand["sterne"].has(auftrag.get("id", "")) else 1)}
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
 	var h := hoch()
 	var hoehe := minf(g.y - 420.0, (g.x - 60.0) * 4.0 / 3.0) if h else g.y - 40.0
@@ -1166,17 +1254,60 @@ func titelseite() -> void:
 	y += 74.0
 	UI.knopf(blatt, "Ins Lookbook", Rect2(x, y, b, 72), "rot", 24, func():
 		_ins_lookbook(t)
-		if auftrag:
-			Spiel.auftrag = maxi(Spiel.auftrag, 1)
-			Spiel.geheim = {}   # beim nächsten Mal wieder von vorn
-			Spiel.speichere()
-			_hintergrund("male")
-			_brief_auf(ANTWORT, "Zum Lookbook", lookbook)
-		else:
-			lookbook())
+		_abrechnen())
 	y += 78.0
 	UI.knopf(blatt, "Zurück", Rect2(x, y, b, 46), "text", 25, enthuellung)
 	Spiel.ton("kamera")
+
+
+# Der Lohn: für einen Auftrag vom Kunden, sonst wird der Entwurf im Schaufenster verkauft
+func _abrechnen() -> void:
+	var sterne := int(ergebnis.get("sterne", 0))
+	if sterne == 0:   # aus dem Lookbook geholt: schon bezahlt
+		lookbook()
+		return
+	ergebnis = {}
+	var st: Dictionary = Spiel.stand
+	Spiel.letzter = entwurf.duplicate(true)
+	if auftrag.is_empty():
+		var l: int = Auftraege.lohn_frei(int(st["werkstatt"]), sterne)
+		st["taler"] += l
+		Spiel.speichere()
+		Spiel.ton("taler")
+		lookbook()
+		_melde_gross("Verkauft! Romy bekommt %d Taler." % l)
+		return
+	var id: String = auftrag["id"]
+	var l: int = Auftraege.lohn(auftrag, sterne, st["sterne"].has(id))
+	st["taler"] += l
+	st["sterne"][id] = maxi(sterne, int(st["sterne"].get(id, 0)))
+	Spiel.angefangen.erase(id)
+	Spiel.speichere()
+	offen = auftrag
+	auftrag = {}
+	seite = "dank"
+	dank_lohn = l
+	dank()
+	Spiel.ton("taler")
+
+
+var dank_lohn := 0
+
+func dank() -> void:   # die Antwort auf den Auftrag, mit dem Geld
+	_hintergrund(ort_bild())
+	_seite("dank", Rect2(Vector2.ZERO, Vector2(10, 10)))
+	rahmen.visible = false
+	Spiel.musik("musik_atelier")
+	_brief_auf(offen["antwort"], "In die Werkstatt", werkstatt, dank_lohn)
+
+
+func _melde_gross(text: String) -> void:   # kurze Nachricht unten, auf jeder Seite
+	var l := UI.schild(blatt, text, Rect2(g.x / 2.0 - minf(g.x - 40.0, 640.0) / 2.0, g.y - 110, minf(g.x - 40.0, 640.0), 72), 30, UI.PAPIER, UI.kursiv)
+	l.add_theme_stylebox_override("normal", UI.flach(Color(0.08, 0.05, 0.05, 0.94)))
+	var t := create_tween()
+	t.tween_interval(3.6)
+	t.tween_property(l, "modulate:a", 0.0, 0.5)
+	t.tween_callback(l.queue_free)
 
 
 func _sichere(t) -> void:
@@ -1208,7 +1339,7 @@ func _ins_lookbook(t) -> void:
 
 
 func lookbook() -> void:
-	_hintergrund("male")
+	_hintergrund(ort_bild())
 	_seite("lookbook", Rect2(Vector2.ZERO, Vector2(10, 10)))
 	rahmen.visible = false
 	Spiel.musik("musik_atelier")
@@ -1261,8 +1392,10 @@ func _oeffne(id: String) -> void:
 	for s in entwurf["stoffe"].values():
 		s["stoff"] = int(s["stoff"])
 	entwurf["model"]["haar"] = int(entwurf["model"]["haar"])
-	auftrag = false
+	auftrag = {}
 	titel = {}
+	ergebnis = {}
+	genaeht = _kennzahl()
 	enthuellung()
 
 
