@@ -7,7 +7,7 @@
 <title>Alma &amp; Papa Spielekiste</title>
 <link rel="icon" type="image/png" href="/symbol.png">
 <link rel="apple-touch-icon" href="/symbol.png">
-<meta name="theme-color" content="#2b1532">
+<meta name="theme-color" content="#38a9f0">
 <!-- Ein neues Spiel? Einfach einen <a class="spiel">-Block kopieren und Bild, Farbe und Texte anpassen. -->
 <style>
   * { box-sizing: border-box; margin: 0; }
@@ -16,17 +16,41 @@
     min-height: 100%; display: flex; flex-direction: column; color: #fff;
     font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
   }
+  /* Die Bühne: ein Stück Spielwelt. Oben Himmel mit Titel, an der Leine hängen Zettel, auf der Wiese stehen die Tiere, darunter kommen die Spiele */
+  #buehne { position: relative; z-index: 2; padding-bottom: 2.1rem; background: linear-gradient(#38a9f0, #8fdcff 62%, #d8f6ff); }
+  #buehne.nacht { background: linear-gradient(#141a52, #34388c 60%, #7a5fae); }
+  .welt { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+  .welt i { position: absolute; left: 0; right: 0; background-repeat: repeat-x; }
+  .wolken { top: 1.5rem; height: 150px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1100 150' width='1100' height='150'%3E%3Cg transform='translate(120 60) scale(1)' fill='%23fff'%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='26' cy='-12' r='26'/%3E%3Ccircle cx='56' cy='-2' r='21'/%3E%3Crect x='-22' y='0' width='99' height='20' rx='10'/%3E%3C/g%3E%3Cg transform='translate(470 95) scale(0.62)' fill='%23fff'%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='26' cy='-12' r='26'/%3E%3Ccircle cx='56' cy='-2' r='21'/%3E%3Crect x='-22' y='0' width='99' height='20' rx='10'/%3E%3C/g%3E%3Cg transform='translate(760 48) scale(1.15)' fill='%23fff'%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='26' cy='-12' r='26'/%3E%3Ccircle cx='56' cy='-2' r='21'/%3E%3Crect x='-22' y='0' width='99' height='20' rx='10'/%3E%3C/g%3E%3Cg transform='translate(1000 105) scale(0.5)' fill='%23fff'%3E%3Ccircle cx='0' cy='0' r='22'/%3E%3Ccircle cx='26' cy='-12' r='26'/%3E%3Ccircle cx='56' cy='-2' r='21'/%3E%3Crect x='-22' y='0' width='99' height='20' rx='10'/%3E%3C/g%3E%3C/svg%3E"); opacity: .92; }
+  .fern { bottom: 2.1rem; height: 150px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 150' width='900' height='150'%3E%3Cpath d='M0 90C80 20 170 20 260 80S420 130 500 70S680 0 760 50S860 110 900 90V150H0Z' fill='%237fd6b4'/%3E%3Cpath d='M0 125C120 70 230 80 330 118S560 130 650 96S830 100 900 125V150H0Z' fill='%235cc58e'/%3E%3C/svg%3E"); }
+  .nah { bottom: 2.1rem; height: 130px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1300 130' width='1300' height='130'%3E%3Cpath d='M0 96C110 60 220 62 330 92S560 112 680 78S920 60 1040 88S1240 112 1300 96V130H0Z' fill='%236fce54'/%3E%3Cg transform='translate(92 102) scale(1)'%3E%3Cpath d='M-5 0L-4-34H4L5 0Z' fill='%237a4326' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M-30-44a19 19 0 0 1 12-30a21 21 0 0 1 37 0a19 19 0 0 1 11 30a17 17 0 0 1-22 13a17 17 0 0 1-16 0a17 17 0 0 1-22-13z' fill='%232fa04e' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cpath d='M-17-56a13 13 0 0 1 14-16' fill='none' stroke='%2349be5c' stroke-width='6' stroke-linecap='round'/%3E%3C/g%3E%3Cg transform='translate(142 106) scale(0.72)'%3E%3Cpath d='M-5 0L-4-34H4L5 0Z' fill='%237a4326' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M-30-44a19 19 0 0 1 12-30a21 21 0 0 1 37 0a19 19 0 0 1 11 30a17 17 0 0 1-22 13a17 17 0 0 1-16 0a17 17 0 0 1-22-13z' fill='%2337ab55' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cpath d='M-17-56a13 13 0 0 1 14-16' fill='none' stroke='%2349be5c' stroke-width='6' stroke-linecap='round'/%3E%3C/g%3E%3Cpath transform='translate(420 122) scale(1)' d='M-34 2a14 14 0 0 1 8-25a19 19 0 0 1 34-6a16 16 0 0 1 24 14a11 11 0 0 1 2 17z' fill='%233fb257' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cg transform='translate(655 100) scale(1.08)'%3E%3Cpath d='M-5 0L-4-34H4L5 0Z' fill='%237a4326' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M-30-44a19 19 0 0 1 12-30a21 21 0 0 1 37 0a19 19 0 0 1 11 30a17 17 0 0 1-22 13a17 17 0 0 1-16 0a17 17 0 0 1-22-13z' fill='%232fa04e' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cpath d='M-17-56a13 13 0 0 1 14-16' fill='none' stroke='%2349be5c' stroke-width='6' stroke-linecap='round'/%3E%3C/g%3E%3Cpath transform='translate(715 120) scale(0.8)' d='M-34 2a14 14 0 0 1 8-25a19 19 0 0 1 34-6a16 16 0 0 1 24 14a11 11 0 0 1 2 17z' fill='%233fb257' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cg transform='translate(1010 106) scale(0.8)'%3E%3Cpath d='M-5 0L-4-34H4L5 0Z' fill='%237a4326' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M-30-44a19 19 0 0 1 12-30a21 21 0 0 1 37 0a19 19 0 0 1 11 30a17 17 0 0 1-22 13a17 17 0 0 1-16 0a17 17 0 0 1-22-13z' fill='%2337ab55' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cpath d='M-17-56a13 13 0 0 1 14-16' fill='none' stroke='%2349be5c' stroke-width='6' stroke-linecap='round'/%3E%3C/g%3E%3Cg transform='translate(1062 110) scale(1.02)'%3E%3Cpath d='M-5 0L-4-34H4L5 0Z' fill='%237a4326' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M-30-44a19 19 0 0 1 12-30a21 21 0 0 1 37 0a19 19 0 0 1 11 30a17 17 0 0 1-22 13a17 17 0 0 1-16 0a17 17 0 0 1-22-13z' fill='%232fa04e' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3Cpath d='M-17-56a13 13 0 0 1 14-16' fill='none' stroke='%2349be5c' stroke-width='6' stroke-linecap='round'/%3E%3C/g%3E%3Cpath transform='translate(1180 122) scale(0.9)' d='M-34 2a14 14 0 0 1 8-25a19 19 0 0 1 34-6a16 16 0 0 1 24 14a11 11 0 0 1 2 17z' fill='%233fb257' stroke='%232b1532' stroke-width='3.500' stroke-linejoin='round'/%3E%3C/svg%3E"); background-position-x: -3rem; }
+  .boden { bottom: 0; height: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 40' width='128' height='40'%3E%3Crect width='128' height='40' fill='%23a5562f'/%3E%3Cpath d='M0 27H128M20 14V27M84 14V27M52 27V40M116 27V40' stroke='%237c3a20' stroke-width='4' fill='none'/%3E%3Cpath d='M0 0H128V12q-8 9-16 0q-8 9-16 0q-8 9-16 0q-8 9-16 0q-8 9-16 0q-8 9-16 0q-8 9-16 0q-8 9-16 0V0z' fill='%238fe04a'/%3E%3Cpath d='M0 12q8 9 16 0q8 9 16 0q8 9 16 0q8 9 16 0q8 9 16 0q8 9 16 0q8 9 16 0q8 9 16 0' fill='none' stroke='%232b1532' stroke-width='3'/%3E%3Cpath d='M0 2H128' stroke='%23c6f77e' stroke-width='4'/%3E%3C/svg%3E"); background-size: auto 100%; }
+  .nacht .welt i { filter: brightness(.48) saturate(.85) hue-rotate(18deg); }
+  .nacht .welt .wolken { top: 0; height: 190px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 190' width='420' height='190'%3E%3Ccircle cx='31' cy='17' r='1.2' fill='%23fff'/%3E%3Ccircle cx='188' cy='100' r='1.9' fill='%23fff'/%3E%3Ccircle cx='345' cy='183' r='2.6' fill='%23fff'/%3E%3Ccircle cx='82' cy='76' r='1.2' fill='%23fff'/%3E%3Ccircle cx='239' cy='159' r='1.9' fill='%23fff'/%3E%3Ccircle cx='396' cy='52' r='2.6' fill='%23fff'/%3E%3Ccircle cx='133' cy='135' r='1.2' fill='%23fff'/%3E%3Ccircle cx='290' cy='28' r='1.9' fill='%23fff'/%3E%3Ccircle cx='27' cy='111' r='2.6' fill='%23fff'/%3E%3Ccircle cx='184' cy='4' r='1.2' fill='%23fff'/%3E%3Ccircle cx='341' cy='87' r='1.9' fill='%23fff'/%3E%3Ccircle cx='78' cy='170' r='2.6' fill='%23fff'/%3E%3Ccircle cx='235' cy='63' r='1.2' fill='%23fff'/%3E%3Ccircle cx='392' cy='146' r='1.9' fill='%23fff'/%3E%3Ccircle cx='129' cy='39' r='2.6' fill='%23fff'/%3E%3Ccircle cx='286' cy='122' r='1.2' fill='%23fff'/%3E%3Ccircle cx='23' cy='15' r='1.9' fill='%23fff'/%3E%3Ccircle cx='180' cy='98' r='2.6' fill='%23fff'/%3E%3Ccircle cx='337' cy='181' r='1.2' fill='%23fff'/%3E%3Ccircle cx='74' cy='74' r='1.9' fill='%23fff'/%3E%3Ccircle cx='231' cy='157' r='2.6' fill='%23fff'/%3E%3Ccircle cx='388' cy='50' r='1.2' fill='%23fff'/%3E%3Ccircle cx='125' cy='133' r='1.9' fill='%23fff'/%3E%3Ccircle cx='282' cy='26' r='2.6' fill='%23fff'/%3E%3Ccircle cx='19' cy='109' r='1.2' fill='%23fff'/%3E%3Ccircle cx='176' cy='2' r='1.9' fill='%23fff'/%3E%3C/svg%3E"); filter: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    #buehne:not(.nacht) .wolken { right: -1100px; animation: ziehen 120s linear infinite; }
+    @keyframes ziehen { to { transform: translateX(-1100px); } }
+  }
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    padding: calc(.7rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) .7rem calc(1.25rem + env(safe-area-inset-left));
+    padding: calc(.9rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) .5rem calc(1.25rem + env(safe-area-inset-left));
   }
-  h1 { font-size: clamp(1.15rem, 5vw, 1.7rem); font-weight: 800; line-height: 1.1; }
+  h1 {
+    font-size: clamp(1.6rem, 4.2vw, 3.1rem); font-weight: 900; line-height: 1; letter-spacing: .005em; color: #ffd52e; text-wrap: balance;
+    -webkit-text-stroke: .24em #2b1532; paint-order: stroke fill; filter: drop-shadow(0 .1em 0 #2b1532);
+  }
   .zu-listen[hidden] { display: none; }
   .zu-listen {
-    display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem 1rem; border-radius: 1.4rem;
-    background: #ffc92f; color: #3d2000; font-weight: 800; text-decoration: none; text-align: right; line-height: 1.15;
+    flex: none; display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .35rem 1.1rem; border-radius: 1.4rem; border: 3px solid #2b1532;
+    background: #ffc92f; color: #3d2000; font-weight: 800; text-decoration: none; text-align: right; line-height: 1.15; box-shadow: 0 .25rem 0 #2b1532;
   }
-  main { flex: 1; min-height: calc(100vh - 9rem); display: flex; flex-direction: column; }
+  .zu-listen:active { translate: 0 .2rem; box-shadow: 0 .05rem 0 #2b1532; }
+  .szene { display: grid; grid-template-columns: minmax(0, 1fr); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 52' width='240' height='52'%3E%3Cpath d='M8 7h30l-15 30z' fill='%23ff4f79' stroke='%232b1532' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M48 14h30l-15 30z' fill='%23ffc92f' stroke='%232b1532' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M105 17h30l-15 30z' fill='%233fd0e0' stroke='%232b1532' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M162 14h30l-15 30z' fill='%23a98bff' stroke='%232b1532' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M202 7h30l-15 30z' fill='%23ff8a3d' stroke='%232b1532' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M0 5Q120 31 240 5' fill='none' stroke='%232b1532' stroke-width='4'/%3E%3C/svg%3E") repeat-x 0 .2rem; }
+  @media (min-width: 760px) {
+    .szene { grid-template-columns: minmax(0, 1fr) fit-content(48%); align-items: end; }
+    #wiese:not([hidden]) { min-width: 13rem; }
+  }
+  main { flex: 1; min-height: calc(100vh - 17rem); display: flex; flex-direction: column; }
   .spiel {
     flex: 1 1 0; min-height: 15rem; position: relative; overflow: hidden; isolation: isolate;
     display: flex; flex-direction: column; justify-content: flex-end; gap: .3rem;
@@ -67,20 +91,19 @@
     .spiel:last-child:nth-child(4n+1) { grid-column: 1 / -1; }
   }
   @media (orientation: landscape) and (max-height: 480px) {
-    header { padding-block: .3rem; }
-    h1 { font-size: 1.15rem; }
+    header { padding-block: .4rem .2rem; }
+    h1 { font-size: 1.35rem; }
     .rekord { font-size: .85rem; padding-block: .15rem; }
     .rekord b { font-size: .95rem; }
     .spiel p { font-size: .95rem; }
   }
 
   /* Tierwiese: alle Familien-Tiere */
-  #wiese { position: relative; background: linear-gradient(#8fd0f8 0 46%, #7ac86a 46%, #55a84c); }
-  #wiese.nacht { background: linear-gradient(#1a2258, #3a3f80 46%, #2f5f3a 46%, #23492d); }
+  #wiese { min-width: 0; }   /* die Karte zum Tier richtet sich nach der ganzen Bühne */
   #wiese[hidden] { display: none; }
   .tiere {
     display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; justify-content: safe center;
-    padding: .4rem calc(1rem + env(safe-area-inset-right)) .5rem calc(1rem + env(safe-area-inset-left));
+    padding: .4rem calc(1.25rem + env(safe-area-inset-right)) .1rem 1.25rem;
   }
   .tiere::-webkit-scrollbar { display: none; }
   .tier { flex: none; width: 7.6rem; padding: 0 0 .2rem; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; border-radius: 1rem; }
@@ -95,7 +118,7 @@
     @keyframes huepf { 0%, 55%, 100% { transform: none; } 62% { transform: scale(1.06, .92); } 76% { transform: translateY(-.7rem) scale(.96, 1.05); } 90% { transform: scale(1.04, .95); } }
   }
   #info {
-    position: absolute; z-index: 5; top: calc(100% - .4rem); width: min(19rem, calc(100vw - 1.5rem)); padding: .9rem 1rem 1rem; border-radius: 1.2rem;
+    position: absolute; z-index: 5; top: calc(100% - 2.2rem); width: min(19rem, calc(100vw - 1.5rem)); padding: .9rem 1rem 1rem; border-radius: 1.2rem;
     background: #fff; color: #2d1f4a; box-shadow: 0 .5rem 1.6rem rgb(0 0 0 / .45); display: grid; gap: .45rem;
   }
   #info[hidden] { display: none; }
@@ -117,33 +140,30 @@
   }
 
   /* Pinnwand: Zettel, Entwürfe zum Abstimmen, Stupser */
-  #pinnwand {
-    background: radial-gradient(circle at 20% 30%, rgb(90 50 20 / .35) 0 1px, transparent 2px) 0 0/11px 13px, radial-gradient(circle at 70% 65%, rgb(255 230 180 / .3) 0 1px, transparent 2px) 0 0/9px 11px, #c18f58;
-    border-block: .55rem solid #7a4a28; box-shadow: inset 0 .5rem .8rem -.4rem rgb(50 20 0 / .55);
-  }
+  #pinnwand { min-width: 0; }
   #pinnwand[hidden] { display: none; }
   .wand {
-    display: flex; align-items: center; justify-content: safe center; gap: 1rem; overflow-x: auto; scrollbar-width: none; height: 13rem;
-    padding: .3rem calc(1.25rem + env(safe-area-inset-right)) .3rem calc(1.25rem + env(safe-area-inset-left));
+    display: flex; align-items: flex-start; gap: .9rem; overflow-x: auto; scrollbar-width: none; height: 11.6rem;
+    padding: .75rem calc(1.25rem + env(safe-area-inset-right)) 0 calc(1.25rem + env(safe-area-inset-left));
   }
   .wand::-webkit-scrollbar { display: none; }
   .zettel {
-    flex: none; position: relative; width: 11.5rem; height: 10.4rem; padding: 1.35rem .9rem .7rem; border: 0; background: var(--papier); color: #2d1f2a; font: inherit; text-align: left; cursor: pointer;
-    display: flex; flex-direction: column; justify-content: space-between; gap: .3rem; rotate: var(--schief); box-shadow: .15rem .35rem .5rem rgb(50 20 0 / .45); transition: rotate .2s, translate .2s;
+    flex: none; position: relative; width: 10.6rem; height: 9.6rem; padding: 1.3rem .8rem .6rem; border: 3px solid #2b1532; border-radius: .5rem; background: var(--papier); color: #2b1532; font: inherit; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; gap: .3rem; rotate: var(--schief); transform-origin: 50% 0; box-shadow: 0 .3rem 0 rgb(43 21 50 / .55); transition: rotate .25s;
   }
-  .zettel::before { content: ""; position: absolute; top: .35rem; left: 50%; width: .95rem; height: .95rem; margin-left: -.475rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--nadel) 30%); box-shadow: .1rem .25rem .2rem rgb(0 0 0 / .35); z-index: 1; }
-  .zettel p { font-size: 1.02rem; font-weight: 600; line-height: 1.28; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
+  .zettel::before { content: ""; position: absolute; top: -.55rem; left: 50%; width: .85rem; height: 1.7rem; margin-left: -.425rem; border: 3px solid #2b1532; border-radius: .3rem; background: var(--nadel); z-index: 1; }   /* Wäscheklammer */
+  .zettel p { font-size: 1rem; font-weight: 600; line-height: 1.28; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
   .zettel small { font-size: .88rem; line-height: 1.2; }
-  .zettel.bild { width: 7.9rem; height: 11rem; padding: .3rem .3rem 0; background: #fff; justify-content: flex-start; }
-  .zettel.bild img { width: 100%; height: 8.6rem; object-fit: cover; object-position: top; display: block; }
-  .zettel.bild span { display: flex; align-items: center; justify-content: center; gap: .3rem; font-weight: 800; font-size: 1.05rem; color: #a3121f; }
-  .zettel.neu { width: 8.4rem; align-items: center; justify-content: center; gap: .5rem; text-align: center; font-weight: 800; font-size: 1.05rem; line-height: 1.2; }
-  .zettel.neu b { width: 3rem; height: 3rem; border-radius: 50%; background: #a3121f; color: #fff; font-size: 2rem; line-height: 2.8rem; }
+  .zettel.bild { width: 7.2rem; padding: 0; overflow: visible; justify-content: flex-start; gap: 0; background: #fff; }
+  .zettel.bild img { width: 100%; height: 7.3rem; object-fit: cover; object-position: top; display: block; border-radius: .3rem .3rem 0 0; }
+  .zettel.bild span { flex: 1; display: flex; align-items: center; justify-content: center; gap: .3rem; font-weight: 800; font-size: .95rem; color: #a3121f; white-space: nowrap; }
+  .zettel.neu { width: 8.2rem; align-items: center; justify-content: center; gap: .5rem; text-align: center; font-weight: 800; font-size: 1.02rem; line-height: 1.2; }
+  .zettel.neu b { width: 3.1rem; height: 3.1rem; border-radius: 50%; border: 3px solid #2b1532; background: #ff4f79; color: #fff; font-size: 2rem; line-height: 2.5rem; box-shadow: 0 .2rem 0 #2b1532; }
   .zettel:focus-visible { outline: 4px solid #2b1532; outline-offset: 3px; }
-  @media (hover: hover) { .zettel:hover { rotate: 0deg; translate: 0 -.25rem; } }
+  @media (hover: hover) { .zettel:hover { rotate: calc(var(--schief) * -1); } }   /* schaukelt an der Leine */
   @media (prefers-reduced-motion: reduce) { .zettel { transition: none; } }
   .herz { width: 1.15em; height: 1.15em; flex: none; }
-  @media (orientation: landscape) and (max-height: 480px) { .wand { height: 11.6rem; } .zettel { height: 9.2rem; } .zettel p { -webkit-line-clamp: 3; } .zettel.bild { height: 9.8rem; } .zettel.bild img { height: 7.5rem; } }
+  @media (orientation: landscape) and (max-height: 480px) { .wand { height: 9.4rem; } .zettel { height: 7.7rem; } .zettel p { -webkit-line-clamp: 2; } .zettel.bild { width: 6.4rem; } .zettel.bild span { font-size: .8rem; } .zettel.bild img { height: 5.5rem; } .zettel.neu b { width: 2.4rem; height: 2.4rem; font-size: 1.5rem; line-height: 1.85rem; } }
 
   dialog { margin: auto; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.3rem 1.3rem 1.4rem; border: 0; border-radius: 1.2rem; background: #fffaf0; color: #2d1f2a; font: inherit; overflow: auto; }
   dialog::backdrop { background: rgb(25 8 30 / .72); }
@@ -216,18 +236,23 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pokal" viewBox="0 0 24 24"><path d="M6 3h12v2h3v2a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 13.9V17h3a1 1 0 0 1 1 1v3H7v-3a1 1 0 0 1 1-1h3v-3.1A5 5 0 0 1 7.3 11H7a4 4 0 0 1-4-4V5h3zm0 4H5a2 2 0 0 0 1 1.7zm12 0v1.7A2 2 0 0 0 19 7z" fill="currentColor"/></symbol></svg>
+<div id="buehne">
+<div class="welt" aria-hidden="true"><i class="wolken"></i><i class="fern"></i><i class="nah"></i><i class="boden"></i></div>
 <header>
   <h1>Alma &amp; Papa Spielekiste</h1>
   <a class="zu-listen" href="#bestenlisten" hidden><svg class="pokal"><use href="#pokal"/></svg><span>Bestenlisten</span></a>
 </header>
+<div class="szene">
 <section id="pinnwand" aria-label="Pinnwand" hidden>
   <div class="wand"></div>
 </section>
-<dialog id="blatt" aria-labelledby="blatt-titel"></dialog>
 <section id="wiese" aria-label="Alle Familien-Tiere" hidden>
   <div class="tiere"></div>
   <div id="info" role="status" hidden></div>
 </section>
+</div>
+</div>
+<dialog id="blatt" aria-labelledby="blatt-titel"></dialog>
 <main>
   <a class="spiel" href="/spiele/tier/" style="--farbe:#4a3aa0; --blick:50% 60%">
     <img src="/tier.jpg" alt="">
@@ -553,7 +578,7 @@ function zeigeInfo(knopf, t) {
   else teile.push(codeFrage(t));
   info.replaceChildren(...teile);
   info.hidden = false;
-  const w = $("#wiese").getBoundingClientRect(), k = knopf.getBoundingClientRect(), mitte = k.left + k.width / 2 - w.left;
+  const w = $("#buehne").getBoundingClientRect(), k = knopf.getBoundingClientRect(), mitte = k.left + k.width / 2 - w.left;
   const links = Math.min(Math.max(mitte - info.offsetWidth / 2, 12), w.width - info.offsetWidth - 12);
   info.style.left = links + "px";
   info.style.setProperty("--spitze", mitte - links + "px");
@@ -561,7 +586,8 @@ function zeigeInfo(knopf, t) {
 
 function zeigeWiese(d) {
   $("#wiese").hidden = !d.tiere.length;
-  $("#wiese").classList.toggle("nacht", d.nacht);
+  $("#buehne").classList.toggle("nacht", d.nacht);
+  $("meta[name=theme-color]").content = d.nacht ? "#141a52" : "#38a9f0";
   if (offen) return;   // nicht umbauen, während gerade jemand liest
   $(".tiere").replaceChildren(...d.tiere.map((t, i) => {
     const k = bau("button", ["tier", t.meins && "meins", t.hilfe && "hilfe", !t.schlaeft && t.ort !== "garten" && "wach"].filter(Boolean).join(" "));
@@ -702,7 +728,7 @@ function zeigeWand(d) {
     if (z.art === "entwurf") {
       const s = bau("span", "", herz(), z.herzen ? String(z.herzen) : "Stimm ab!");
       k.append(Object.assign(bau("img"), { src: "/bestenliste/pinnwand/bild?id=" + z.id, alt: z.text + " von " + z.wer, loading: "lazy" }), s);
-    } else k.append(bau("p", "", z.text), bau("small", "", bau("b", "", z.wer), bau("br"), vorWieLange(Date.now() / 1000 - z.vor)));
+    } else k.append(bau("p", "", z.text), bau("small", "", bau("b", "", z.wer)));
     k.onclick = () => oeffne(z);
     return k;
   });
