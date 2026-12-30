@@ -33,6 +33,7 @@ var strecke
 var welt
 var klasse := 1
 var hoechst_klasse := 640.0
+var fotos := {}              # kleine Bilder der Fahrzeuge für Tabelle und Siegerehrung: Nummer -> Textur
 var weiter_knopf: Button     # wer im Ziel ist, muss nicht auf die Computer warten
 var uhr := -VORLAUF          # die eigene Rennuhr (0 = Start)
 var bild_uhr := 0.0
@@ -219,9 +220,10 @@ func _neues_auto(nr: int, s: Dictionary, platz: int) -> void:
 	var knoten = AutoSkript.new()
 	welt.add_child(knoten)
 	var eigenes: bool = sichten.any(func(x): return x["nr"] == nr) and not Spiel.zu_zweit
-	knoten.baue(s["farbe"], s["name"], not eigenes)
+	knoten.baue(s["farbe"], s["name"], not eigenes, s.get("wagen", 0))
 	var a := {"name": s["name"], "farbe": s["farbe"], "knoten": knoten, "k": null, "bot": null, "pos": start["p"], "winkel": start["winkel"], "v": Vector2.ZERO,
 		"tempo": 0.0, "lenk": 0.0, "weg": start["weg"], "z": 0, "gemeldet": false, "letzter_ort": null, "ding_uhr": 0.0, "platz": platz + 1, "start": -start["weg"]}
+	fotos[nr] = AutoSkript.foto(self, s["farbe"], s.get("wagen", 0))
 	a["hoch"] = strecke.hoehe[start["index"]]
 	a["neig"] = 0.0
 	a["i"] = start["index"]
@@ -927,13 +929,22 @@ func _male_tabelle(g: Vector2) -> void:
 		hud.draw_style_box(UI.kasten(Color(farbe.darkened(0.45), 0.94), 16, Color("ffe45c") if meins else Color(1, 1, 1, 0.3), 4 if meins else 2), Rect2(o, Vector2(1040, hoch - 6)))
 		var y := o.y + hoch / 2.0 + 8.0
 		Maler.text(hud, Vector2(o.x + 22, y), "%d." % (i + 1), 32)
-		Maler.auto(hud, Vector2(o.x + 122, y - 10), hoch / 62.0, farbe)
+		_male_foto(t["nr"], Vector2(o.x + 122, y - 12), hoch * 1.02, farbe)
 		Maler.text(hud, Vector2(o.x + 180, y), t["name"], 30)
 		Maler.text(hud, Vector2(o.x + 480, y), Spiel.zeit_text(t["zeit"]) if t["zeit"] > 0.0 else "nicht im Ziel", 26, Color(1, 1, 1, 0.92))
 		if t["beste"] > 0.0 and t["beste"] < 999.0:
 			Maler.text(hud, Vector2(o.x + 640, y), "Runde " + Spiel.zeit_text(t["beste"]), 20, Color(0.7, 1, 0.6, 0.9))
 		Maler.text(hud, Vector2(o.x + 850, y), "+%d" % t["plus"], 30, Color("9dff8a"))
 		Maler.text(hud, Vector2(o.x + 950, y), str(t["punkte"]), 34, Color("ffe45c"))
+
+
+# Das Fahrzeug von der Seite, m = Mitte
+func _male_foto(nr: int, m: Vector2, hoch: float, farbe: Color) -> void:
+	if fotos.has(nr):
+		var k := Vector2(hoch * 220.0 / 150.0, hoch)
+		hud.draw_texture_rect(fotos[nr], Rect2(m - k / 2.0, k), false)
+	else:   # jemand, der erst später dazugekommen ist
+		Maler.auto(hud, m + Vector2(0, 4), hoch / 60.0, farbe)
 
 
 func _male_ehrung(g: Vector2) -> void:
@@ -954,12 +965,12 @@ func _male_ehrung(g: Vector2) -> void:
 		var o := Vector2(mitte + stufen[i][0], unten - stufen[i][1])
 		hud.draw_rect(Rect2(o.x - 115, o.y, 230, stufen[i][1]), [Color("ffc21f"), Color("c9d3e6"), Color("e8955a")][i])
 		hud.draw_rect(Rect2(o.x - 115, o.y, 230, 12), Color(1, 1, 1, 0.6))
-		Maler.auto(hud, o - Vector2(0, 34 + absf(sin(bild_uhr * 5.0 + i)) * 8.0), 2.3 - i * 0.25, AutoSkript.FARBEN[posmod(beste[i]["farbe"], 10)])
+		_male_foto(beste[i]["nr"], o - Vector2(0, 50 - i * 5 + absf(sin(bild_uhr * 5.0 + i)) * 8.0), 122.0 - i * 13.0, AutoSkript.FARBEN[posmod(beste[i]["farbe"], 10)])
 		Maler.text(hud, o + Vector2(0, 48), beste[i]["name"], 29, Color.WHITE, 226)
 		Maler.text(hud, o + Vector2(0, 86), "%d Punkte" % beste[i]["punkte"], 26, Color("3a2a6a"), 226, Color.WHITE)
 	for i in range(3, beste.size()):
 		var o := Vector2(mitte + 420.0, 190.0 + (i - 3) * 52.0)
-		Maler.auto(hud, o + Vector2(16, 0), 0.85, AutoSkript.FARBEN[posmod(beste[i]["farbe"], 10)])
+		_male_foto(beste[i]["nr"], o + Vector2(16, -2), 50.0, AutoSkript.FARBEN[posmod(beste[i]["farbe"], 10)])
 		Maler.text(hud, o + Vector2(62, 10), "%d. %s  %d" % [i + 1, beste[i]["name"], beste[i]["punkte"]], 26)
 
 

@@ -2,6 +2,7 @@ extends Node
 # Dieses Skript ist in JEDER Szene da (ein "Autoload" namens Spiel).
 # Es merkt sich Name, Farbe und Einstellungen, spielt Töne und leitet das Turnier beim Alleine-Spielen.
 
+const Wagen := preload("res://wagen.gd")
 const TurnierSkript := preload("res://turnier.gd")
 const SPEICHER := "user://racer.cfg"
 const Strecke := preload("res://strecke.gd")
@@ -19,6 +20,8 @@ signal turnier_ereignis(art: String, daten: Dictionary)
 
 var mein_name := ""
 var meine_farbe := 0
+var mein_wagen := 0          # welches Fahrzeug, siehe wagen.gd
+var zweiter_wagen := 3       # zu zweit an einem Bildschirm: das Fahrzeug von Spieler 2
 var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
 var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
 var kennung := ""          # geheime Nummer dieses Geräts, damit man nach einem Abbruch seine Punkte behält
@@ -58,6 +61,8 @@ func _ready() -> void:
 	if mein_name.is_empty():
 		mein_name = namen_ideen.pick_random()
 	meine_farbe = clampi(c.get_value("ich", "farbe", randi() % 10), 0, 9)
+	mein_wagen = clampi(c.get_value("ich", "wagen", 0), 0, Wagen.WAGEN.size() - 1)
+	zweiter_wagen = clampi(c.get_value("ich", "wagen2", 3), 0, Wagen.WAGEN.size() - 1)
 	kennung = c.get_value("ich", "kennung", "")
 	if kennung.is_empty():
 		kennung = "%08x%08x" % [randi(), randi()]
@@ -105,18 +110,22 @@ func starte_alleine(gegner: int, strecke: int, rennen: int, zwei := false) -> vo
 	turnier.runden = rennen
 	turnier.klasse = klasse
 	zu_zweit = zwei
-	turnier.dazu(1, mein_name, meine_farbe)
+	turnier.dazu(1, mein_name, meine_farbe, 0, mein_wagen)
+	var wagen := range(Wagen.WAGEN.size())   # die Computer suchen sich verschiedene Fahrzeuge aus
+	wagen.erase(mein_wagen)
+	wagen.erase(zweiter_wagen if zwei else -1)
+	wagen.shuffle()
 	var farben := range(10)
 	farben.erase(meine_farbe)
 	farben.shuffle()
 	if zwei:
-		turnier.dazu(2, zweiter_name, farben.pop_back())
+		turnier.dazu(2, zweiter_name, farben.pop_back(), 0, zweiter_wagen)
 	bots.clear()
 	var ideen := namen_ideen.duplicate()
 	ideen.erase(mein_name)
 	ideen.shuffle()
 	for i in mini(gegner, farben.size()):
-		turnier.dazu(10 + i, ideen[i], farben[i])
+		turnier.dazu(10 + i, ideen[i], farben[i], 0, wagen[i % wagen.size()])
 		# Je höher Klasse und Pokal, desto besser fahren sie
 		var k: Array = Strecke.KLASSEN[klasse]["koennen"]
 		var stufe := Strecke.reihenfolge().find(maxi(strecke, 0)) / 11.0
@@ -213,6 +222,8 @@ func speichere() -> void:
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "farbe", meine_farbe)
+	c.set_value("ich", "wagen", mein_wagen)
+	c.set_value("ich", "wagen2", zweiter_wagen)
 	c.set_value("ich", "kennung", kennung)
 	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ich", "name_fest", name_fest)

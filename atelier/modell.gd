@@ -99,6 +99,7 @@ func zeige(e: Dictionary) -> void:
 		_teil("_arm%d" % s, HAUT, 28, 90, {"teil": 2, "seite": s, "richtung": -s, "farbe": haut})
 		_teil("_bein%d" % s, HAUT, 32, 70, {"teil": 3, "seite": s, "richtung": -s, "farbe": haut, "bein_ab": Entwurf.bein_ab(e)})
 		_teil("_schuh%d" % s, HAUT, 28, 40, {"teil": 4, "seite": s, "richtung": s, "farbe": Color(mo["schuhe"]), "glanz": 1.0})
+		_teil("_absatz%d" % s, HAUT, 14, 16, {"teil": 8, "seite": s, "richtung": -s, "farbe": Color(mo["schuhe"]), "glanz": 1.0})
 	_haare(Entwurf.HAARE[haar % Entwurf.HAARE.size()], hf, str(mo.get("spitzen", "")), form)
 	var t: Dictionary = Entwurf.teile(e)
 	for name in t:

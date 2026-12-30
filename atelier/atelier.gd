@@ -303,7 +303,23 @@ func _schaerfe() -> void:
 func zeige() -> void:   # den Entwurf anziehen
 	modell.bilder = verzierung.bilder(entwurf)
 	verzierung.male_neu(entwurf)
-	modell.zeige(entwurf)
+	if not schuhblick:
+		modell.zeige(entwurf)
+		return
+	var e := entwurf.duplicate(true)   # beim Schuhe-Aussuchen hebt sie kurz den Saum
+	e["laenge"] = minf(e["laenge"], 0.74 if Entwurf.ist_hose(e) else 0.58)
+	e["schleppe"] = 0.0
+	e["ueber"] = "ohne"
+	modell.zeige(e)
+
+
+var schuhblick := false      # schaut die Kamera gerade auf die Schuhe?
+
+func _schau_schuhe(an: bool) -> void:
+	if schuhblick != an and seite == "tisch" and reiter == "model":
+		schuhblick = an
+		zeige()
+		_schau_hin()
 
 
 # =================================================================
@@ -495,6 +511,7 @@ const REITER := {"schnitt": "Schnitt", "stoff": "Stoff", "extras": "Extras", "zi
 
 func tisch() -> void:
 	Entwurf.ergaenze(entwurf)
+	schuhblick = false
 	_hintergrund(ort_bild())
 	var h := hoch()
 	var hoehe := clampf(g.y * 0.43, 520.0, 700.0)
@@ -572,13 +589,21 @@ func tisch() -> void:
 	inhalt.custom_minimum_size = Vector2(feld.size.x - 2, y + 24)
 	var name := reiter
 	rolle.set_deferred("scroll_vertical", rolle_merken.get(name, 0))
-	rolle.get_v_scroll_bar().value_changed.connect(func(w): rolle_merken[name] = int(w))
+	var leiste := rolle.get_v_scroll_bar()
+	leiste.value_changed.connect(func(w):
+		rolle_merken[name] = int(w)
+		if name == "model":   # ganz unten sind die Schuhe
+			var rest: float = leiste.max_value - leiste.page - w
+			if rest < 20.0:
+				_schau_schuhe(true)
+			elif rest > 140.0:
+				_schau_schuhe(false))
 
 
 func _schau_hin() -> void:
 	match reiter:
 		"model":
-			blick_soll = {"y": 1.655, "hoch": 0.62}
+			blick_soll = {"y": 1.655, "hoch": 0.62} if not schuhblick else {"y": 0.17, "hoch": 0.62}
 		"zier":
 			blick_soll = {"y": 1.02, "hoch": 1.86}
 		_:
@@ -643,6 +668,7 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 		k.pressed.connect(func():
 			Spiel.harfe(nr)
 			waehle.call(name)
+			_schau_schuhe(false)
 			geaendert())
 		z.add_child(k)
 	if 14.0 + eintraege.size() * (karte.x + 10.0) > breit:   # Platz am Ende, damit der Pfeil nie auf der letzten Karte liegt
@@ -975,6 +1001,7 @@ func _kreise(p: Control, y: float, b: float, titel: String, farben: Array, was: 
 		k.pressed.connect(func():
 			Spiel.harfe(i)
 			entwurf["model"][was] = wert
+			_schau_schuhe(was == "schuhe")
 			geaendert())
 		p.add_child(k)
 	return y + gr + 4.0

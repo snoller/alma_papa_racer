@@ -22,7 +22,7 @@ const LAENGSTENS := 300.0
 var phase := "lobby"        # lobby -> rennen -> ergebnis -> (rennen ...) -> ehrung -> lobby
 var runde := 0
 var uhr := 0.0
-var spieler := {}           # Nummer -> {"name", "farbe", "punkte", "dabei", "fertig", "zeit", "x", "beste"}
+var spieler := {}           # Nummer -> {"name", "farbe", "wagen", "punkte", "dabei", "fertig", "zeit", "x", "beste"}
 var strecke_wunsch := -1    # -1 = Zufall, sonst die erste Strecke. Danach geht es in Pokal-Reihenfolge weiter
 var klasse := 1             # Tempo-Klasse, siehe KLASSEN in strecke.gd
 var _plan := []             # welche Strecken gefahren werden
@@ -30,8 +30,8 @@ var _erster := -1.0
 var _warten := 0.0
 
 
-func dazu(nr: int, name: String, farbe: int, punkte := 0) -> void:
-	spieler[nr] = {"name": name, "farbe": farbe, "punkte": punkte, "dabei": false,
+func dazu(nr: int, name: String, farbe: int, punkte := 0, wagen := 0) -> void:
+	spieler[nr] = {"name": name, "farbe": farbe, "wagen": wagen, "punkte": punkte, "dabei": false,
 		"fertig": false, "zeit": -1.0, "x": 0.0, "beste": -1.0}
 
 
@@ -71,7 +71,7 @@ func liste() -> Dictionary:
 	var l := {}
 	for nr in spieler:
 		var s: Dictionary = spieler[nr]
-		l[nr] = {"name": s["name"], "farbe": s["farbe"], "punkte": s["punkte"], "dabei": s["dabei"]}
+		l[nr] = {"name": s["name"], "farbe": s["farbe"], "wagen": s["wagen"], "punkte": s["punkte"], "dabei": s["dabei"]}
 	return l
 
 
@@ -154,6 +154,6 @@ func _auswertung() -> void:
 		var p: int = platz_punkte[mini(platz, platz_punkte.size() - 1)]
 		var dazu_punkte: int = p if s["zeit"] > 0.0 else int(p / 2.0)   # nicht im Ziel: nur die Hälfte
 		s["punkte"] += dazu_punkte
-		tabelle.append({"nr": nummern[platz], "name": s["name"], "farbe": s["farbe"], "zeit": s["zeit"],
+		tabelle.append({"nr": nummern[platz], "name": s["name"], "farbe": s["farbe"], "wagen": s["wagen"], "zeit": s["zeit"],
 			"beste": s["beste"], "plus": dazu_punkte, "punkte": s["punkte"]})
 	ereignis.emit("ergebnis", {"runde": runde, "runden": runden, "tabelle": tabelle})

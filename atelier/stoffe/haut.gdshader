@@ -150,6 +150,7 @@ vec3 punkt(vec2 uv) {
 	if (teil == 3) return bein(uv);
 	if (teil == 4) return schuh(uv);
 	if (teil == 6) return straehne(uv);
+	if (teil == 8) return absatz(uv);
 	if (teil == 7) return knoten(uv);
 	return haar(uv);
 }
@@ -162,7 +163,7 @@ void vertex() {
 	vec3 n = cross(du, dv) * richtung;
 	n = length(n) > 1e-9 ? normalize(n) : vec3(0.0, UV.y < 0.5 ? 1.0 : -1.0, 0.0);
 	v_p = p;
-	if (teil == 1 || teil >= 5) p.y -= 0.036;   // der Kopf sitzt etwas tiefer, sonst wird der Hals zum Schwanenhals
+	if (teil == 1 || (teil >= 5 && teil < 8)) p.y -= 0.036;   // der Kopf sitzt etwas tiefer, sonst wird der Hals zum Schwanenhals
 	VERTEX = p;
 	NORMAL = n;
 	v_n = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);
@@ -289,7 +290,7 @@ void fragment() {
 	vec3 aus = f * l;
 	aus += f * vec3(0.55, 0.16, 0.10) * weich(dot(n, L_HAUPT), 0.6) * (1.0 - weich(dot(n, L_HAUPT), 0.0)) * 0.35 * float(teil < 4);   // Licht dringt etwas in die Haut
 	aus += spiegel(r, rauh) * (0.035 + 0.40 * fres) * g * ao;
-	if (teil >= 5) {   // Haare: Strähnen und ein Glanzband
+	if (teil >= 5 && teil < 8) {   // Haare: Strähnen und ein Glanzband
 		vec3 e0 = v_p - vec3(0.0, 1.785, 0.012);
 		bool locken = kraus > 0.5 || (teil == 5 && haarart > 2.5 && haarart < 3.5);
 		if (teil == 5) {

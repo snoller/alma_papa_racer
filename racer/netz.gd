@@ -227,7 +227,7 @@ func hallo(name: String, farbe: int, kennung: String, code: String) -> void:
 	_raum_an_alle(r)
 
 
-# Wünsche in der Lobby: "start", "runden", "farbe", "lobby"
+# Wünsche in der Lobby: "start", "runden", "farbe", "wagen", "lobby"
 @rpc("any_peer", "reliable")
 func wunsch(was: String, wert: int) -> void:
 	var r := _absender_raum()
@@ -238,6 +238,8 @@ func wunsch(was: String, wert: int) -> void:
 	match was:
 		"farbe":
 			t.spieler[id]["farbe"] = _freie_farbe(t, wert, id)
+		"wagen":
+			t.spieler[id]["wagen"] = clampi(wert, 0, 99)
 		"runden":
 			if id == r["chef"] and t.phase == "lobby":
 				t.runden = clampi(wert, 1, 9)
@@ -303,6 +305,7 @@ func verbinde(code: String) -> void:
 
 func _verbunden() -> void:
 	hallo.rpc_id(1, Spiel.mein_name, Spiel.meine_farbe, Spiel.kennung, _anfrage["code"])
+	wunsch.rpc_id(1, "wagen", Spiel.mein_wagen)
 
 
 func trenne() -> void:

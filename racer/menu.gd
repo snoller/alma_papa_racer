@@ -6,6 +6,7 @@ const UI := preload("res://ui.gd")
 const Anleitung := preload("res://anleitung.gd")
 const Bestenseite := preload("res://bestenseite.gd")
 const Auto := preload("res://auto.gd")
+const Wagen := preload("res://wagen.gd")
 const Bau := preload("res://bau.gd")
 const Strecke := preload("res://strecke.gd")
 const LILA := Color("5a4fd0")
@@ -113,13 +114,13 @@ func _zeige_name() -> void:
 	UI.knopf(inhalt, "Fertig", Rect2(660, 276, 330, 104), PINK, 46, fertig)
 	UI.knopf(inhalt, "Denk dir was aus", Rect2(290, 280, 340, 96), ORANGE, 32, func(): feld.text = Spiel.namen_ideen.pick_random())
 	UI.schild(inhalt, "Unter diesem Namen sehen dich die anderen, und so stehst du in der Bestenliste.\nEr gilt in allen Spielen, und du kannst ihn jederzeit ändern.", Rect2(140, 398, 1000, 90), 26)
-	_auto_buehne(inhalt, Rect2(390, 480, 500, 230), [Spiel.meine_farbe])
+	_auto_buehne(inhalt, Rect2(390, 480, 500, 230), [Vector2i(Spiel.meine_farbe, Spiel.mein_wagen)])
 
 
 # ---------- 3D-Autos im Menü: Sie drehen sich auf kleinen Scheiben ----------
 
 # Gibt zurück, wo die Namen hinkommen (unter jedes Auto)
-func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:
+func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:   # farben: [Vector2i(Farbe, Fahrzeug), ...]
 	var rahmen := SubViewportContainer.new()
 	rahmen.position = r.position
 	rahmen.size = r.size
@@ -146,7 +147,7 @@ func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:
 	var reihen := ceili(farben.size() / 5.0)
 	var kamera := Camera3D.new()
 	kamera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	var breite := maxf(pro_reihe * 4.6, r.size.x / r.size.y * 3.3 * reihen)
+	var breite := maxf(pro_reihe * 4.6, r.size.x / r.size.y * 4.3 * reihen)
 	kamera.size = breite * r.size.y / r.size.x   # so hoch ist der Bildausschnitt in Metern
 	fenster.add_child(kamera)
 	kamera.position = Vector3(0, 12, 20)
@@ -161,15 +162,15 @@ func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:
 		var in_reihe := mini(5, farben.size() - int(i / 5.0) * 5)
 		var x := ((i % 5) - (in_reihe - 1) / 2.0) * 4.6
 		var y := ((reihen - 1) / 2.0 - int(i / 5.0)) * kamera.size / reihen
-		var o := Vector3(x, 0, 0) + kamera.basis.y * (y + 0.25)
+		var o := Vector3(x, 0, 0) + kamera.basis.y * (y - 0.22)
 		var a = Auto.new()
 		fenster.add_child(a)
-		a.baue(farben[i], "", false)
+		a.baue(farben[i].x, "", false, farben[i].y)
 		a.position = o
 		a.set_meta("dreht", 0.9 + i * 0.05)
 		drehende.append(a)
 		Bau.knoten(modell, fenster, o)
-		orte.append(r.position + r.size / 2.0 + Vector2(x, -y + 1.15) * masstab)
+		orte.append(r.position + r.size / 2.0 + Vector2(x, -y + 1.6) * masstab)
 	return orte
 
 
@@ -217,8 +218,8 @@ func _zeige_start() -> void:
 	karte.size = Vector2(500, 410)
 	karte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inhalt.add_child(karte)
-	UI.knopf(karte, "<", Rect2(24, 90, 92, 110), LILA, 54, _andere_farbe.bind(-1))
-	UI.knopf(karte, ">", Rect2(384, 90, 92, 110), LILA, 54, _andere_farbe.bind(1))
+	UI.knopf(karte, "<", Rect2(24, 90, 92, 110), LILA, 54, _anderer_wagen.bind(-1))
+	UI.knopf(karte, ">", Rect2(384, 90, 92, 110), LILA, 54, _anderer_wagen.bind(1))
 	start_karte = Control.new()
 	start_karte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	karte.add_child(start_karte)
@@ -286,13 +287,30 @@ func _zeige_mein_auto() -> void:
 	for alt in start_karte.get_children():
 		alt.queue_free()
 	drehende.clear()
-	_auto_buehne(start_karte, Rect2(118, 16, 264, 222), [Spiel.meine_farbe])
-	UI.schild(start_karte, Auto.FARB_NAMEN[Spiel.meine_farbe], Rect2(118, 226, 264, 40), 26, Color("ffe45c"))
+	_auto_buehne(start_karte, Rect2(118, 10, 264, 186), [Vector2i(Spiel.meine_farbe, Spiel.mein_wagen)])
+	UI.schild(start_karte, Wagen.WAGEN[Spiel.mein_wagen]["name"], Rect2(100, 188, 300, 38), 27, Color("ffe45c"))
+	for i in 10:   # die Farben zum Antippen
+		var k := Button.new()
+		k.flat = true
+		k.position = Vector2(20 + i * 46, 228)
+		k.size = Vector2(46, 46)
+		k.tooltip_text = Auto.FARB_NAMEN[i]
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		k.draw.connect(func():
+			if i == Spiel.meine_farbe:
+				k.draw_circle(Vector2(23, 23), 21.0, Color.WHITE)
+			k.draw_circle(Vector2(23, 23), 16.0, Auto.FARBEN[i]))
+		k.pressed.connect(func():
+			Spiel.meine_farbe = i
+			Spiel.ton("klick", 0.9 + i * 0.03)
+			_zeige_mein_auto())
+		start_karte.add_child(k)
 
 
-func _andere_farbe(schritt: int) -> void:
-	Spiel.meine_farbe = posmod(Spiel.meine_farbe + schritt, 10)
+func _anderer_wagen(schritt: int) -> void:
+	Spiel.mein_wagen = posmod(Spiel.mein_wagen + schritt, Wagen.WAGEN.size())
 	Spiel.ton("klick", randf_range(0.9, 1.2))
+	Spiel.speichere()
 	_zeige_mein_auto()
 
 
@@ -438,19 +456,24 @@ func _rennen_aussuchen(zwei: bool) -> void:
 	UI.knopf(inhalt, "-", Rect2(240, 516, 84, 72), LILA, 48, aendern.bind(-1))
 	UI.knopf(inhalt, "+", Rect2(398, 516, 84, 72), LILA, 44, aendern.bind(1))
 	if zwei:
-		UI.schild(inhalt, "Spieler 2", Rect2(520, 512, 170, 80), 28)
+		UI.schild(inhalt, "Spieler 2", Rect2(506, 512, 150, 80), 26)
 		var feld := LineEdit.new()
 		feld.text = Spiel.zweiter_name
 		feld.max_length = 12
 		feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		feld.position = Vector2(690, 516)
-		feld.size = Vector2(270, 72)
+		feld.position = Vector2(662, 516)
+		feld.size = Vector2(190, 72)
 		feld.add_theme_font_size_override("font_size", 32)
 		feld.add_theme_stylebox_override("normal", UI.kasten(Color("1c1a3a"), 24, Color("ffe45c"), 4))
 		feld.add_theme_stylebox_override("focus", UI.kasten(Color("33306a"), 24, Color.WHITE, 6))
 		feld.text_changed.connect(func(t): Spiel.zweiter_name = t.strip_edges() if not t.strip_edges().is_empty() else "Spieler 2")
 		inhalt.add_child(feld)
-		UI.schild(inhalt, "WASD und E,\nPfeile und Enter", Rect2(970, 512, 250, 80), 22)
+		var wk := UI.knopf(inhalt, Wagen.WAGEN[Spiel.zweiter_wagen]["name"], Rect2(864, 516, 188, 72), LILA, 20, func(): pass)
+		wk.pressed.connect(func():
+			Spiel.zweiter_wagen = (Spiel.zweiter_wagen + 1) % Wagen.WAGEN.size()
+			Spiel.speichere()
+			wk.text = Wagen.WAGEN[Spiel.zweiter_wagen]["name"])
+		UI.schild(inhalt, "WASD und E,\nPfeile und Enter", Rect2(1056, 512, 180, 80), 19)
 	else:
 		var da := range(12).filter(func(i): return Spiel.gefahren(i)).size()
 		UI.schild(inhalt, "Du bist schon %d von 12 Strecken gefahren" % da if da > 0 else "Zwölf Strecken warten auf dich", Rect2(520, 512, 700, 80), 28, Color("ffe45c") if da < 12 else Color("9dff8a"))
@@ -609,7 +632,7 @@ func _zeige_lobby() -> void:
 
 	# Alle Mitspieler mit ihren Autos (bis zu zehn, zwei Reihen)
 	var nummern: Array = r["spieler"].keys()
-	var orte := _auto_buehne(inhalt, Rect2(40, 150, 1200, 400), nummern.map(func(nr): return r["spieler"][nr]["farbe"]))
+	var orte := _auto_buehne(inhalt, Rect2(40, 124, 1200, 428), nummern.map(func(nr): return Vector2i(r["spieler"][nr]["farbe"], r["spieler"][nr].get("wagen", 0))))
 	for i in nummern.size():
 		UI.schild(inhalt, r["spieler"][nummern[i]]["name"] + (" (Chef)" if nummern[i] == r["chef"] else ""), Rect2(orte[i] - Vector2(130, 4), Vector2(260, 34)), 25,
 			Color("ffe45c") if nummern[i] == ich else Color.WHITE)
@@ -630,13 +653,21 @@ func _zeige_lobby() -> void:
 		var kl: int = r.get("klasse", 1)
 		UI.knopf(inhalt, Strecke.KLASSEN[kl]["name"], Rect2(438, 600, 180, 80), Color("8a4fd0"), 25, func(): Netz.wuensche("klasse", (kl + 1) % 4))
 		UI.knopf(inhalt, "Los geht's!", Rect2(640, 590, 370, 100), PINK, 48, func(): Netz.wuensche("start"))
-		UI.knopf(inhalt, "Farbe", Rect2(1030, 596, 220, 84), GRUEN, 34, _farbe_wuenschen)
+		UI.knopf(inhalt, "Fahrzeug", Rect2(1030, 558, 220, 66), LILA, 28, _wagen_wuenschen)
+		UI.knopf(inhalt, "Farbe", Rect2(1030, 636, 220, 60), GRUEN, 28, _farbe_wuenschen)
 	else:
 		var chef: String = r["spieler"].get(r["chef"], {"name": "der Chef"})["name"]
 		UI.schild(inhalt, "Warte, bis %s startet ..." % chef, Rect2(60, 590, 920, 90), 40)
-		UI.knopf(inhalt, "Farbe", Rect2(1030, 596, 220, 84), GRUEN, 34, _farbe_wuenschen)
+		UI.knopf(inhalt, "Fahrzeug", Rect2(1030, 558, 220, 66), LILA, 28, _wagen_wuenschen)
+		UI.knopf(inhalt, "Farbe", Rect2(1030, 636, 220, 60), GRUEN, 28, _farbe_wuenschen)
 	if link_uhr > 0.0:
 		UI.schild(inhalt, link_info, Rect2(0, 118, 1280, 50), 30, Color("9dff8a"))
+
+
+func _wagen_wuenschen() -> void:
+	Spiel.mein_wagen = (Netz.raum["spieler"][multiplayer.get_unique_id()].get("wagen", 0) + 1) % Wagen.WAGEN.size()
+	Spiel.speichere()
+	Netz.wuensche("wagen", Spiel.mein_wagen)
 
 
 func _farbe_wuenschen() -> void:

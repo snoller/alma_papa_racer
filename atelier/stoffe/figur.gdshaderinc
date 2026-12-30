@@ -294,8 +294,17 @@ vec3 schuh(vec2 uv) {   // Pumps: von der Ferse zur Spitze
 	float breit = 0.027 * pow(sin(clamp(t * 0.93 + 0.055, 0.0, 1.0) * 3.14159), 0.55) + 0.006 * exp(-pow((t - 0.66) / 0.16, 2.0));
 	vec3 m = _bogen(a, b, c, t);
 	float hoch = mix(0.036, 0.013, smoothstep(0.1, 0.85, t));
-	vec3 p = m + vec3(cos(w) * breit, (sin(w) > 0.0 ? sin(w) * hoch * (1.0 - 0.25 * t) : sin(w) * 0.012), 0.0);
+	float spitze = sqrt(clamp((1.0 - t) * 9.0, 0.0, 1.0));   // vorne geschlossen
+	breit *= spitze; hoch *= spitze;
+	vec3 p = m + vec3(cos(w) * breit, (sin(w) > 0.0 ? sin(w) * hoch * (1.0 - 0.25 * t) : sin(w) * 0.012 * spitze), 0.0);
 	return p * vec3(seite, 1.0, 1.0);
+}
+
+vec3 absatz(vec2 uv) {   // schlank und nach unten schmaler
+	float w = uv.x * PI2, t = min(uv.y * 1.08, 1.0);
+	vec3 oben = bein_c() + vec3(0.0, -0.028, -0.036), fuss = vec3(bein_c().x, 0.001, bein_c().z - 0.044);
+	float r = mix(0.0165, 0.0055, smoothstep(0.0, 0.55, t)) * (uv.y > 0.98 ? 0.0 : 1.0);
+	return (mix(oben, fuss, t) + vec3(cos(w) * r, 0.0, sin(w) * r)) * vec3(seite, 1.0, 1.0);
 }
 
 vec3 stoffprobe(vec2 uv, out float tal) {
