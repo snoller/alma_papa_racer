@@ -240,6 +240,7 @@ func code_eingeben() -> void:
 
 
 const ERKLAERUNG := [
+	["Erst einmal: ausbrüten!", "Reibt das Ei mit dem Finger, bis es ganz warm ist.\nDas dauert keine halbe Minute, dann schlüpft euer Tier.\nZu zweit geht es schneller!"],
 	["Es braucht euch!", "Unter dem Namen seht ihr, wie es ihm geht:\nBauch, Laune, Sauberkeit, Schlaf und Gesundheit.\nEs lebt nach echter Uhrzeit und schläft nachts."],
 	["Kümmert euch!", "Füttern, spielen, baden. Mit dem Finger streicheln.\nHäufchen antippen, dann sind sie weg.\nJeder findet heraus, was es am liebsten isst!"],
 	["Macht es zu eurem Tier!", "Fürs Kümmern gibt es Taler für alle, zum Beispiel\nfür Hüte und Tapeten. Ihr könnt sein Fell bemalen, ihm\nSätze beibringen und ein eigenes Lied komponieren."],
@@ -249,20 +250,30 @@ func _male_erklaerung(c: Control, nr: int) -> void:
 	c.draw_style_box(UI.kasten(Color("8fc8e8"), 26, Color.WHITE, 3), Rect2(0, 0, 640, 270))
 	match nr:
 		0:
+			var w := fposmod(uhr * 16.0, 110.0)
+			Maler.weich(c, Vector2(320, 150), Vector2(190, 150), Color(1, 0.6, 0.25, 0.15 + w * 0.004))
+			if w < 98.0:
+				Maler.ei(c, Vector2(320, 254), 1.08, {"farbe": 1, "waerme": w, "neig": sin(uhr * 9.0) * 0.03})
+				for i in 3:
+					Maler.herz(c, Vector2(230 + i * 90, 120 - fposmod(uhr * 60.0 + i * 40.0, 100.0)), 13, Color("ff8a5a"))
+				Maler.zeigehand(c, Vector2(320 + sin(uhr * 6.0) * 66, 138), 0.85)
+			else:
+				Maler.wesen(c, Vector2(320, 252), 1.0, {"stufe": "baby", "farbe": 1, "zeit": uhr, "gesicht": "jubel"})
+		1:
 			Maler.wesen(c, Vector2(320, 252), 0.95, {"stufe": "kind", "farbe": 4, "zeit": uhr, "gesicht": ["froh", "traurig", "muede", "jubel"][int(uhr / 1.4) % 4]})
 			for i in 4:
 				Maler.essen(c, ["apfel", "eis", "fisch", "pizza"][i], Vector2([80, 170, 480, 570][i], 120 + sin(uhr * 2.0 + i) * 12), 0.95)
-		1:
+		2:
 			Maler.wesen(c, Vector2(220, 252), 0.95, {"stufe": "kind", "farbe": 1, "zeit": uhr, "gesicht": "jubel"})
 			for i in 4:
 				var t := fposmod(uhr * 0.6 + i * 0.25, 1.0)
 				Maler.herz(c, Vector2(150 + i * 45, 120 - t * 90), 14, Color(1, 0.3, 0.5, 1.0 - t))
 			Maler.haufen(c, Vector2(480, 236), 1.4, uhr)
-		2:
+		3:
 			var an := [{"kopf": "krone", "hals": "superumhang"}, {"gesicht": "herzbrille", "kopf": "blumenkranz"}, {"kopf": "piratenhut", "gesicht": "augenklappe"}]
 			for i in 3:
 				Maler.wesen(c, Vector2(115 + i * 205, 252), 0.8, {"stufe": "gross", "form": ["flitzer", "knuddel", "zottel"][i], "farbe": [5, 7, 3][i], "zeit": uhr + i, "an": an[i]})
-		3:
+		4:
 			Maler.wesen(c, Vector2(220, 252), 0.9, {"stufe": "teenie", "farbe": 6, "zeit": uhr, "gesicht": "sauer"})
 			Maler.form(c, PackedVector2Array([Vector2(400, 250), Vector2(478, 80), Vector2(502, 80), Vector2(580, 250)]), Color("e8763a"), 4.0)
 			c.draw_colored_polygon(PackedVector2Array([Vector2(452, 250), Vector2(490, 116), Vector2(528, 250)]), Color("4a2030"))
@@ -277,7 +288,7 @@ func erklaerung(nr: int, danach: Callable) -> void:
 	var p := _blatt(ERKLAERUNG[nr][0], 620, Callable())
 	_bild(p, Rect2(20, 86, 640, 270), _male_erklaerung.bind(nr))
 	UI.schild(p, ERKLAERUNG[nr][1], Rect2(24, 366, 632, 130), 26)
-	UI.knopf(p, "Weiter" if nr < 3 else "Alles klar!", Rect2(190, 516, 300, 82), PINK, 38, erklaerung.bind(nr + 1, danach))
+	UI.knopf(p, "Weiter" if nr < ERKLAERUNG.size() - 1 else "Alles klar!", Rect2(190, 516, 300, 82), PINK, 38, erklaerung.bind(nr + 1, danach))
 
 
 # =================================================================

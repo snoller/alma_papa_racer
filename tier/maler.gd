@@ -755,3 +755,14 @@ static func taler(ci: CanvasItem, m: Vector2, r: float) -> void:
 	scheibe(ci, m, r, Color("a86a00"))
 	scheibe(ci, m, r * 0.86, Color("ffd21f"))
 	herz(ci, m + Vector2(0, r * 0.05), r * 0.5, Color("c88a00"))
+
+
+# Eine Hand, die mit dem Zeigefinger auf h zeigt (für Hinweise)
+static func zeigehand(c: CanvasItem, h: Vector2, s: float, a := 1.0) -> void:
+	for w: Array in [[DUNKEL, 7.0], [Color("ffd8b0"), 0.0]]:   # erst der Umriss, dann die Haut
+		var f := Color(w[0], a)
+		c.draw_line(h, h + Vector2(8, 58) * s, f, (25.0 + w[1]) * s, true)
+		scheibe(c, h, (25.0 + w[1]) / 2.0 * s, f)
+		scheibe(c, h + Vector2(22, 78) * s, (35.0 + w[1] / 2.0) * s, f)
+		for i in 3:
+			scheibe(c, h + Vector2(26 + i * 15, 48 + i * 7) * s, (12.5 + w[1] / 2.0) * s, f)

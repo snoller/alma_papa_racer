@@ -62,6 +62,7 @@ var gestreichelt := 0.0
 var kuschel_pause := 0.0
 var ei_warm := 0.0
 var ei_uhr := 0.0
+var ei_ruhe := 9.0            # so lange hat niemand mehr gerieben (dann zeigt eine Hand, wie es geht)
 var finger := Vector2(-1000, -1000)
 var gedrueckt := false
 var weg := 0.0               # wie weit der Finger seit dem Antippen gewandert ist
@@ -311,7 +312,7 @@ func _baue_knoepfe() -> void:
 					liste.append(["Medizin", Color("e8404f"), "medizin", _medizin])
 				liste += [["Gestalten", Color("a050d8"), "pinsel", blaetter.gestalten], ["Tagebuch", Color("8a6a4a"), "buch", blaetter.tagebuch], ["Familie", Color("38a06a"), "leute", blaetter.familie]]
 		"ei":
-			liste = [["Ei bemalen", Color("a050d8"), "pinsel", blaetter.fell_malen], ["Familie", Color("38a06a"), "leute", blaetter.familie]]
+			liste = [["Wärmen", Color("ff6a3a"), "herz", _waerme_knopf], ["Ei bemalen", Color("a050d8"), "pinsel", blaetter.fell_malen], ["Familie", Color("38a06a"), "leute", blaetter.familie]]
 		"garten":
 			liste = [["Entschuldigen", Color("ff4f79"), "herz", blaetter.entschuldigen], ["Tagebuch", Color("8a6a4a"), "buch", blaetter.tagebuch], ["Familie", Color("38a06a"), "leute", blaetter.familie]]
 		"oma":
@@ -767,8 +768,36 @@ func _plappere(delta: float, t: Dictionary) -> void:
 	Spiel.ton({"froh": "froh", "garten": "grummel", "hunger": "frage", "langweilig": "frage", "muede": "gaehn", "krank": "traurig"}.get(was, "frage"), randf_range(0.95, 1.15))
 
 
+# Wärme sammeln (geht einmal pro Sekunde an den Server) und den Balken gleich mitwachsen lassen
+func _waerme(wieviel: float) -> void:
+	ei_warm += wieviel
+	ei_ruhe = 0.0
+	Leben.z["tier"]["waerme"] = minf(_t()["waerme"] + wieviel * 1.4, 99.0)
+
+
+func _waerme_knopf() -> void:
+	_waerme(2.5)
+	neig = randf_range(-0.09, 0.09)
+	Spiel.ton("schnurr", randf_range(1.0, 1.3))
+	for i in 5:
+		_teil(_tier_ort() - Vector2(randf_range(-90, 90), randf_range(60, 240)), Vector2(randf_range(-30, 30), -90), Color("ff8a5a"), randf_range(9, 16), 0.9)
+
+
+# Eine Hand macht vor, was zu tun ist
+func _male_reib_hilfe(c: CanvasItem, o: Vector2, s: float) -> void:
+	var a := clampf(ei_ruhe - 1.6, 0.0, 1.0)
+	if a <= 0.0 or blaetter.offen():
+		return
+	var h := o + Vector2(sin(uhr * 5.0) * 66.0, -86.0 + cos(uhr * 2.5) * 16.0) * s
+	for i in 3:
+		Maler.bogen(c, h, Vector2(34 + i * 13, 34 + i * 13), PI * 1.15, PI * 1.85, Color(1, 1, 1, a * (0.7 - i * 0.2)), 5.0)
+	Maler.zeigehand(c, h, 1.0, a)
+	Maler.text(c, o - Vector2(0, 262 * s), "Reib das Ei warm!", 44, Color(Color("ffe45c"), a), 620)
+
+
 func _bruete(delta: float, t: Dictionary) -> void:
 	ei_uhr -= delta
+	ei_ruhe += delta
 	if ei_warm > 0.0 and ei_uhr <= 0.0:
 		ei_uhr = 1.0
 		var wieviel := minf(ei_warm, 12.0)
@@ -830,6 +859,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			gedrueckt = false
 			if weg < 24.0:
 				_tippe(event.position)
+	elif event is InputEventMouseMotion and not gedrueckt and ort == "ei":   # am Computer reicht es, mit der Maus darüberzufahren
+		finger = event.position
+		_reibe(event.relative.length() * 0.7)
 	elif event is InputEventMouseMotion and gedrueckt:
 		var laenge: float = event.relative.length()
 		weg += laenge
@@ -846,7 +878,7 @@ func _reibe(laenge: float) -> void:
 	if not _auf_tier(finger):
 		return
 	if ort == "ei":
-		ei_warm += laenge / 170.0
+		_waerme(laenge / 170.0)
 		if randf() < 0.12:
 			_teil(finger, Vector2(randf_range(-30, 30), -90), Color("ff8a5a"), randf_range(9, 16), 0.9)
 			neig = randf_range(-0.05, 0.05)
@@ -909,7 +941,7 @@ func _tippe(p: Vector2) -> void:
 			sage(PLAPPERN["garten"].pick_random(), 2.5)
 		"ei":
 			neig = 0.1
-			ei_warm += 0.6
+			_waerme(1.5)
 			Spiel.ton("plopp", 0.7)
 			sage("Reib mich mit dem Finger warm!", 2.5)
 		"himmel":
@@ -944,6 +976,7 @@ func _male_figuren() -> void:
 			var a := aussehen()
 			a.merge({"waerme": warm, "neig": neig + sin(uhr * 2.0) * 0.02}, true)
 			Maler.ei(c, o, s, a)
+			_male_reib_hilfe(c, o, s)
 		"himmel":
 			for i in 6:
 				Maler.oval(c, o + Vector2((i - 2.5) * 74, 18 + absf(i - 2.5) * 9), Vector2(76, 46), Color(1, 1, 1, 0.92))
@@ -1092,7 +1125,7 @@ func _male_hud() -> void:
 			for i in 5:
 				_male_wert(Vector2(60 + i * minf((b - 60) / 5.0, 100.0), 114), i, t[["satt", "laune", "sauber", "energie", "gesund"][i]])
 		"ei":
-			_balken(b, "Wärme", t["waerme"] / 100.0, Color("ff8a4a"))
+			_balken(b, "Wärme: fast da, weiterreiben!" if t["waerme"] > 65.0 else ("Wärme: es knackt schon!" if t["waerme"] > 35.0 else "Wärme"), t["waerme"] / 100.0, Color("ff8a4a"))
 		"garten":
 			_balken(b, "Verzeiht euch", t["reue"] / 100.0, Color("ff6f9a"))
 		"oma":
