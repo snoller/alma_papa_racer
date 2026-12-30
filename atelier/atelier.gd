@@ -501,6 +501,7 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 		k.flat = true
 		k.mouse_filter = Control.MOUSE_FILTER_PASS
 		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var nr := eintraege.find(e)
 		var name = e[0]
 		var text: String = e[1]
 		var c := UI.bild(k, Rect2(Vector2.ZERO, karte), func(c):
@@ -512,7 +513,7 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 				UI.text(c, Vector2(karte.x / 2.0, karte.y - 11), text, 19, UI.TINTE if aktiv else UI.GRAU, karte.x - 8))
 		karten.append(c)
 		k.pressed.connect(func():
-			Spiel.ton("stoff")
+			Spiel.harfe(nr)
 			waehle.call(name)
 			geaendert())
 		z.add_child(k)
@@ -603,12 +604,10 @@ func _reiter_stoff(p: Control, b: float) -> float:
 	_baue_proben()
 	var tex := proben.get_texture()
 	if auftrag:
-		y = _ueberschrift(p, y, "Was die Dachkammer hergibt")
-		y = _reihe(p, y, b, Vector2(168, 190), range(5).map(func(i): return [i, Entwurf.RESTE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(7, 7, k.x - 14, 146), Rect2((n % 3) * 240 + 46, int(n / 3.0) * 240 + 46, 156, 148)),
-			func(n): return _stoff()["stoff"] == Entwurf.RESTE[n]["stoff"], func(n): _setze_stoff({"stoff": Entwurf.RESTE[n]["stoff"], "farbe": Entwurf.RESTE[n]["farbe"], "muster": ""}))
-		UI.schild(p, "Mehr hat Romy heute nicht. Aus Resten wird Mode!", Rect2(26, y + 6, b - 52, 40), 23, UI.GRAU, UI.kursiv, HORIZONTAL_ALIGNMENT_LEFT)
-		return y + 50.0
-	y = _ueberschrift(p, y, "Stoff")
+		y = _ueberschrift(p, y, "Schätze aus der Dachkammer")
+		y = _reihe(p, y, b, Vector2(168, 190), range(5).map(func(i): return [i, Entwurf.RESTE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(7, 7, k.x - 14, 146), Rect2(((n + 9) % 3) * 240 + 46, int((n + 9) / 3.0) * 240 + 46, 156, 148)),
+			func(n): return _stoff()["stoff"] == Entwurf.RESTE[n]["stoff"] and _stoff()["farbe"] == Entwurf.RESTE[n]["farbe"], func(n): _setze_stoff({"stoff": Entwurf.RESTE[n]["stoff"], "farbe": Entwurf.RESTE[n]["farbe"], "muster": ""}))
+	y = _ueberschrift(p, y, "Alle Stoffe" if auftrag else "Stoff")
 	y = _reihe(p, y, b, Vector2(140, 164), range(9).map(func(i): return [i, Entwurf.STOFFE[i]["name"]]), func(c, n, k): c.draw_texture_rect_region(tex, Rect2(6, 6, k.x - 12, 128), Rect2((n % 3) * 240 + 46, int(n / 3.0) * 240 + 46, 150, 150)),
 		func(n): return _stoff()["stoff"] == n, func(n): _setze_stoff({"stoff": n}))
 	y = _farbwahl(p, y, b, "Farbe", func(): return _stoff()["farbe"], func(f): _setze_stoff({"farbe": f}))
@@ -685,7 +684,7 @@ func _farbwahl(p: Control, y: float, b: float, titel: String, jetzt: Callable, s
 			if an:
 				c.draw_arc(m, gr * 0.48, 0, TAU, 40, UI.TINTE, 2.6, true)))
 		k.pressed.connect(func():
-			Spiel.ton("klick")
+			Spiel.harfe(i)
 			setze.call(f[1])
 			geaendert())
 		p.add_child(k)
@@ -696,7 +695,7 @@ func _farbwahl(p: Control, y: float, b: float, titel: String, jetzt: Callable, s
 func _baue_proben() -> void:
 	if proben == null:
 		proben = SubViewport.new()
-		proben.size = Vector2i(720, 720)
+		proben.size = Vector2i(720, 1200)   # neun Stoffe, darunter die fünf Reste
 		proben.own_world_3d = true
 		proben.msaa_3d = Viewport.MSAA_4X
 		add_child(proben)
@@ -708,12 +707,12 @@ func _baue_proben() -> void:
 		proben.add_child(we)
 		var k := Camera3D.new()
 		k.projection = Camera3D.PROJECTION_ORTHOGONAL
-		k.size = 1.5
+		k.size = 2.5
 		k.position = Vector3(0, 0, 3)
 		proben.add_child(k)
-		for i in 9:
+		for i in 9 + Entwurf.RESTE.size():
 			var m = Modell.new()
-			m.position = Vector3((i % 3 - 1) * 0.5, (1 - int(i / 3.0)) * 0.5 - 0.27, 0)
+			m.position = Vector3((i % 3 - 1) * 0.5, (2 - int(i / 3.0)) * 0.5 - 0.27, 0)
 			proben.add_child(m)
 			proben_gitter.append(m)
 			m.licht({"licht_stark": 1.9, "kante_stark": 1.5})
@@ -723,12 +722,10 @@ func _baue_proben() -> void:
 func _probe_neu() -> void:
 	if proben == null or reiter != "stoff":
 		return
-	for i in 9:
+	for i in proben_gitter.size():
 		var s: Dictionary
-		if auftrag:
-			if i > 4:
-				continue
-			s = Entwurf.neuer_stoff(Entwurf.RESTE[i]["stoff"], Entwurf.RESTE[i]["farbe"])
+		if i > 8:
+			s = Entwurf.neuer_stoff(Entwurf.RESTE[i - 9]["stoff"], Entwurf.RESTE[i - 9]["farbe"])
 		else:
 			s = _stoff().duplicate()
 			s["stoff"] = i
@@ -783,7 +780,7 @@ func _kreise(p: Control, y: float, b: float, titel: String, farben: Array, was: 
 			if str(entwurf["model"][was]) == str(wert):
 				c.draw_arc(Vector2(gr, gr) / 2.0, gr * 0.46, 0, TAU, 40, UI.TINTE, 2.6, true)))
 		k.pressed.connect(func():
-			Spiel.ton("klick")
+			Spiel.harfe(i)
 			entwurf["model"][was] = wert
 			geaendert())
 		p.add_child(k)

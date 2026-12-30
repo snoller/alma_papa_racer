@@ -43,7 +43,7 @@ const HAARE := [["Chignon", 0], ["Bob", 1], ["Lang", 2], ["Locken", 3], ["Pixie"
 const HAARFARBEN := ["15100f", "3a2016", "6b3418", "a3401a", "c79a5c", "ead9b6", "b9b6b8", "8a2f52"]
 # ================================================================
 
-# Die fünf Reste aus der Dachkammer: Mehr hat Romy am ersten Tag nicht
+# Die fünf Reste aus der Dachkammer: beim Geheimauftrag liegen sie ganz oben
 const RESTE := [
 	{"name": "Omas Samtvorhang", "stoff": 1, "farbe": "10382f"}, {"name": "Opas Smokingfutter", "stoff": 2, "farbe": "141d42"}, {"name": "Eine alte Jeans", "stoff": 3, "farbe": "2b4470"},
 	{"name": "Die Tüllgardine", "stoff": 4, "farbe": "efe6d8"}, {"name": "Zirkus-Glitzer", "stoff": 5, "farbe": "b08428"}]

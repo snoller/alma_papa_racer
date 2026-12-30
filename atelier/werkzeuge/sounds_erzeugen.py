@@ -99,7 +99,14 @@ if __name__ == "__main__":
         return aus
 
     speichern("klick", mische(gleiten(1500, 1100, 0.03, "dreieck", 60), rauschen(0.02, 120), 0, 0.3), 0.22)
-    speichern("stoff", mische(rauschen(0.30, 9, 0.16), rauschen(0.16, 16, 0.4), 0.08, 0.4), 0.30)
+    def harfe(f, dauer=1.0):   # zart gezupfte Saite: hohe Obertöne verklingen zuerst
+        aus = gleiten(f, f, dauer, "sinus", 4.5)
+        for k, laut, ab in ((2.0, 0.30, 8), (3.0, 0.10, 14), (4.0, 0.05, 22)):
+            mische(aus, gleiten(f * k, f * k, dauer * 0.7, "sinus", ab), 0, laut)
+        return [w * min(1, i / (0.007 * RATE)) for i, w in enumerate(aus)]   # weicher Anschlag
+
+    # Ein Kleidungsstück wechseln: drei Harfentöne hinauf (Grundton, Quinte, Oktave). Das Spiel spielt sie je nach Karte höher oder tiefer
+    speichern("stoff", mische(mische(harfe(hz("C5")), harfe(hz("G5")), 0.065, 0.62), harfe(hz("C6")), 0.135, 0.42), 0.26)
     speichern("papier", mische(mische(rauschen(0.22, 14, 0.7), rauschen(0.18, 18, 0.9), 0.17, 0.8), rauschen(0.3, 10, 0.4), 0.3, 0.7), 0.38)
     speichern("siegel", mische(mische(rauschen(0.05, 60, 0.9), gleiten(240, 120, 0.06, "dreieck", 30), 0, 0.9), rauschen(0.35, 9, 0.6), 0.12, 0.7), 0.45)
     speichern("stich", mische(gleiten(2100, 1700, 0.025, "dreieck", 80), gleiten(300, 220, 0.05, "dreieck", 40), 0.02, 0.7), 0.28)

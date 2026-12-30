@@ -105,6 +105,11 @@ func ton(name: String, hoehe := 1.0) -> void:
 	spieler.play()
 
 
+# Beim Anziehen klingt eine kleine Harfe. Jede Karte hat ihren eigenen Ton, alle passen zueinander und zur Musik
+func harfe(nr: int) -> void:
+	ton("stoff", [1.0, 9.0 / 8.0, 5.0 / 4.0, 3.0 / 2.0, 5.0 / 3.0, 3.0 / 2.0, 5.0 / 4.0, 9.0 / 8.0][posmod(nr, 8)])
+
+
 func musik(name: String) -> void:
 	if _musik == null or (name == _musik_name and _musik.playing):
 		return

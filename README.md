@@ -187,7 +187,7 @@ Shooter im Stil der alten Automaten-Klassiker: Der Weltraumwal hat Bauchweh, dre
 
 Romy Zwirn näht in einer Dachkammer und will nach oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)
 
-- Erster Auftrag: ein anonymer Brief mit vier Wünschen, dafür gibt es nur fünf Stoffreste. „Frei entwerfen“ hat alle Stoffe, Farben und Muster.
+- Erster Auftrag: ein anonymer Brief mit vier Wünschen. Ganz oben liegen fünf Stoffreste aus der Dachkammer, darunter alle Stoffe, Farben und Muster.
   Das Spiel prüft nur, ob die Wünsche erfüllt sind. Ob etwas schön ist, entscheidet ihr.
 - `entwurf.gd`: alle Schnitte, Stoffe, Farben und Reste. Ein neuer Schnitt ist eine neue Zeile mit ein paar Zahlen.
 - `stoffe/figur.gdshaderinc`: die Formeln für Figur und Kleidung, `stoffe/stoff.gdshaderinc`: wie Samt, Seide, Tüll und Co. aussehen, `muster.gd`: die Muster.
