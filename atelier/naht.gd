@@ -246,7 +246,7 @@ func _zeichen(c: Control, m: Vector2, welches: int) -> void:
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		drueckt = e.pressed
-	elif e is InputEventMouseMotion and drueckt:
+	elif e is InputEventMouseMotion and drueckt and laeuft:   # erst lenken, wenn die Nadel läuft
 		ziel += e.relative.x * 1.1
 
 

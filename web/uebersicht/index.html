@@ -116,6 +116,62 @@
     .tier { width: 5.4rem; } .tier svg { width: 4.6rem; height: 4.2rem; } .tier span { font-size: .8rem; }
   }
 
+  /* Pinnwand: Zettel, Entwürfe zum Abstimmen, Stupser */
+  #pinnwand {
+    background: radial-gradient(circle at 20% 30%, rgb(90 50 20 / .35) 0 1px, transparent 2px) 0 0/11px 13px, radial-gradient(circle at 70% 65%, rgb(255 230 180 / .3) 0 1px, transparent 2px) 0 0/9px 11px, #c18f58;
+    border-block: .55rem solid #7a4a28; box-shadow: inset 0 .5rem .8rem -.4rem rgb(50 20 0 / .55);
+  }
+  #pinnwand[hidden] { display: none; }
+  .wand {
+    display: flex; align-items: center; justify-content: safe center; gap: 1rem; overflow-x: auto; scrollbar-width: none; height: 13rem;
+    padding: .3rem calc(1.25rem + env(safe-area-inset-right)) .3rem calc(1.25rem + env(safe-area-inset-left));
+  }
+  .wand::-webkit-scrollbar { display: none; }
+  .zettel {
+    flex: none; position: relative; width: 11.5rem; height: 10.4rem; padding: 1.35rem .9rem .7rem; border: 0; background: var(--papier); color: #2d1f2a; font: inherit; text-align: left; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between; gap: .3rem; rotate: var(--schief); box-shadow: .15rem .35rem .5rem rgb(50 20 0 / .45); transition: rotate .2s, translate .2s;
+  }
+  .zettel::before { content: ""; position: absolute; top: .35rem; left: 50%; width: .95rem; height: .95rem; margin-left: -.475rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 12%, var(--nadel) 30%); box-shadow: .1rem .25rem .2rem rgb(0 0 0 / .35); z-index: 1; }
+  .zettel p { font-size: 1.02rem; font-weight: 600; line-height: 1.28; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
+  .zettel small { font-size: .88rem; line-height: 1.2; }
+  .zettel.bild { width: 7.9rem; height: 11rem; padding: .3rem .3rem 0; background: #fff; justify-content: flex-start; }
+  .zettel.bild img { width: 100%; height: 8.6rem; object-fit: cover; object-position: top; display: block; }
+  .zettel.bild span { display: flex; align-items: center; justify-content: center; gap: .3rem; font-weight: 800; font-size: 1.05rem; color: #a3121f; }
+  .zettel.neu { width: 8.4rem; align-items: center; justify-content: center; gap: .5rem; text-align: center; font-weight: 800; font-size: 1.05rem; line-height: 1.2; }
+  .zettel.neu b { width: 3rem; height: 3rem; border-radius: 50%; background: #a3121f; color: #fff; font-size: 2rem; line-height: 2.8rem; }
+  .zettel:focus-visible { outline: 4px solid #2b1532; outline-offset: 3px; }
+  @media (hover: hover) { .zettel:hover { rotate: 0deg; translate: 0 -.25rem; } }
+  @media (prefers-reduced-motion: reduce) { .zettel { transition: none; } }
+  .herz { width: 1.15em; height: 1.15em; flex: none; }
+  @media (orientation: landscape) and (max-height: 480px) { .wand { height: 11.6rem; } .zettel { height: 9.2rem; } .zettel p { -webkit-line-clamp: 3; } .zettel.bild { height: 9.8rem; } .zettel.bild img { height: 7.5rem; } }
+
+  dialog { margin: auto; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.3rem 1.3rem 1.4rem; border: 0; border-radius: 1.2rem; background: #fffaf0; color: #2d1f2a; font: inherit; overflow: auto; }
+  dialog::backdrop { background: rgb(25 8 30 / .72); }
+  dialog h2 { font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
+  dialog p { line-height: 1.4; }
+  dialog form, dialog .inhalt { display: grid; gap: .8rem; }
+  dialog label { display: grid; gap: .3rem; font-weight: 700; }
+  dialog input, dialog textarea, dialog select { width: 100%; min-height: 2.9rem; padding: .6rem .8rem; border: 2px solid #8a6a7a; border-radius: .8rem; background: #fff; color: inherit; font: inherit; font-size: 1.1rem; font-weight: 500; }
+  dialog textarea { min-height: 6.5rem; resize: none; line-height: 1.35; }
+  dialog .fehler { color: #a3121f; font-weight: 700; }
+  dialog .fehler:empty { display: none; }
+  .knoepfe { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .knoepfe > * { flex: 1 1 8rem; min-height: 3rem; display: grid; place-items: center; padding: .4rem 1rem; border: 2px solid #2d1f2a; border-radius: 1.5rem; background: none; color: #2d1f2a; font: inherit; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; }
+  .knoepfe .haupt { background: #a3121f; border-color: #a3121f; color: #fff; }
+  .papiere { display: flex; gap: .5rem; border: 0; padding: 0; }
+  .papiere label { flex: 1; } .papiere input { position: absolute; opacity: 0; width: 1px; min-height: 0; }
+  .papiere span { display: block; height: 2.6rem; border-radius: .6rem; border: 2px solid rgb(0 0 0 / .2); cursor: pointer; }
+  .papiere input:checked + span { outline: 4px solid #2d1f2a; outline-offset: 1px; }
+  .papiere input:focus-visible + span { outline-color: #a3121f; }
+  .plakat { display: block; max-width: 100%; max-height: 52dvh; margin: 0 auto; box-shadow: 0 .4rem 1.2rem rgb(0 0 0 / .35); }
+  .stimmen { display: flex; gap: .6rem; }
+  .stimmen button { flex: 1; min-height: 3.6rem; display: flex; align-items: center; justify-content: center; gap: .1rem; border: 2px solid #a3121f; border-radius: 1rem; background: #fff; color: #a3121f; font: inherit; font-size: 1.25rem; cursor: pointer; }
+  .stimmen button[aria-pressed=true] { background: #a3121f; color: #fff; }
+  dialog button:focus-visible, dialog a:focus-visible, dialog input:focus-visible, dialog textarea:focus-visible, dialog select:focus-visible { outline: 4px solid #ffc92f; outline-offset: 1px; }
+  .grosser-zettel { padding: 1.2rem 1.1rem; background: var(--papier); font-size: 1.3rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; box-shadow: .1rem .25rem .4rem rgb(50 20 0 / .3); }
+  #info .stups { min-height: 2.6rem; border: 0; border-radius: 1.3rem; padding: .3rem 1rem; background: #ff4f79; color: #2b0a16; font: inherit; font-weight: 800; cursor: pointer; }
+  #info .stups:focus-visible { outline: 4px solid #ffc92f; }
+
   /* Bestenlisten */
   #bestenlisten {
     padding: 2rem calc(1.25rem + env(safe-area-inset-right)) calc(2.5rem + env(safe-area-inset-bottom)) calc(1.25rem + env(safe-area-inset-left));
@@ -164,6 +220,10 @@
   <h1>Alma &amp; Papa Spielekiste</h1>
   <a class="zu-listen" href="#bestenlisten" hidden><svg class="pokal"><use href="#pokal"/></svg><span>Bestenlisten</span></a>
 </header>
+<section id="pinnwand" aria-label="Pinnwand" hidden>
+  <div class="wand"></div>
+</section>
+<dialog id="blatt" aria-labelledby="blatt-titel"></dialog>
 <section id="wiese" aria-label="Alle Familien-Tiere" hidden>
   <div class="tiere"></div>
   <div id="info" role="status" hidden></div>
@@ -478,6 +538,17 @@ function zeigeInfo(knopf, t) {
     teile.push(dl);
   }
   if (t.zuletzt) teile.push(bau("p", "", "Zuletzt war " + t.zuletzt.wer + " " + vorWieLange(Date.now() / 1000 - t.zuletzt.vor) + " da."));
+  if (!t.meins && t.kennung && (t.ort === "ei" || t.hilfe)) {
+    const k = bau("button", "stups", "Familie anstupsen");
+    k.type = "button";
+    k.onclick = () => mitName(async () => {
+      k.disabled = true;
+      const a = await pinn({ tu: "stupsen", kennung: t.kennung });
+      k.replaceWith(bau("p", "satz", a.fehler || "Der Stups hängt an der Pinnwand!"));
+      if (!a.fehler) { zeigeWand(a); $(".wand").scrollTo({ left: 0, behavior: "smooth" }); }
+    });
+    teile.push(k);
+  }
   if (t.meins) { const a = bau("a", "", t.hilfe ? "Schnell hin!" : "Besuchen"); a.href = "/spiele/tier/?tier=" + t.code; teile.push(a); }
   else teile.push(codeFrage(t));
   info.replaceChildren(...teile);
@@ -509,6 +580,146 @@ $("#wiese").onpointerleave = e => { if (e.pointerType === "mouse" && !festgehalt
 $(".tiere").onscroll = () => zeigeInfo(null);
 document.addEventListener("click", e => { if (!e.target.closest("#wiese")) zeigeInfo(null); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") zeigeInfo(null); });
+
+// ---------- Pinnwand ----------
+// Zettel schreiben, für Entwürfe aus dem Atelier abstimmen, Familien anstupsen. Der Dienst dazu: web/pinnwand.py
+
+const PAPIERE = ["#fff3a6", "#ffd0dc", "#cdeeff", "#d6f2c4", "#ffd9ad", "#e6d8ff"], NADELN = ["#d8323f", "#2f7fd8", "#2f9a55", "#e0a01c", "#8a4ad0", "#d8323f"];
+const WOZU = { atelier: "Atelier Zwirn", tier: "Familien-Tier", flitzer: "Sternenflitzer", glibber: "Glibber-Galopp", racer: "Alma & Papa Racer", maeuse: "Mäuse-Alarm", tisch: "Kein Handy bei Tisch!", totenreich: "Reise ins Totenreich" };
+const lies = k => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+const merke = (k, w) => { try { localStorage.setItem(k, w); } catch (e) {} };
+const herz = () => { const d = bau("div"); d.innerHTML = '<svg class="herz" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21C5 15.500 2 12 2 8a5.300 5.300 0 0 1 10-2.500A5.300 5.300 0 0 1 22 8c0 4-3 7.500-10 13z"/></svg>'; return d.firstChild; };
+
+// Jedes Gerät denkt sich einmal ein Zufallswort aus. Damit kann man die eigenen Zettel wieder abnehmen
+function schluessel() {
+  let s = lies("pinnwand_schluessel");
+  if (s.length < 12) { s = Array.from(crypto.getRandomValues(new Uint8Array(16)), z => z.toString(16).padStart(2, "0")).join(""); merke("pinnwand_schluessel", s); }
+  return s;
+}
+
+async function pinn(was) {
+  try {
+    const a = await fetch("/bestenliste/pinnwand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: lies("spielekiste_name").trim(), schluessel: schluessel(), ...was }) });
+    return await a.json();
+  } catch (e) { return { fehler: "Keine Verbindung. Versuch es gleich noch einmal." }; }
+}
+
+const blatt = $("#blatt");
+function zeigeBlatt(titel, ...inhalt) {
+  const h = bau("h2", "", titel);
+  h.id = "blatt-titel";
+  blatt.replaceChildren(bau("div", "inhalt", h, ...inhalt));
+  if (!blatt.open) blatt.showModal();
+}
+blatt.onclick = e => { if (e.target === blatt) blatt.close(); };
+const knopf = (text, klasse, was) => { const k = bau("button", klasse, text); k.type = "button"; k.onclick = was; return k; };
+const feld = (titel, art, mehr) => { const e = Object.assign(bau(art), mehr); return [bau("label", "", titel, e), e]; };
+
+// Der Name gilt in allen Spielen. Fehlt er noch, wird er einmal gefragt
+function mitName(dann) {
+  if (lies("spielekiste_name").trim()) return dann();
+  const [l, e] = feld("Dein Name", "input", { maxLength: 12, required: true, autocomplete: "off" });
+  const f = bau("form", "", l, bau("div", "knoepfe", bau("button", "haupt", "Weiter")));
+  f.onsubmit = ev => { ev.preventDefault(); if (!e.value.trim()) return e.focus(); merke("spielekiste_name", e.value.trim()); ich = e.value.trim().toLowerCase(); blatt.close(); dann(); };
+  zeigeBlatt("Wie heißt du?", f);
+  e.focus();
+}
+
+function schreibe() {
+  const [lt, text] = feld("Was willst du allen sagen?", "textarea", { maxLength: 160, required: true, placeholder: "Wer spielt heute um fünf Glibber mit uns?" });
+  const [ls, spiel] = feld("Gehört ein Spiel dazu?", "select", {});
+  spiel.append(new Option("Kein Spiel", ""), ...Object.entries(WOZU).map(([k, n]) => new Option(n, k)));
+  const [ln, name] = feld("Von", "input", { maxLength: 12, required: true, value: lies("spielekiste_name").trim(), autocomplete: "off" });
+  const farben = bau("fieldset", "papiere"), start = Math.floor(Math.random() * 6);
+  farben.setAttribute("aria-label", "Farbe vom Zettel");
+  PAPIERE.forEach((p, i) => {
+    const r = Object.assign(bau("input"), { type: "radio", name: "farbe", value: i, checked: i === start }), s = bau("span");
+    s.style.background = p;
+    r.setAttribute("aria-label", ["Gelb", "Rosa", "Blau", "Grün", "Orange", "Lila"][i]);
+    farben.append(bau("label", "", r, s));
+  });
+  const fehler = bau("p", "fehler"), los = bau("button", "haupt", "Aufhängen");
+  fehler.setAttribute("role", "alert");
+  const f = bau("form", "", lt, farben, ls, ln, fehler, bau("div", "knoepfe", knopf("Zurück", "", () => blatt.close()), los));
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (!text.value.trim() || !name.value.trim()) return (text.value.trim() ? name : text).focus();
+    merke("spielekiste_name", name.value.trim());
+    ich = name.value.trim().toLowerCase();
+    los.disabled = true;
+    const a = await pinn({ tu: "zettel", text: text.value, farbe: +f.elements.farbe.value, spiel: spiel.value });
+    los.disabled = false;
+    if (a.fehler) { fehler.textContent = a.fehler; return; }
+    blatt.close();
+    zeigeWand(a);
+    $(".wand").scrollTo({ left: 0, behavior: "smooth" });
+  };
+  zeigeBlatt("Neuer Zettel", f);
+  text.focus();
+}
+
+const wieviele = z => z.herzen ? `${z.herzen} ${z.herzen === 1 ? "Herz" : "Herzen"} von ${z.leute} ${z.leute === 1 ? "Person" : "Leuten"}` : "Noch keine Herzen";
+
+function oeffne(z) {
+  const unten = bau("div", "knoepfe", knopf("Zurück", "", () => blatt.close()));
+  if (z.meins) unten.append(knopf("Abnehmen", "", async () => { const a = await pinn({ tu: "weg", id: z.id }); if (!a.fehler) zeigeWand(a); blatt.close(); }));
+  if (z.art !== "entwurf") {
+    if (WOZU[z.spiel]) { const a = bau("a", "haupt", z.art === "stups" ? "Zum Familien-Tier" : "Mitspielen"); a.href = "/spiele/" + z.spiel + "/"; unten.append(a); }
+    const p = bau("p", "grosser-zettel", z.text);
+    p.style.setProperty("--papier", PAPIERE[z.farbe]);
+    return zeigeBlatt(z.art === "stups" ? "Ein Stups von " + z.wer : "Zettel von " + z.wer, p, bau("p", "", "Aufgehängt " + vorWieLange(Date.now() / 1000 - z.vor) + (WOZU[z.spiel] ? ", für " + WOZU[z.spiel] : "")), unten);
+  }
+  const bild = Object.assign(bau("img", "plakat"), { src: "/bestenliste/pinnwand/bild?id=" + z.id, alt: "Titelbild: " + z.text });
+  const stand = bau("p", "", `Entworfen von ${z.wer}. ${wieviele(z)}.`), teile = [bild, stand];
+  if (z.meins && z.wer.toLowerCase() === ich) teile.push(bau("p", "", "Die anderen stimmen ab. Sag ihnen Bescheid!"));
+  else {
+    const fehler = bau("p", "fehler"), reihe = bau("div", "stimmen", ...[1, 2, 3].map(n => {
+      const k = knopf("", "", () => mitName(async () => {
+        const a = await pinn({ tu: "herzen", id: z.id, herzen: n });
+        if (a.fehler) { fehler.textContent = a.fehler; return; }
+        zeigeWand(a);
+        const neu = a.zettel.find(q => q.id === z.id);
+        if (neu) oeffne(neu);
+      }));
+      k.append(...Array.from({ length: n }, herz));
+      k.setAttribute("aria-label", n === 1 ? "Ein Herz geben" : n + " Herzen geben");
+      k.setAttribute("aria-pressed", z.meine === n);
+      return k;
+    }));
+    teile.push(bau("p", "", bau("b", "", z.meine ? "Deine Stimme zählt! Du kannst sie noch ändern." : "Wie viele Herzen gibst du?")), reihe, fehler);
+  }
+  zeigeBlatt(z.text, ...teile, unten);
+}
+
+function zeigeWand(d) {
+  if (!d.zettel) return;
+  const neu = bau("button", "zettel neu", bau("b", "", "+"), "Zettel schreiben");
+  neu.onclick = schreibe;
+  neu.style.cssText = "--papier:#fffaf0;--nadel:#d8323f;--schief:-1.5deg";
+  const da = d.zettel.map(z => {
+    const k = bau("button", "zettel" + (z.art === "entwurf" ? " bild" : "")), dreh = parseInt(z.id.slice(0, 2), 16) / 255 * 6 - 3;
+    k.style.cssText = `--papier:${PAPIERE[z.farbe]};--nadel:${NADELN[z.farbe]};--schief:${dreh.toFixed(1)}deg`;
+    if (z.art === "entwurf") {
+      const s = bau("span", "", herz(), z.herzen ? String(z.herzen) : "Stimm ab!");
+      k.append(Object.assign(bau("img"), { src: "/bestenliste/pinnwand/bild?id=" + z.id, alt: z.text + " von " + z.wer, loading: "lazy" }), s);
+    } else k.append(bau("p", "", z.text), bau("small", "", bau("b", "", z.wer), bau("br"), vorWieLange(Date.now() / 1000 - z.vor)));
+    k.onclick = () => oeffne(z);
+    return k;
+  });
+  if (!da.length) {
+    const p = bau("button", "zettel", bau("p", "", "Hier ist Platz für Neuigkeiten, Verabredungen und Entwürfe aus dem Atelier."), bau("small", "", "Eure Pinnwand"));
+    p.style.cssText = "--papier:#fff3a6;--nadel:#2f7fd8;--schief:1.5deg";
+    p.onclick = schreibe;
+    da.push(p);
+  }
+  for (const k of [neu, ...da]) k.type = "button";
+  $(".wand").replaceChildren(neu, ...da);
+  $("#pinnwand").hidden = false;
+}
+
+async function schauWand() { zeigeWand(await pinn({ tu: "hole" })); }
+schauWand();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !blatt.open) schauWand(); });
 
 // Wie geht es den Tieren? (den Code vom eigenen merkt sich das Spiel auf diesem Gerät)
 async function schauTier() {

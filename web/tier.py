@@ -14,6 +14,7 @@ Gespeichert wird in familientiere.json neben der Bestenliste.
 import json
 import os
 import random
+import secrets
 import time
 from datetime import datetime, timedelta
 
@@ -786,12 +787,32 @@ def wiese(meine: list) -> dict:
         zuletzt = next((e for e in f["tagebuch"] if e["wer"]), None)
         alle.append({"name": k["name"], "familie": f["familie"], "farbe": k["farbe"], "stufe": k["stufe"], "form": k["form"], "muster": k["muster"], "an": f["an"],
                      "ort": "oma" if k["urlaub_bis"] > t else k["ort"], "schlaeft": k["schlaeft"], "krank": k["krank"], "satz": satz(k, t), "hilfe": braucht_hilfe(k, t),
-                     "werte": {w: round(k[w]) for w in WERTE}, "waerme": round(k["waerme"]), "alter": round(alter_tage(k, t), 2), "meins": meins, "code": code if meins else "",
+                     "werte": {w: round(k[w]) for w in WERTE}, "waerme": round(k["waerme"]), "alter": round(alter_tage(k, t), 2), "meins": meins, "code": code if meins else "", "kennung": f.setdefault("kennung", secrets.token_hex(5)),
                      "zuletzt": {"wer": zuletzt["wer"], "vor": int(t - zuletzt["zeit"])} if zuletzt else None, "_besuch": f["besuch"]})
     alle.sort(key=lambda a: (not a["meins"], -a["_besuch"]))
     for a in alle:
         del a["_besuch"]
     return {"tiere": alle[:24], "nacht": nacht(t)}
+
+
+def stupse(kennung: str, wer: str, pause: float) -> str:
+    """Jemand von der Startseite erinnert eine Familie an ihr Tier. Gibt den Satz für die Pinnwand zurück"""
+    f = next((f for f in tiere.values() if kennung and f.get("kennung") == kennung), None)
+    if f is None:
+        raise ValueError("Dieses Tier gibt es nicht mehr.")
+    t = jetzt()
+    lebe(f, t)
+    k = f["tier"]
+    if k["ort"] != "ei" and not braucht_hilfe(k, t):
+        raise ValueError(f"{k['name']} geht es gut, da muss niemand stupsen.")
+    if t - f.get("gestupst", 0) < pause:
+        raise ValueError(f"Die Familie von {k['name']} wurde gerade erst angestupst.")
+    f["gestupst"] = t
+    familie = f"Familie {f['familie']}" if f["familie"] else f"Familie von {k['name']}"
+    text = f"Hallo {familie}! " + (f"Euer Ei {k['name']} friert. Bitte warm reiben!" if k["ort"] == "ei" else satz(k, t).rstrip(".!") + ". Schaut mal vorbei!")
+    notiere(f, t, "", "gruss", f"{wer} hat euch von der Startseite angestupst")
+    speichere()
+    return text
 
 
 def bearbeite(d: dict, adresse: str) -> tuple:

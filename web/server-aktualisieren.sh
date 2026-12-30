@@ -93,7 +93,7 @@ for spiel in $(web_spiele); do
 done
 
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"   # nötig für systemctl --user aus dem Cronjob
-if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py web/tier.py | grep -q . \
+if git diff --name-only "$VORHER" HEAD -- web/bestenliste_server.py web/tier.py web/pinnwand.py | grep -q . \
     && systemctl --user cat totenreich-bestenliste > /dev/null 2>&1; then
     systemctl --user restart totenreich-bestenliste && log "Bestenliste neu gestartet"
 fi

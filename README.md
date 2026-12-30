@@ -183,6 +183,14 @@ Shooter im Stil der alten Automaten-Klassiker: Der Weltraumwal hat Bauchweh, dre
 - `bilder.gd`: malt beim Start alle Figuren einmal auf ein großes Bild, das spart viel Rechenkraft.
 - Nach Level 3 geht es schwerer von vorne los. Server: Port 9087, `wss://…/netz/port9087` (richtet sich selbst ein).
 
+## Pinnwand (auf der Startseite)
+
+Zettel aufhängen, für Titelbilder aus dem Atelier abstimmen (ein bis drei Herzen, nur Nettes) und Familien anstupsen, deren Tier etwas braucht.
+
+- `web/pinnwand.py` läuft im Bestenlisten-Dienst mit (`/bestenliste/pinnwand`), gemalt wird in `web/uebersicht/index.html`, das Atelier schickt Bilder mit `atelier/pinnwand.gd`.
+- Zettel hängen zwei Wochen, Entwürfe 30 Tage, Stupser drei Tage. Eigene Zettel kann man am selben Gerät wieder abnehmen.
+- Etwas soll weg? Auf dem Server: `python3 web/pinnwand.py` zeigt alles, `python3 web/pinnwand.py weg ID` nimmt einen Zettel ab, danach `systemctl --user restart totenreich-bestenliste`.
+
 ## Atelier Zwirn (atelier/)
 
 Romy Zwirn näht in einer Dachkammer und will nach oben. Spielen: https://totenreich.no-net.de/spiele/atelier/ (hoch oder quer)

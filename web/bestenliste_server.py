@@ -20,6 +20,7 @@ https://totenreich.no-net.de/bestenliste hierher weiter (mit Passwortschutz).
                                               Beim Racer sind die "punkte" Hundertstelsekunden, da ist weniger besser.
 
   GET/POST /bestenliste/tier               -> das Familien-Tier, siehe tier.py
+  POST /bestenliste/pinnwand               -> die Pinnwand der Startseite, siehe pinnwand.py
 
 Gespeichert wird in ~/godot/bestenliste.json (die besten 200), maeuse-tage.json (die letzten 30 Tage)
 und spiele-bestenlisten.json, spiele-wochen.json, spiele-neuigkeiten.json daneben.
@@ -35,7 +36,8 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-import tier                # das Familien-Tier (tier.py, liegt daneben)
+import pinnwand            # die Pinnwand auf der Startseite (pinnwand.py, liegt daneben)
+import tier                # das Familien-Tier (tier.py)
 
 MAX_PUNKTE = 5000          # mehr geht im Spiel nicht (Binsengefilde + alle Taten + voller Zeitbonus)
 MAX_EINTRAEGE = 200
@@ -277,6 +279,34 @@ class Anfrage(BaseHTTPRequestHandler):
     def _fuer_tier(self) -> bool:
         return self.path.split("?")[0].rstrip("/") == "/bestenliste/tier"
 
+    def _pinnwand_post(self) -> None:
+        laenge = int(self.headers.get("Content-Length", "0") or 0)
+        if laenge <= 0 or laenge > 4000:
+            return self._antworte(400, {"fehler": "zu groß"})
+        rohdaten = self.rfile.read(laenge)
+        with sperre:
+            tier.lade(os.path.dirname(datei))
+            pinnwand.lade(os.path.dirname(datei))
+            try:
+                antwort = pinnwand.bearbeite(json.loads(rohdaten.decode("utf-8")), self.headers.get("X-Real-IP") or self.client_address[0])
+            except (ValueError, TypeError, AttributeError, KeyError) as fehler:
+                return self._antworte(400, {"fehler": str(fehler) if type(fehler) is ValueError else "ungültig"})
+        self._antworte(200, antwort)
+
+    def _pinnwand_bild(self) -> None:
+        with sperre:
+            pinnwand.lade(os.path.dirname(datei))
+            inhalt = pinnwand.bild(parse_qs(urlsplit(self.path).query).get("id", [""])[0])
+        if inhalt is None:
+            return self._antworte(404, {"fehler": "unbekannt"})
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("Content-Length", str(len(inhalt)))
+        self.end_headers()
+        self.wfile.write(inhalt)
+
     def _tier_post(self) -> None:
         laenge = int(self.headers.get("Content-Length", "0") or 0)
         if laenge <= 0 or laenge > 3000:
@@ -312,6 +342,8 @@ class Anfrage(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self) -> None:
+        if self.path.split("?")[0] == "/bestenliste/pinnwand/bild":
+            return self._pinnwand_bild()
         if self.path.split("?")[0].rstrip("/") == "/bestenliste/tiere":
             with sperre:
                 tier.lade(os.path.dirname(datei))
@@ -370,6 +402,8 @@ class Anfrage(BaseHTTPRequestHandler):
             self._antworte(200, maeuse_eintragen(str(eingang["tag"]), eintrag))
 
     def do_POST(self) -> None:
+        if self.path.split("?")[0].rstrip("/") == "/bestenliste/pinnwand":
+            return self._pinnwand_post()
         if self._fuer_tier():
             return self._tier_post()
         if self._fuer_maeuse():

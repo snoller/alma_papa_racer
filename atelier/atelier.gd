@@ -16,6 +16,7 @@ const Titelbild := preload("res://titelbild.gd")
 const Auftraege := preload("res://auftraege.gd")
 const Aufstieg := preload("res://aufstieg.gd")
 const Naht := preload("res://naht.gd")
+const Pinnwand := preload("res://pinnwand.gd")
 
 var seite := ""
 var g := Vector2(1280, 720)
@@ -1210,7 +1211,7 @@ func titelseite() -> void:
 			"zeile": Auftraege.ORTE[int(Spiel.stand["werkstatt"])]["zeile"], "nummer": Spiel.stand["sterne"].size() + (0 if Spiel.stand["sterne"].has(auftrag.get("id", "")) else 1)}
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
 	var h := hoch()
-	var hoehe := minf(g.y - 420.0, (g.x - 60.0) * 4.0 / 3.0) if h else g.y - 40.0
+	var hoehe := minf(g.y - 484.0, (g.x - 60.0) * 4.0 / 3.0) if h else g.y - 40.0
 	var t = Titelbild.new()
 	t.baue(entwurf, titel, verzierung.bilder(entwurf))
 	add_child(t)
@@ -1251,13 +1252,45 @@ func titelseite() -> void:
 		titel["grund"] = (titel["grund"] + 1) % Titelbild.GRUENDE.size()
 		t.beschrifte(titel))
 	UI.knopf(blatt, "Bild sichern", Rect2(x + bk + 12, y, bk, 62), "linie", 19, func(): _sichere(t))
-	y += 74.0
+	y += 72.0
+	_abstimmen_knopf(Rect2(x, y, b, 58), t, von)
+	y += 68.0
 	UI.knopf(blatt, "Ins Lookbook", Rect2(x, y, b, 72), "rot", 24, func():
 		_ins_lookbook(t)
 		_abrechnen())
 	y += 78.0
 	UI.knopf(blatt, "Zurück", Rect2(x, y, b, 46), "text", 25, enthuellung)
 	Spiel.ton("kamera")
+
+
+# Alle dürfen Herzen verteilen: Der Entwurf kommt an die Pinnwand auf der Startseite
+func _abstimmen_knopf(r: Rect2, t, von: LineEdit) -> void:
+	var haengt: bool = titel.get("haengt", "") == str(titel["name"]) + Spiel.mein_name
+	var k: Array = [null]
+	k[0] = UI.knopf(blatt, "Hängt an der Pinnwand!" if haengt else "Alle abstimmen lassen", r, "voll", 20, func():
+		if titel.get("haengt", "") == str(titel["name"]) + Spiel.mein_name or titel.get("laedt", false):
+			return
+		if not Spiel.name_fest:
+			von.grab_focus()
+			_melde_gross("Schreib erst deinen Namen dazu.", true)
+			return
+		titel["laedt"] = true
+		var p := Pinnwand.new()
+		add_child(p)
+		var merk := titel
+		p.weiter.connect(func(anteil: float):
+			if is_instance_valid(k[0]):
+				k[0].text = "WIRD AUFGEHÄNGT, %d %%" % int(anteil * 100.0))
+		p.fertig.connect(func(fehler: String):
+			merk["laedt"] = false
+			if fehler.is_empty():
+				merk["haengt"] = str(merk["name"]) + Spiel.mein_name
+				Spiel.ton("glissando")
+			if is_instance_valid(k[0]):
+				k[0].text = "HÄNGT AN DER PINNWAND!" if fehler.is_empty() else "ALLE ABSTIMMEN LASSEN"
+				_melde_gross("Auf der Startseite können jetzt alle Herzen geben." if fehler.is_empty() else fehler, true)
+			p.queue_free())
+		p.haenge_auf(t.get_texture().get_image(), titel["name"], Spiel.mein_name))
 
 
 # Der Lohn: für einen Auftrag vom Kunden, sonst wird der Entwurf im Schaufenster verkauft
@@ -1301,8 +1334,8 @@ func dank() -> void:   # die Antwort auf den Auftrag, mit dem Geld
 	_brief_auf(offen["antwort"], "In die Werkstatt", werkstatt, dank_lohn)
 
 
-func _melde_gross(text: String) -> void:   # kurze Nachricht unten, auf jeder Seite
-	var l := UI.schild(blatt, text, Rect2(g.x / 2.0 - minf(g.x - 40.0, 640.0) / 2.0, g.y - 110, minf(g.x - 40.0, 640.0), 72), 30, UI.PAPIER, UI.kursiv)
+func _melde_gross(text: String, oben := false) -> void:   # kurze Nachricht auf jeder Seite
+	var l := UI.schild(blatt, text, Rect2(g.x / 2.0 - minf(g.x - 40.0, 640.0) / 2.0, 28.0 if oben else g.y - 110, minf(g.x - 40.0, 640.0), 72), 30, UI.PAPIER, UI.kursiv)
 	l.add_theme_stylebox_override("normal", UI.flach(Color(0.08, 0.05, 0.05, 0.94)))
 	var t := create_tween()
 	t.tween_interval(3.6)
