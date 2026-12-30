@@ -10,18 +10,24 @@ signal fehler(text: String)
 
 var code := ""
 var z := {}                          # der ganze Zustand, siehe zustand() in web/tier.py
+var gewechselt := false
+var meine := []                      # Tiere, die dieses Gerät schon kennt (merkt sich der Server mit einem Ausweis-Cookie)
 var schau := false                   # alle paar Sekunden nachschauen?
 
 var _uhr := 0.0
 var _nr := 0
 var _letzte := 0
 var _ereignis_nr := -1
+var _gemerkt := false
 
 
 func _ready() -> void:
 	if OS.has_feature("web"):
 		var js := "(function(){var c=new URLSearchParams(location.search).get('tier')||'';if(/^[0-9]{4}$/.test(c))return c;try{return localStorage.getItem('familientier_code')||''}catch(e){return ''}})()"
 		code = str(JavaScriptBridge.eval(js))
+		gewechselt = code == "-"   # wollte absichtlich zu einem anderen Tier
+		if gewechselt:
+			code = ""
 
 
 func merke(neuer_code: String) -> void:
@@ -30,7 +36,7 @@ func merke(neuer_code: String) -> void:
 	if code.is_empty():
 		z = {}
 	if OS.has_feature("web"):   # die Startseite der Spielekiste zeigt damit, wie es dem Tier geht
-		JavaScriptBridge.eval("try{localStorage.setItem('familientier_code','%s')}catch(e){};history.replaceState(null,'',location.pathname)" % (code if code.is_valid_int() else ""))
+		JavaScriptBridge.eval("try{localStorage.setItem('familientier_code','%s')}catch(e){};history.replaceState(null,'',location.pathname)" % (code if code.is_valid_int() else "-"))
 
 
 func _process(delta: float) -> void:
@@ -47,6 +53,24 @@ func _adresse() -> String:
 	if OS.has_feature("web"):
 		return "%s//%s/bestenliste/tier" % [JavaScriptBridge.eval("location.protocol"), JavaScriptBridge.eval("location.host")]
 	return ""
+
+
+# Welche Tiere kennt dieses Gerät schon? danach wird aufgerufen, wenn "meine" gefüllt ist (oder leer bleibt)
+func frage_meine(danach: Callable) -> void:
+	var url := _adresse()
+	var anfrage := HTTPRequest.new()
+	anfrage.timeout = 6.0
+	anfrage.accept_gzip = false
+	add_child(anfrage)
+	anfrage.request_completed.connect(func(_e: int, _s: int, _k: PackedStringArray, roh: PackedByteArray):
+		anfrage.queue_free()
+		var a = JSON.parse_string(roh.get_string_from_utf8())
+		meine = a["meine"] if a is Dictionary and a.get("meine") is Array else []
+		if danach.is_valid():
+			danach.call())
+	if url.is_empty() or anfrage.request(url, ["Content-Type: application/json"], HTTPClient.METHOD_POST, JSON.stringify({"tu": "meine"})) != OK:
+		anfrage.queue_free()
+		danach.call_deferred()
 
 
 # was: siehe TATEN in web/tier.py. danach bekommt {"art": ..., "punkte": ...} oder {"fehler": "..."}
@@ -88,7 +112,8 @@ func _kaputt(text: String, danach: Callable, was: String) -> void:
 
 
 func _da(a: Dictionary, nr: int, danach: Callable) -> void:
-	if code != a["code"]:
+	if code != a["code"] or not _gemerkt:   # auch wer über einen Einladungslink kam, soll beim nächsten Mal gleich hierher finden
+		_gemerkt = true
 		merke(a["code"])
 	if nr > _letzte:   # Antworten können sich überholen: nur die neueste gilt
 		_letzte = nr

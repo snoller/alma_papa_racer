@@ -98,6 +98,11 @@
   #info dl { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .3rem .7rem; font-size: .92rem; margin: .1rem 0; }
   #info dd { margin: 0; height: .7rem; border-radius: .4rem; background: #e6e0ee; overflow: hidden; }
   #info dd i { display: block; height: 100%; border-radius: .4rem; }
+  #info form { display: grid; gap: .4rem; }
+  #info form div { display: flex; gap: .5rem; }
+  #info input { width: 6.5rem; min-height: 2.75rem; border: 2px solid #8a78b0; border-radius: .9rem; padding: 0 .8rem; font: inherit; font-size: 1.25rem; font-weight: 700; letter-spacing: .15em; color: inherit; }
+  #info input::placeholder { color: #a79cbc; }
+  #info form button { min-height: 2.75rem; border: 0; border-radius: 1.3rem; padding: 0 1.2rem; background: #ffc92f; color: #3d2000; font: inherit; font-weight: 800; cursor: pointer; }
   #info a { justify-self: start; display: flex; align-items: center; min-height: 2.6rem; padding: 0 1.1rem; border-radius: 1.3rem; background: #ffc92f; color: #3d2000; font-weight: 800; text-decoration: none; }
   @media (orientation: landscape) and (max-height: 480px) {
     .tier { width: 5.4rem; } .tier svg { width: 4.6rem; height: 4.2rem; } .tier span { font-size: .8rem; }
@@ -411,6 +416,23 @@ function tierBild(t) {
 const alter = t => t.ort === "ei" ? "noch ein Ei" : t.alter < .05 ? "gerade geschlüpft" : t.alter < 1 ? Math.ceil(t.alter * 24) + " Stunden alt" : t.alter < 2 ? "1 Tag alt" : Math.floor(t.alter) + " Tage alt";
 const wasEsIst = t => ({ baby: "Baby", kind: "Kind", teenie: "Teenager", gross: { moppel: "Moppel", flitzer: "Flitzer", glanz: "Glanzling", knuddel: "Knuddel", stern: "Sternling", zottel: "Zottel" }[t.form] })[t.stufe];
 
+// Nicht mein Tier? Wer zur Familie gehört, gibt hier einmal den Code ein. Danach kennt der Server dieses Gerät
+function codeFrage(t) {
+  const feld = bau("input", ""), knopf = bau("button", "", "Hin"), text = bau("p", "", "Gehörst du zu " + t.name + "? Dann gib einmal den Code ein:");
+  Object.assign(feld, { inputMode: "numeric", maxLength: 4, pattern: "[0-9]{4}", placeholder: "1234", autocomplete: "off", required: true });
+  feld.setAttribute("aria-label", "Vierstelliger Code");
+  const f = bau("form", "", text, bau("div", "", feld, knopf));
+  f.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const a = await (await fetch("/bestenliste/tier", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tu: "ausweis", code: feld.value }) })).json();
+      if (a.code) location.href = "/spiele/tier/?tier=" + a.code;
+      else { text.textContent = a.fehler; feld.value = ""; feld.focus(); }
+    } catch (e) { text.textContent = "Keine Verbindung. Versuch es gleich noch einmal."; }
+  };
+  return f;
+}
+
 let offen = null, festgehalten = false;
 function zeigeInfo(knopf, t) {
   const info = $("#info");
@@ -432,7 +454,8 @@ function zeigeInfo(knopf, t) {
     teile.push(dl);
   }
   if (t.zuletzt) teile.push(bau("p", "", "Zuletzt war " + t.zuletzt.wer + " " + vorWieLange(Date.now() / 1000 - t.zuletzt.vor) + " da."));
-  if (t.meins) { const a = bau("a", "", t.hilfe ? "Schnell hin!" : "Besuchen"); a.href = "/spiele/tier/"; teile.push(a); }
+  if (t.meins) { const a = bau("a", "", t.hilfe ? "Schnell hin!" : "Besuchen"); a.href = "/spiele/tier/?tier=" + t.code; teile.push(a); }
+  else teile.push(codeFrage(t));
   info.replaceChildren(...teile);
   info.hidden = false;
   const w = $("#wiese").getBoundingClientRect(), k = knopf.getBoundingClientRect(), mitte = k.left + k.width / 2 - w.left;
@@ -453,12 +476,12 @@ function zeigeWiese(d) {
     k.append(bau("span", "", t.name));
     k.setAttribute("aria-expanded", "false");
     k.onpointerenter = e => { if (e.pointerType === "mouse" && !festgehalten) zeigeInfo(k, t); };
-    k.onclick = () => { if (festgehalten && offen === k) zeigeInfo(null); else { zeigeInfo(k, t); festgehalten = true; } };
+    k.onclick = () => { if (t.meins) location.href = "/spiele/tier/?tier=" + t.code; else if (festgehalten && offen === k) zeigeInfo(null); else { zeigeInfo(k, t); festgehalten = true; } };
     k.onfocus = () => { if (k.matches(":focus-visible")) zeigeInfo(k, t); };
     return k;
   }));
 }
-$("#wiese").onpointerleave = e => { if (e.pointerType === "mouse" && !festgehalten) zeigeInfo(null); };
+$("#wiese").onpointerleave = e => { if (e.pointerType === "mouse" && !festgehalten && !$("#info").contains(document.activeElement)) zeigeInfo(null); };
 $(".tiere").onscroll = () => zeigeInfo(null);
 document.addEventListener("click", e => { if (!e.target.closest("#wiese")) zeigeInfo(null); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") zeigeInfo(null); });

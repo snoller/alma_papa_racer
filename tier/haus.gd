@@ -101,13 +101,30 @@ func _ready() -> void:
 		_erneuere())
 	Leben.neu.connect(_neu)
 	Leben.ereignis.connect(_andere)
-	Leben.fehler.connect(func(text): melde(text))
+	Leben.fehler.connect(func(text):
+		melde(text)
+		if text.begins_with("Diesen Code") and ort == "start" and not blaetter.offen():   # das Tier gibt es nicht mehr
+			Leben.merke("")
+			blaetter.start()
+			Leben.frage_meine(_kennt_mich))
 	Leben.schau = true
 	_erneuere()
 	if not Spiel.name_fest:
 		blaetter.name_fragen()
 	elif Leben.code.is_empty():
 		blaetter.start()
+		Leben.frage_meine(_kennt_mich)
+
+
+# Kennt das Gerät genau ein Tier, geht es gleich dorthin. Bei mehreren (oder nach "Anderes Tier") stehen sie zur Auswahl
+func _kennt_mich() -> void:
+	if Leben.code.is_empty() and blaetter.name_blatt == "start" and not Leben.meine.is_empty():
+		if Leben.meine.size() == 1 and not Leben.gewechselt:
+			Leben.merke(Leben.meine[0]["code"])
+			blaetter.zu()
+			Leben.tue("schau")
+		else:
+			blaetter.start()
 
 
 func _g() -> Vector2:

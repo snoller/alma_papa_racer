@@ -143,14 +143,32 @@ func start() -> void:
 
 
 func _blatt_start() -> void:
-	var p := _blatt("Familien-Tier", 560, Callable(), 0.0)
+	var meine: Array = Leben.meine
+	var tiefer := 200.0 if not meine.is_empty() else 0.0
+	var p := _blatt("Deine Tiere" if tiefer > 0.0 else "Familien-Tier", 560 + (100.0 if tiefer > 0.0 else 0.0), Callable(), 0.0)
 	name_blatt = "start"
 	_bei_drehen = _blatt_start
-	UI.schild(p, "Ein Tier für die ganze Familie. Es lebt immer weiter,\nauch wenn ihr nicht spielt. Kümmert euch gut!", Rect2(20, 84, 640, 76), 26)
-	UI.knopf(p, "Neues Ei holen", Rect2(70, 184, 540, 106), PINK, 46, neues_ei)
-	UI.knopf(p, "Zum Tier meiner Familie", Rect2(70, 314, 540, 96), GRUEN, 36, code_eingeben)
-	UI.knopf(p, "So geht's", Rect2(70, 440, 260, 78), LILA, 28, erklaerung.bind(0, start))
-	UI.knopf(p, "Alle Spiele", Rect2(350, 440, 260, 78), BLAU, 28, func():
+	if tiefer > 0.0:   # dieses Gerät kennt schon Tiere: antippen genügt
+		var b := minf(640.0 / meine.size(), 210.0)
+		for i in meine.size():
+			var m: Dictionary = meine[i]
+			var r := Rect2(340 + (i - meine.size() / 2.0) * b + 4, 88, b - 8, 236)
+			var k := UI.knopf(p, "", r, Color("5a3f98"), 20, func():
+				Leben.merke(m["code"])
+				zu()
+				Leben.tue("schau"))
+			_bild(k, Rect2(Vector2.ZERO, r.size), func(c):
+				var a := m.duplicate()
+				a["zeit"] = uhr + i
+				Maler.wesen(c, Vector2(r.size.x / 2.0, 180), minf(0.62, b / 260.0), a)
+				Maler.text(c, Vector2(r.size.x / 2.0, 218), m["name"], 27, GELB, r.size.x - 6))
+	else:
+		UI.schild(p, "Ein Tier für die ganze Familie. Es lebt immer weiter,\nauch wenn ihr nicht spielt. Kümmert euch gut!", Rect2(20, 84, 640, 76), 26)
+	var y := 184.0 if tiefer <= 0.0 else 346.0
+	UI.knopf(p, "Neues Ei holen", Rect2(70, y, 540, 106 if tiefer <= 0.0 else 88), PINK, 46 if tiefer <= 0.0 else 36, neues_ei)
+	UI.knopf(p, "Zum Tier meiner Familie" if tiefer <= 0.0 else "Noch ein Tier (mit Code)", Rect2(70, y + (130 if tiefer <= 0.0 else 104), 540, 96 if tiefer <= 0.0 else 80), GRUEN, 36 if tiefer <= 0.0 else 30, code_eingeben)
+	UI.knopf(p, "So geht's", Rect2(70, y + (256 if tiefer <= 0.0 else 202), 260, 78), LILA, 28, erklaerung.bind(0, start))
+	UI.knopf(p, "Alle Spiele", Rect2(350, y + (256 if tiefer <= 0.0 else 202), 260, 78), BLAU, 28, func():
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("location.href = '/'"))
 
@@ -813,9 +831,11 @@ func sterne() -> void:
 
 func anderes_tier() -> void:
 	var p := _blatt("Anderes Tier?", 400, familie)
-	UI.schild(p, "%s lebt auf dem Server weiter. Mit dem Code %s\nkommst du jederzeit zurück. Merk ihn dir gut!" % [Leben.z["tier"]["name"], Leben.code], Rect2(20, 96, 640, 100), 27)
+	UI.schild(p, "%s lebt weiter und bleibt auf diesem Gerät gespeichert.\nDu kommst jederzeit mit einem Tippen zurück." % Leben.z["tier"]["name"], Rect2(20, 96, 640, 100), 27)
 	UI.knopf(p, "Hierbleiben", Rect2(60, 250, 270, 96), GRUEN, 34, familie)
 	UI.knopf(p, "Ja, wechseln", Rect2(350, 250, 270, 96), Color("8a6a9a"), 34, func():
+		Leben.gewechselt = true
 		Leben.merke("")
 		haus._erneuere()
-		start())
+		start()
+		Leben.frage_meine(haus._kennt_mich))

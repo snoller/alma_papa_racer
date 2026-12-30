@@ -250,13 +250,15 @@ def maeuse_eintragen(tag: str, eintrag: dict) -> dict:
 
 
 class Anfrage(BaseHTTPRequestHandler):
-    def _antworte(self, code: int, daten) -> None:
+    def _antworte(self, code: int, daten, cookie="") -> None:
         inhalt = json.dumps(daten, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         # nginx soll die Antwort nicht packen: Der Browser packt sie schon aus, und Godot versucht es dann noch einmal und scheitert
         self.send_header("Content-Encoding", "identity")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Length", str(len(inhalt)))
         self.end_headers()
         self.wfile.write(inhalt)
@@ -277,17 +279,25 @@ class Anfrage(BaseHTTPRequestHandler):
         laenge = int(self.headers.get("Content-Length", "0") or 0)
         if laenge <= 0 or laenge > 3000:
             return self._antworte(400, {"fehler": "zu groß"})
-        rohdaten = self.rfile.read(laenge)
+        rohdaten, cookie = self.rfile.read(laenge), ""
         with sperre:
             tier.lade(os.path.dirname(datei))
             try:
                 eingang = json.loads(rohdaten.decode("utf-8"))
-                antwort, eintrag = tier.bearbeite(eingang, self.headers.get("X-Real-IP") or self.client_address[0])
+                adresse, meine = self.headers.get("X-Real-IP") or self.client_address[0], tier.ausweis_lesen(self.headers.get("Cookie"))
+                if eingang.get("tu") == "meine":     # beim Start: Welche Tiere kennt dieses Gerät schon?
+                    return self._antworte(200, {"meine": tier.meine_tiere(meine)})
+                if eingang.get("tu") == "ausweis":   # Code auf der Startseite eingegeben
+                    antwort = tier.pruefe_code(str(eingang.get("code", "")), adresse)
+                    return self._antworte(200, antwort, tier.ausweis_mit(meine, antwort["code"]) if "code" in antwort else "")
+                antwort, eintrag = tier.bearbeite(eingang, adresse)
+                if "code" in antwort and meine[:1] != [antwort["code"]]:
+                    cookie = tier.ausweis_mit(meine, antwort["code"])
                 if eintrag:
                     spiel_eintragen(eintrag)
             except (ValueError, TypeError, AttributeError, KeyError) as fehler:
                 return self._antworte(400, {"fehler": str(fehler) if type(fehler) is ValueError else "ungültig"})
-        self._antworte(200, antwort)
+        self._antworte(200, antwort, cookie)
 
     def _zu_viele(self) -> bool:
         """Bremse pro Adresse. Nur mit gehaltener Sperre aufrufen."""
@@ -303,7 +313,10 @@ class Anfrage(BaseHTTPRequestHandler):
         if self.path.split("?")[0].rstrip("/") == "/bestenliste/tiere":
             with sperre:
                 tier.lade(os.path.dirname(datei))
-                return self._antworte(200, tier.wiese(parse_qs(urlsplit(self.path).query).get("code", [""])[0]))
+                code, meine = parse_qs(urlsplit(self.path).query).get("code", [""])[0], tier.ausweis_lesen(self.headers.get("Cookie"))
+                if code in tier.tiere and code not in meine:   # kennt den Code schon aus dem Spiel: Ausweis nachreichen
+                    return self._antworte(200, tier.wiese(meine + [code]), tier.ausweis_mit(meine, code))
+                return self._antworte(200, tier.wiese(meine))
         if self._fuer_tier():
             with sperre:
                 tier.lade(os.path.dirname(datei))

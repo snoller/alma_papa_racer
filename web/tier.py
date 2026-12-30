@@ -716,19 +716,60 @@ def kurz(code: str) -> dict:
     return {"name": k["name"], "satz": satz(k, t), "hilfe": braucht_hilfe(k, t)}
 
 
-def wiese(eigener_code: str) -> dict:
-    """Alle Familien-Tiere für die Tierwiese auf der Startseite. Codes werden nicht verraten, nur welches das eigene ist."""
+# ---------- Der Ausweis: Wer den Code einmal eingegeben hat, kommt auf diesem Gerät immer wieder zu seinem Tier ----------
+# Er liegt als Cookie im Browser (vom Server gesetzt, hält ein Jahr) und enthält die Codes der eigenen Tiere: "8425-1234"
+
+AUSWEIS = "familientiere"
+_versuche: dict[str, list] = {}
+
+
+def ausweis_lesen(cookies: str) -> list:
+    for teil in (cookies or "").split(";"):
+        name, _, wert = teil.strip().partition("=")
+        if name == AUSWEIS:
+            return [c for c in wert.split("-") if c in tiere][:8]
+    return []
+
+
+def ausweis_mit(meine: list, code: str) -> str:
+    """Der neue Cookie-Eintrag. Das zuletzt besuchte Tier steht vorne"""
+    codes = "-".join(([code] + [c for c in meine if c != code])[:8])
+    return f"{AUSWEIS}={codes}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax"
+
+
+def pruefe_code(code: str, adresse: str) -> dict:
+    """Code von der Startseite. Höchstens zehn Versuche in zehn Minuten, damit niemand Codes durchprobiert."""
+    neu = [z for z in _versuche.get(adresse, []) if time.time() - z < 600]
+    if len(neu) >= 10:
+        return {"fehler": "Zu viele Versuche. Warte ein paar Minuten."}
+    if code not in tiere:
+        _versuche[adresse] = neu + [time.time()]
+        return {"fehler": "Der Code stimmt nicht."}
+    return {"code": code, "name": tiere[code]["tier"]["name"]}
+
+
+def meine_tiere(meine: list) -> list:
+    t, liste = jetzt(), []
+    for code in meine:
+        lebe(tiere[code], t)
+        k = tiere[code]["tier"]
+        liste.append({"code": code, "name": k["name"], "farbe": k["farbe"], "stufe": k["stufe"], "form": k["form"], "muster": k["muster"], "an": tiere[code]["an"], "ort": k["ort"]})
+    return liste
+
+
+def wiese(meine: list) -> dict:
+    """Alle Familien-Tiere für die Tierwiese auf der Startseite. Codes werden nur für die eigenen Tiere verraten."""
     t, alle = jetzt(), []
     for code, f in tiere.items():
         lebe(f, t)
-        k, meins = f["tier"], code == eigener_code
+        k, meins = f["tier"], code in meine
         vergessen = k["ort"] == "ei" and k["waerme"] <= 0 and len(f["tagebuch"]) <= 1   # nur kurz ausprobiert
         if k["ort"] == "himmel" or (vergessen and not meins) or t - f["besuch"] > 60 * 86400:
             continue
         zuletzt = next((e for e in f["tagebuch"] if e["wer"]), None)
         alle.append({"name": k["name"], "familie": f["familie"], "farbe": k["farbe"], "stufe": k["stufe"], "form": k["form"], "muster": k["muster"], "an": f["an"],
                      "ort": "oma" if k["urlaub_bis"] > t else k["ort"], "schlaeft": k["schlaeft"], "krank": k["krank"], "satz": satz(k, t), "hilfe": braucht_hilfe(k, t),
-                     "werte": {w: round(k[w]) for w in WERTE}, "waerme": round(k["waerme"]), "alter": round(alter_tage(k, t), 2), "meins": meins,
+                     "werte": {w: round(k[w]) for w in WERTE}, "waerme": round(k["waerme"]), "alter": round(alter_tage(k, t), 2), "meins": meins, "code": code if meins else "",
                      "zuletzt": {"wer": zuletzt["wer"], "vor": int(t - zuletzt["zeit"])} if zuletzt else None, "_besuch": f["besuch"]})
     alle.sort(key=lambda a: (not a["meins"], -a["_besuch"]))
     for a in alle:
