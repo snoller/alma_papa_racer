@@ -54,11 +54,17 @@
   .spiel:focus-visible { outline: 5px solid #ffe45c; outline-offset: -5px; }
   @media (hover: hover) { .spiel:hover img { transform: scale(1.05); } }
   @media (orientation: landscape) {
-    main { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(14rem, 30%), 1fr)); grid-auto-rows: minmax(13rem, 1fr); }
+    main { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(13rem, 1fr); }
     .spiel { min-height: 0; }
-    .spiel:last-child:nth-child(3n+1) { grid-column: 1 / -1; }   /* keine Lücke in der letzten Reihe */
-    .spiel:last-child:nth-child(3n+2) { grid-column: span 2; }
+    /* Keine Lücke in der letzten Reihe, egal wie viele Spiele es gibt: dann werden die erste und die letzte Karte breiter */
+    .spiel:last-child:nth-child(3n+2), .spiel:last-child:nth-child(3n+1), .spiel:first-child:nth-last-child(3n+1) { grid-column: span 2; }
     .spiel h2 { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
+  }
+  @media (orientation: landscape) and (min-width: 1100px) {
+    main { grid-template-columns: repeat(4, 1fr); }
+    .spiel:last-child:nth-child(n), .spiel:first-child:nth-last-child(n) { grid-column: auto; }
+    .spiel:first-child:nth-last-child(4n+3), .spiel:first-child:nth-last-child(4n+2), .spiel:last-child:nth-child(4n+2) { grid-column: span 2; }
+    .spiel:last-child:nth-child(4n+1) { grid-column: 1 / -1; }
   }
   @media (orientation: landscape) and (max-height: 480px) {
     header { padding-block: .3rem; }
