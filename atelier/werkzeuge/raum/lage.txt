@@ -1,0 +1,28 @@
+dachkammer hoch 1 maschine 0.05000 0.20833 0.40694 0.18974
+dachkammer hoch 2 maschine 0.05000 0.20833 0.40694 0.18974
+dachkammer hoch 3 maschine 0.05000 0.20833 0.40694 0.18974
+dachkammer quer 1 maschine 0.23580 0.38125 0.20028 0.44063
+dachkammer quer 2 maschine 0.23580 0.38125 0.20028 0.44063
+dachkammer quer 3 maschine 0.23580 0.38125 0.20028 0.44063
+laden hoch 0 schild 0.54221 0.13553 0.31008
+laden hoch 1 maschine 0.00000 0.20833 0.40417 0.19423
+laden hoch 2 maschine 0.00000 0.20833 0.40417 0.19423
+laden hoch 3 maschine 0.00000 0.20833 0.40417 0.19423
+laden quer 0 schild 0.53619 0.27657 0.17682
+laden quer 1 maschine 0.20170 0.38125 0.20384 0.45312
+laden quer 2 maschine 0.20170 0.38125 0.20384 0.45312
+laden quer 3 maschine 0.20170 0.38125 0.20384 0.45312
+modehaus hoch 0 schild 0.52555 0.10710 0.32504
+modehaus hoch 1 maschine 0.00000 0.20897 0.41250 0.19679
+modehaus hoch 2 maschine 0.00000 0.20897 0.41250 0.19679
+modehaus hoch 3 maschine 0.00000 0.20897 0.41250 0.19679
+modehaus quer 0 schild 0.49571 0.14607 0.16834
+modehaus quer 1 maschine 0.20668 0.38125 0.20526 0.45781
+modehaus quer 2 maschine 0.20668 0.38125 0.20526 0.45781
+modehaus quer 3 maschine 0.20668 0.38125 0.20526 0.45781
+salon hoch 1 maschine 0.04306 0.20833 0.40833 0.18974
+salon hoch 2 maschine 0.04306 0.20833 0.40833 0.18974
+salon hoch 3 maschine 0.04306 0.20833 0.40833 0.18974
+salon quer 1 maschine 0.23224 0.38125 0.19957 0.44063
+salon quer 2 maschine 0.23224 0.38125 0.19957 0.44063
+salon quer 3 maschine 0.23224 0.38125 0.19957 0.44063

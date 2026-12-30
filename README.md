@@ -207,7 +207,9 @@ Von der Dachkammer nach ganz oben. Spielen: https://totenreich.no-net.de/spiele/
   Mit einem vierstelligen Code öffnet man sein Atelier auch auf anderen Geräten (`austausch.gd`, Dienst: `web/ateliers.py`, gespeichert in `~/godot/ateliers/`). Spielen zwei Geräte gleichzeitig, wird beides zusammengeführt.
   In den Briefen stehen dafür `{haus}` (Name vom Atelier) und `{wer}` (wer dort entwirft).
 - Der Aufstieg: Dachkammer, Laden an der Ecke, Salon am Park, Modehaus. In jeder Werkstatt warten drei Aufträge (`auftraege.gd`: Briefe, Wünsche, Lohn, Preise).
-  Vom Lohn kauft Romy bessere Maschinen und Lampen (`maschinen.gd`). `haeuser.gd` malt die Werkstätten, `aufstieg.gd` die Seiten dazu.
+  Vom Lohn kauft Romy bessere Maschinen und Lampen (`maschinen.gd`). `hintergrund.gd` zeigt die Werkstätten, `aufstieg.gd` malt die Seiten dazu.
+- Die Räume sind echte 3D-Szenen mit nachgerechnetem Licht (Path Tracing). Gebaut werden sie in `werkzeuge/raum/` (C++): `raeume.cpp` stellt die Räume zusammen, `dinge.h` baut Möbel und Stoffe,
+  `licht.h` rechnet das Licht. `raeume.sh` rechnet alle Bilder neu nach `raeume/` (nur auf dem Mac, dauert). Im Spiel sind es fertige Bilder.
 - Genäht wird selbst (`naht.gd`): halten = nähen, ziehen = lenken, vor Stecknadeln loslassen. Seide rutscht, Jeans ist störrisch. Punkte kommen in die Bestenliste.
 
 - Erster Auftrag: ein anonymer Brief mit vier Wünschen. Beim Stoff liegen ganz oben fünf Stoffreste aus der Dachkammer, darunter alle Stoffe, Farben und Muster.

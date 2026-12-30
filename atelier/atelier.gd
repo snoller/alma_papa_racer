@@ -9,7 +9,7 @@ const Modell := preload("res://modell.gd")
 const Muster := preload("res://muster.gd")
 const Skizze := preload("res://skizze.gd")
 const Verzierung := preload("res://verzierung.gd")
-const Raum := preload("res://dachkammer.gd")
+const Hintergrund := preload("res://hintergrund.gd")
 const Maler := preload("res://maler.gd")
 const Titelbild := preload("res://titelbild.gd")
 
@@ -173,12 +173,18 @@ func _hintergrund(welcher: String, neu := false) -> void:
 
 
 func _male_raum(c: CanvasItem, welcher: String, gross: Vector2) -> void:
+	var h := gross.y > gross.x
+	var ort: String = Hintergrund.RAEUME[int(Spiel.stand["werkstatt"])]
+	var maschine := int(Spiel.stand["maschine"])
 	if welcher == "buehne":
-		Raum.buehne(c, gross)
+		Hintergrund.male(c, "buehne", gross, gross / 2.0, gross.y * (2.12 / 2.35 if h else 2.12 / 2.15))
+	elif welcher.ends_with("start"):   # da steht der Name schon groß, darum ohne Schild
+		Hintergrund.male(c, ort, gross, Vector2(gross.x * 0.5, gross.y * 0.445) if h else Vector2(gross.x * 0.72, gross.y / 2.0), gross.y * (0.55 if h else 1.0), maschine)
+	elif welcher.ends_with("tisch"):   # das Model steht in der Mitte von dem Teil, den das Papier frei lässt
+		var frei := gross.y - clampf(gross.y * 0.43, 520.0, 700.0) - 60.0
+		Hintergrund.male(c, ort, gross if h else Vector2(gross.x - 560.0, gross.y), Vector2(gross.x * 0.56, 70.0 + frei / 2.0) if h else Vector2((gross.x - 560.0) / 2.0, gross.y / 2.0), frei if h else gross.y, maschine, true)
 	else:
-		Aufstieg.Haeuser.schild = not welcher.ends_with("start")
-		Aufstieg.male_ort(c, gross, int(Spiel.stand["werkstatt"]), int(Spiel.stand["maschine"]))
-		Aufstieg.Haeuser.schild = true
+		Hintergrund.male(c, ort, gross, gross / 2.0, gross.y * (0.5 if h else 1.0), maschine, true)
 
 
 func ort_bild() -> String:
@@ -260,7 +266,7 @@ func auftraege() -> void:
 
 
 func werkstatt() -> void:
-	_hintergrund(ort_bild())
+	_hintergrund(ort_bild() + "_tisch")
 	Aufstieg.werkstatt(self)
 
 
@@ -512,7 +518,7 @@ const REITER := {"schnitt": "Schnitt", "stoff": "Stoff", "extras": "Extras", "zi
 func tisch() -> void:
 	Entwurf.ergaenze(entwurf)
 	schuhblick = false
-	_hintergrund(ort_bild())
+	_hintergrund(ort_bild() + "_tisch")
 	var h := hoch()
 	var hoehe := clampf(g.y * 0.43, 520.0, 700.0)
 	var feld := Rect2(0, g.y - hoehe, g.x, hoehe) if h else Rect2(g.x - 560, 0, 560, g.y)

@@ -5,8 +5,8 @@ const UI := preload("res://ui.gd")
 const Maler := preload("res://maler.gd")
 const Auftraege := preload("res://auftraege.gd")
 const Maschinen := preload("res://maschinen.gd")
-const Raum := preload("res://dachkammer.gd")
-const Haeuser := preload("res://haeuser.gd")
+const Verlauf := preload("res://verlauf.gd")
+const Hintergrund := preload("res://hintergrund.gd")
 
 
 # Taler: eine Goldmünze mit Z und die Zahl daneben
@@ -228,12 +228,12 @@ static func _male_angebot(c: Control, was: String, nr: int) -> void:
 	var g := c.size
 	match was:
 		"maschine":
-			Raum.kasten(c, Rect2(Vector2.ZERO, g), Color("e9dcc6"), Color("cdb998"))
-			Raum.kasten(c, Rect2(0, g.y * 0.80, g.x, g.y * 0.2), Color("9a6a40"), Color("5a3820"))
+			Verlauf.kasten(c, Rect2(Vector2.ZERO, g), Color("e9dcc6"), Color("cdb998"))
+			Verlauf.kasten(c, Rect2(0, g.y * 0.80, g.x, g.y * 0.2), Color("9a6a40"), Color("5a3820"))
 			Maler.weich(c, g * Vector2(0.45, 0.4), g * 0.6, Color(1, 1, 1, 0.5))
 			Maschinen.seite(c, g * Vector2(0.49, 0.84), g.x / 245.0, nr)
 		"lampe":
-			Raum.kasten(c, Rect2(Vector2.ZERO, g), Color("2a2230"), Color("4a3a40"))
+			Verlauf.kasten(c, Rect2(Vector2.ZERO, g), Color("2a2230"), Color("4a3a40"))
 			var weit: float = [0.45, 0.75, 1.15][nr]
 			var o := g * Vector2(0.5, 0.36)
 			Maler.weich(c, o + Vector2(0, g.y * 0.2), g * weit, Color(1, 0.85, 0.55, 0.75))
@@ -258,17 +258,9 @@ static func _male_angebot(c: Control, was: String, nr: int) -> void:
 				c.draw_texture_rect(c.get_meta("blick").get_texture(), Rect2((g - groesse * s) / 2.0, groesse * s), false)
 			else:
 				var v: SubViewport = preload("res://kino.gd").leinwand(c, groesse, 0.5, func(q):
-					male_ort(q, groesse, nr, int(Spiel.stand["maschine"])))
+					Hintergrund.male(q, Hintergrund.RAEUME[nr], groesse, groesse / 2.0, groesse.y, int(Spiel.stand["maschine"])))
 				c.set_meta("blick", v)
 				c.queue_redraw.call_deferred()
-
-
-static func male_ort(c: CanvasItem, g: Vector2, ort: int, maschine: int) -> void:
-	match ort:
-		0: Raum.male(c, g)
-		1: Haeuser.laden(c, g, maschine)
-		2: Haeuser.salon(c, g, maschine)
-		3: Haeuser.modehaus(c, g, maschine)
 
 
 # Einzug in die neue Werkstatt: Vorhang auf, Goldpailletten
@@ -293,7 +285,7 @@ static func umzug(a) -> void:
 			for i in 9:
 				var b := g.x / 14.0
 				var x := kante + d * i * b
-				Raum.vier(c, Vector2(x, 0), Vector2(x + d * b, 0), Vector2(x + d * b, g.y), Vector2(x, g.y), Color("5a1422"), Color("9a2a3c"), Color("5a1422"), Color("3a0a14"))
+				Verlauf.vier(c, Vector2(x, 0), Vector2(x + d * b, 0), Vector2(x + d * b, g.y), Vector2(x, g.y), Color("5a1422"), Color("9a2a3c"), Color("5a1422"), Color("3a0a14"))
 		var sicht := clampf((t - 1.3) * 2.0, 0.0, 1.0)
 		var m := Vector2(g.x / 2.0, g.y * 0.44)
 		c.draw_rect(Rect2(0, m.y - 110, g.x, 196), Color(0.05, 0.03, 0.05, 0.66 * sicht))
