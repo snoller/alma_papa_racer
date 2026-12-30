@@ -56,6 +56,8 @@
   @media (orientation: landscape) {
     main { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(14rem, 30%), 1fr)); grid-auto-rows: minmax(13rem, 1fr); }
     .spiel { min-height: 0; }
+    .spiel:last-child:nth-child(3n+1) { grid-column: 1 / -1; }   /* keine Lücke in der letzten Reihe */
+    .spiel:last-child:nth-child(3n+2) { grid-column: span 2; }
     .spiel h2 { font-size: clamp(1.4rem, 2.6vw, 2.4rem); }
   }
   @media (orientation: landscape) and (max-height: 480px) {
@@ -168,6 +170,13 @@
     <p>Euer eigenes Tier. Es lebt weiter, auch wenn ihr nicht spielt.</p>
     <small>Für die ganze Familie, jeder am eigenen Handy</small>
   </a>
+  <a class="spiel" href="/spiele/flitzer/" style="--farbe:#2a2478; --blick:50% 40%">
+    <img src="/flitzer.jpg" alt="">
+    <div class="rekord" data-spiel="flitzer" hidden></div>
+    <h2>Sternenflitzer</h2>
+    <p>Weltraum-Ballerei wie früher am Automaten. Rettet den Wal!</p>
+    <small>1 bis 4 Spieler, am Handy oder Computer</small>
+  </a>
   <a class="spiel" href="/spiele/glibber/" style="--farbe:#a3245c; --blick:0% 35%">
     <img src="/glibber.jpg" alt="">
     <div class="rekord" data-spiel="glibber" hidden></div>
@@ -229,6 +238,7 @@
 // Ein neues Spiel mit Bestenliste? Hier eine Zeile dazu: Name in der Bestenliste, Überschrift, Adresse, Farbe
 const SPIELE = [
   ["glibber", "Glibber-Galopp", "glibber", "#a3245c"],
+  ["flitzer", "Sternenflitzer", "flitzer", "#2a2478"],
   ["racer-1", "Racer: Wiesenring", "racer", "#1f4a8a"],
   ["racer-2", "Racer: Sonnenbucht", "racer", "#1f4a8a"],
   ["racer-3", "Racer: Winternacht", "racer", "#1f4a8a"],

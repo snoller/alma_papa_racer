@@ -12,6 +12,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 - **glibber/**: Glibber-Galopp. Jump-and-Run-Wettrennen fürs Handy, 1–10 Spieler, jeder am eigenen Gerät.
 - **maeuse/**: Mäuse-Alarm. Familien machen ihr Haus um die Wette mäusefrei, 1–10 Spieler, jeder am eigenen Gerät.
 - **tisch/**: Kein Handy bei Tisch! Partyspiel für 1–10 Leute, jeder am eigenen Gerät.
+- **flitzer/**: Sternenflitzer. Seitwärts-Shooter wie früher am Automaten, 1–4 Leute zusammen.
 - **tier/**: Familien-Tier. Ein Tamagotchi für die ganze Familie, das auf dem Server weiterlebt.
 - **racer/**: Alma & Papa Racer. 3D-Autorennen auf drei Strecken, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
 
@@ -169,6 +170,17 @@ Drei Gänge, eine Regel. Spielen: https://totenreich.no-net.de/spiele/tisch/ (Ha
 Zum Basteln: `partie.gd` (alle Regeln und Punkte), `ki.gd` (Computer-Gäste und ihre Ausreden), `ansicht.gd` (Ideen für Ausnahmen),
 `maler.gd` (Figuren, `LOOKS` = Frisuren und Kleidung), `kino.gd` (zeichnet Figuren auf Vorrat, damit es auf dem Handy flüssig bleibt).
 Server: Port 9085, `wss://…/netz/tisch`.
+
+## Sternenflitzer (flitzer/)
+
+Shooter im Stil der alten Automaten-Klassiker: Der Weltraumwal hat Bauchweh, drei Bosse müssen weg. Spielen: https://totenreich.no-net.de/spiele/flitzer/
+(Handy quer halten, Finger ziehen; am Computer Pfeiltasten und Leertaste, auch mit Controller)
+
+- Kapseln schieben das Licht in der Leiste weiter, „NEHMEN“ löst das leuchtende Extra ein (oder automatisch, im Menü umschaltbar).
+- `level.gd`: welche Gegner wann kommen und wie sie fliegen. Alles hängt nur von der Level-Uhr ab, darum sehen online alle dasselbe.
+- `ansicht.gd`: das eigene Schiff, Schüsse und Kugeln, rechnet jedes Gerät selbst. `partie.gd`: Treffer, Punkte, Leben (online auf dem Server).
+- `bilder.gd`: malt beim Start alle Figuren einmal auf ein großes Bild, das spart viel Rechenkraft.
+- Nach Level 3 geht es schwerer von vorne los. Server: Port 9087, `wss://…/netz/port9087` (richtet sich selbst ein).
 
 ## Familien-Tier (tier/)
 
