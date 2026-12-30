@@ -211,6 +211,8 @@ Von der Dachkammer nach ganz oben. Spielen: https://totenreich.no-net.de/spiele/
 - Erster Auftrag: ein anonymer Brief mit vier Wünschen. Beim Stoff liegen ganz oben fünf Stoffreste aus der Dachkammer, darunter alle Stoffe, Farben und Muster.
   Das Spiel prüft nur, ob die Wünsche erfüllt sind. Ob etwas schön ist, entscheidet ihr.
 - `entwurf.gd`: alle Schnitte, Stoffe, Farben und Reste. Ein neuer Schnitt ist eine neue Zeile mit ein paar Zahlen.
+- Das Model hat 18 Frisuren, gefärbte Spitzen, 8 Gesichter, Augen- und Lidfarben (`HAARE`, `GESICHTER` in `entwurf.gd`, gemalt in `stoffe/haut.gdshader`).
+  Neue Frisuren hinten anhängen, die Nummer steht in den gespeicherten Entwürfen. Unter „Schnitt“ kann man bei jedem Oberteil eine oder beide Schultern freimachen.
 - `stoffe/figur.gdshaderinc`: die Formeln für Figur und Kleidung, `stoffe/stoff.gdshaderinc`: wie Samt, Seide, Tüll und Co. aussehen, `muster.gd`: die Muster.
 - `modell.gd`: zieht das Model an, jeder Schnitt verwandelt sich fließend in den nächsten. `verzierung.gd`: Sticken, Knöpfe, Perlen, Taschen.
 - `titelbild.gd`: Hintergründe und Schlagzeilen vom Magazin. `atelier.gd`: alle Seiten des Spiels.

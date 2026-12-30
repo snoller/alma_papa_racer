@@ -38,6 +38,9 @@ var zu_langsam := false
 var _ruckelt := 0.0
 var fenster: SubViewport
 var kamera: Camera3D
+var koepfe: SubViewport      # die Porträts beim Reiter Model
+var koepfe_modelle := []
+var koepfe_zeigen := {}
 var modell: Node3D
 var blatt: Control
 var verzierung
@@ -378,12 +381,12 @@ func _vorbilder() -> Array:
 		s.merge({"muster": muster, "farbe2": f2, "farbe3": f3, "gross": gross}, true)
 		return s
 	for v in [
-		[{"ober": "carmen", "aermel": "lang", "unten": "meer", "laenge": 1.0, "schleppe": 0.7, "weite": 0.5, "falten": 0.5}, {"haut": 1, "haar": 0, "haarfarbe": 2}, {"alle": st.call(1, "10382f")}],
-		[{"ober": "herz", "unten": "ball", "laenge": 1.0, "ueber": "wolke", "weite": 0.35, "guertel": "band"}, {"haut": 4, "haar": 3, "haarfarbe": 1}, {"alle": st.call(5, "b9737a"), "unten": st.call(2, "e4bfb4"), "ueber": st.call(4, "f0d4cc"), "guertel": st.call(2, "4d0c1c")}],
-		[{"ober": "rund", "aermel": "kurz", "unten": "teller", "laenge": 0.36, "guertel": "band"}, {"haut": 0, "haar": 1, "haarfarbe": 0}, {"alle": st.call(0, "f4efe6", "hahnentritt"), "guertel": st.call(6, "a3121f")}],
-		[{"ober": "boot", "aermel": "lang", "unten": "fluss", "laenge": 1.0, "falten": 0.35}, {"haut": 1, "haar": 0, "haarfarbe": 5}, {"alle": st.call(8, "fffaf2"), "ueber": st.call(4, "ffffff")}],
-		[{"ober": "neck", "unten": "marlene", "laenge": 1.0, "guertel": "breit"}, {"haut": 5, "haar": 4, "haarfarbe": 0}, {"alle": st.call(2, "f3ebdc"), "guertel": st.call(6, "17131a")}],
-		[{"ober": "v", "tief": 0.6, "aermel": "ballon", "unten": "stufen", "laenge": 0.75, "locker": 0.7}, {"haut": 2, "haar": 2, "haarfarbe": 2}, {"alle": st.call(2, "f2e6d8", "blumen", "b8324a", "3f6a4a", 0.6)}]]:
+		[{"ober": "carmen", "aermel": "lang", "unten": "meer", "laenge": 1.0, "schleppe": 0.7, "weite": 0.5, "falten": 0.5}, {"haut": 1, "haar": 15, "haarfarbe": 2, "gesicht": 3, "augen": 0}, {"alle": st.call(1, "10382f")}],
+		[{"ober": "herz", "unten": "ball", "laenge": 1.0, "ueber": "wolke", "weite": 0.35, "guertel": "band"}, {"haut": 4, "haar": 13, "haarfarbe": 1, "gesicht": 1, "augen": 3, "lippen": "c21a66"}, {"alle": st.call(5, "b9737a"), "unten": st.call(2, "e4bfb4"), "ueber": st.call(4, "f0d4cc"), "guertel": st.call(2, "4d0c1c")}],
+		[{"ober": "rund", "aermel": "kurz", "unten": "teller", "laenge": 0.36, "guertel": "band"}, {"haut": 0, "haar": 9, "haarfarbe": 0, "gesicht": 6, "augen": 1}, {"alle": st.call(0, "f4efe6", "hahnentritt"), "guertel": st.call(6, "a3121f")}],
+		[{"ober": "boot", "aermel": "lang", "unten": "fluss", "laenge": 1.0, "falten": 0.35}, {"haut": 1, "haar": 16, "haarfarbe": 5, "gesicht": 2, "augen": 2, "lippen": "b9737a"}, {"alle": st.call(8, "fffaf2"), "ueber": st.call(4, "ffffff")}],
+		[{"ober": "neck", "unten": "marlene", "laenge": 1.0, "guertel": "breit"}, {"haut": 5, "haar": 8, "haarfarbe": 0, "gesicht": 7, "augen": 3}, {"alle": st.call(2, "f3ebdc"), "guertel": st.call(6, "17131a")}],
+		[{"ober": "v", "tief": 0.6, "frei": "links", "aermel": "ballon", "unten": "stufen", "laenge": 0.75, "locker": 0.7}, {"haut": 2, "haar": 12, "haarfarbe": 3, "gesicht": 4, "augen": 4, "lippen": "d98a80"}, {"alle": st.call(2, "f2e6d8", "blumen", "b8324a", "3f6a4a", 0.6)}]]:
 		var e: Dictionary = Entwurf.neu()
 		e.merge(v[0], true)
 		e["model"].merge(v[1], true)
@@ -491,6 +494,7 @@ func _beginne(a: Dictionary) -> void:
 const REITER := {"schnitt": "Schnitt", "stoff": "Stoff", "extras": "Extras", "zier": "Verzieren", "model": "Model"}
 
 func tisch() -> void:
+	Entwurf.ergaenze(entwurf)
 	_hintergrund(ort_bild())
 	var h := hoch()
 	var hoehe := clampf(g.y * 0.43, 520.0, 700.0)
@@ -574,7 +578,7 @@ func tisch() -> void:
 func _schau_hin() -> void:
 	match reiter:
 		"model":
-			blick_soll = {"y": 1.60, "hoch": 0.78}
+			blick_soll = {"y": 1.655, "hoch": 0.62}
 		"zier":
 			blick_soll = {"y": 1.02, "hoch": 1.86}
 		_:
@@ -592,6 +596,7 @@ func _merke() -> void:
 func geaendert() -> void:
 	zeige()
 	_probe_neu()
+	_koepfe_neu()
 	for k in karten:
 		if is_instance_valid(k):
 			k.queue_redraw()
@@ -669,6 +674,9 @@ func _reiter_schnitt(p: Control, b: float) -> float:
 	var y := _ueberschrift(p, 0, "Oberteil")
 	y = _reihe(p, y, b, Vector2(124, 142), _namen(Entwurf.OBER), func(c, n, k): Skizze.ober(c, Vector2(k.x / 2.0, 104), 1.2, n, UI.TINTE, _tuch("ober")),
 		func(n): return entwurf["ober"] == n, func(n): entwurf["ober"] = n)
+	y = _ueberschrift(p, y, "Schultern")
+	y = _reihe(p, y, b, Vector2(140, 142), _namen(Entwurf.SCHULTERN), func(c, n, k): Skizze.schultern(c, Vector2(k.x / 2.0, 112), 1.15, n, UI.TINTE, _tuch("ober")),
+		func(n): return entwurf["frei"] == n, func(n): entwurf["frei"] = n)
 	y = _schieber(p, y, b, "Ausschnitt", "tief", "hoch", "tief")
 	y = _schieber(p, y, b, "Rücken", "ruecken", "zu", "frei")
 	y = _schieber(p, y, b, "Passform", "locker", "eng", "locker")
@@ -899,7 +907,11 @@ func _kreise(p: Control, y: float, b: float, titel: String, farben: Array, was: 
 		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		var wert = i if als_nummer else farben[i]
 		karten.append(UI.bild(k, Rect2(0, 0, gr, gr), func(c):
-			c.draw_circle(Vector2(gr, gr) / 2.0, gr * 0.38, Color(farben[i]))
+			if str(farben[i]).is_empty():   # keine
+				c.draw_arc(Vector2(gr, gr) / 2.0, gr * 0.36, 0, TAU, 40, UI.TINTE, 1.8, true)
+				c.draw_line(Vector2(gr, gr) * 0.27, Vector2(gr, gr) * 0.73, UI.TINTE, 1.8, true)
+			else:
+				c.draw_circle(Vector2(gr, gr) / 2.0, gr * 0.38, Color(farben[i]))
 			if str(entwurf["model"][was]) == str(wert):
 				c.draw_arc(Vector2(gr, gr) / 2.0, gr * 0.46, 0, TAU, 40, UI.TINTE, 2.6, true)))
 		k.pressed.connect(func():
@@ -911,14 +923,82 @@ func _kreise(p: Control, y: float, b: float, titel: String, farben: Array, was: 
 
 
 func _reiter_model(p: Control, b: float) -> float:
-	var y := _kreise(p, 0, b, "Haut", Entwurf.HAUT, "haut", true)
+	_baue_koepfe()
+	var tex := koepfe.get_texture()
+	var bild := func(c, nr, k): c.draw_texture_rect_region(tex, Rect2(6, 6, k.x - 12, k.y - 38), Rect2((nr % KOPF_SPALTEN) * KOPF.x, int(nr / float(KOPF_SPALTEN)) * KOPF.y, KOPF.x, KOPF.y))
+	var y := _ueberschrift(p, 0, "Gesicht")
+	y = _reihe(p, y, b, Vector2(140, 170), range(Entwurf.GESICHTER.size()).map(func(i): return [i, Entwurf.GESICHTER[i]["name"]]), func(c, n, k): bild.call(c, n, k),
+		func(n): return entwurf["model"]["gesicht"] == n, func(n): entwurf["model"]["gesicht"] = n)
 	y = _ueberschrift(p, y, "Frisur")
-	y = _reihe(p, y, b, Vector2(112, 50), Entwurf.HAARE.map(func(h): return [h[1], ""]), func(c, n, k): UI.text(c, Vector2(k.x / 2.0, 33), Entwurf.HAARE[n][0], 23, UI.TINTE, k.x - 8),
+	y = _reihe(p, y, b, Vector2(140, 170), FRISUR_REIHE.map(func(i): return [i, Entwurf.HAARE[i]["name"]]), func(c, n, k): bild.call(c, n + Entwurf.GESICHTER.size(), k),
 		func(n): return entwurf["model"]["haar"] == n, func(n): entwurf["model"]["haar"] = n)
 	y = _kreise(p, y, b, "Haarfarbe", Entwurf.HAARFARBEN, "haarfarbe", true)
-	y = _kreise(p, y, b, "Lippen", ["a3121f", "4d0c1c", "c21a66", "b9737a", "b06a3c", "3a1436"], "lippen", false)
+	y = _kreise(p, y, b, "Strähnen und Spitzen", Entwurf.SPITZEN, "spitzen", false)
+	y = _kreise(p, y, b, "Haut", Entwurf.HAUT, "haut", true)
+	y = _kreise(p, y, b, "Augen", Entwurf.AUGEN, "augen", true)
+	y = _kreise(p, y, b, "Lidschatten", Entwurf.LIDER, "lider", false)
+	y = _kreise(p, y, b, "Lippen", ["a3121f", "4d0c1c", "c21a66", "b9737a", "d98a80", "b06a3c", "3a1436"], "lippen", false)
 	y = _kreise(p, y, b, "Schuhe", ["0e0c10", "a3121f", "f3ebdc", "bd9238", "101a3c", "0f5a41", "e4bfb4"], "schuhe", false)
 	return y
+
+
+# Kleine Porträts für die Karten: erst alle Gesichter, dann alle Frisuren, in einem großen Bild
+const KOPF := Vector2(192, 198)
+const KOPF_SPALTEN := 7
+const FRISUR_REIHE := [5, 9, 7, 6, 12, 3, 16, 10, 13, 8, 11, 17, 15, 14, 1, 2, 0, 4]   # die Neuen und Beliebten zuerst
+
+func _baue_koepfe() -> void:
+	if koepfe == null:
+		var zahl := Entwurf.GESICHTER.size() + Entwurf.HAARE.size()
+		var zeilen := ceili(zahl / float(KOPF_SPALTEN))
+		koepfe = SubViewport.new()
+		koepfe.size = Vector2i(int(KOPF.x) * KOPF_SPALTEN, int(KOPF.y) * zeilen)
+		koepfe.own_world_3d = true
+		koepfe.msaa_3d = Viewport.MSAA_4X
+		add_child(koepfe)
+		var u := Environment.new()
+		u.background_mode = Environment.BG_COLOR
+		u.background_color = Color("d8cebe")
+		var we := WorldEnvironment.new()
+		we.environment = u
+		koepfe.add_child(we)
+		var k := Camera3D.new()
+		k.projection = Camera3D.PROJECTION_ORTHOGONAL
+		k.size = 0.5 * zeilen
+		k.position = Vector3(0, 0, 3)
+		koepfe.add_child(k)
+		for i in zahl:
+			var m = Modell.new()
+			koepfe.add_child(m)
+			koepfe_modelle.append(m)
+			var gesicht: bool = i < Entwurf.GESICHTER.size()
+			var s := 1.9 if gesicht else 1.0
+			m.scale = Vector3.ONE * s
+			var platz := Vector2((i % KOPF_SPALTEN - (KOPF_SPALTEN - 1) / 2.0) * 0.5 * KOPF.x / KOPF.y, ((zeilen - 1) / 2.0 - int(i / float(KOPF_SPALTEN))) * 0.5)
+			m.position = Vector3(platz.x, platz.y - (1.745 if gesicht else 1.700) * s, 0)
+			m.rotation.y = 0.12 if gesicht else 0.5
+			m.licht({"licht_stark": 1.15, "kante_stark": 1.1})
+	_koepfe_neu()
+
+
+func _koepfe_neu() -> void:
+	if koepfe == null or reiter != "model":
+		return
+	var jetzt: Dictionary = entwurf["model"]
+	if jetzt == koepfe_zeigen:
+		return
+	koepfe_zeigen = jetzt.duplicate()
+	var g := Entwurf.GESICHTER.size()
+	for i in koepfe_modelle.size():
+		var mo := jetzt.duplicate()
+		if i < g:
+			mo["gesicht"] = i
+			mo["haar"] = 0   # streng zurück, damit man das Gesicht gut sieht
+			koepfe_modelle[i].nur_kopf(mo, 1.745 - 0.25 / 1.9 + 0.036)
+		else:
+			mo["haar"] = i - g
+			koepfe_modelle[i].nur_kopf(mo, 1.700 - 0.25 + 0.036)
+	koepfe.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # ---------- Verzieren ----------
@@ -1479,7 +1559,7 @@ func _lies_lookbook(id: String) -> Dictionary:
 	e.merge(d["entwurf"], true)
 	for s in e["stoffe"].values():   # aus der Datei kommen nur Kommazahlen
 		s["stoff"] = int(s["stoff"])
-	e["model"]["haar"] = int(e["model"]["haar"])
+	Entwurf.ergaenze(e)
 	var ti: Dictionary = {"grund": 0, "dreh": 0.38, "name": e["name"]}
 	ti.merge(d.get("titel", {}), true)
 	for w in ["grund", "stoff"]:

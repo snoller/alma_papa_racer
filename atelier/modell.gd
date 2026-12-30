@@ -8,7 +8,8 @@ const HAUCH := preload("res://stoffe/hauch.gdshader")
 const WAHL := preload("res://stoffe/wahl.gdshader")
 const Entwurf := preload("res://entwurf.gd")
 const FEIN := {10: Vector2i(110, 90), 11: Vector2i(260, 90), 12: Vector2i(80, 70), 13: Vector2i(90, 120), 14: Vector2i(64, 6), 16: Vector2i(120, 60)}
-const SOFORT := ["teil", "stoff", "ausschnitt", "seite", "richtung", "muster", "muster_an", "rock_zahl", "rock_stufen", "lage", "bein_ab", "details", "details_an"]   # diese springen, alles andere gleitet
+const SOFORT := ["teil", "stoff", "ausschnitt", "seite", "richtung", "muster", "muster_an", "rock_zahl", "rock_stufen", "lage", "bein_ab", "details", "details_an",
+	"haarart", "pony", "haar_lang", "glatt", "kraus", "tolle", "k_ort", "k_gross", "st_a", "st_b", "st_c", "st_d", "st_r", "flecht", "welle", "zwinkert", "zaehne", "ab_hoehe", "aermel_ab"]   # diese springen, alles andere gleitet
 
 static var _gitter := {}
 
@@ -84,16 +85,17 @@ func zeige(e: Dictionary) -> void:
 	var hf := Color(Entwurf.HAARFARBEN[int(mo["haarfarbe"])])
 	var haar := int(mo["haar"])
 	_teil("_rumpf", HAUT, 64, 90, {"teil": 0, "farbe": haut, "bein_ab": Entwurf.bein_ab(e)})
-	_teil("_kopf", HAUT, 96, 96, {"teil": 1, "farbe": haut, "lippen": Color(mo["lippen"])})
+	var kopf := {"teil": 1, "farbe": haut, "lippen": Color(mo["lippen"]), "iris": Color(Entwurf.AUGEN[int(mo.get("augen", 0)) % Entwurf.AUGEN.size()]), "lider": Color(mo.get("lider", "33191a")),
+		"brauen": hf.darkened(0.45).lerp(Color("1c1210"), 0.45)}
+	kopf.merge(Entwurf.GESICHT_NORMAL)
+	kopf.merge(Entwurf.GESICHTER[int(mo.get("gesicht", 0)) % Entwurf.GESICHTER.size()], true)
+	kopf.erase("name")
+	_teil("_kopf", HAUT, 96, 96, kopf)
 	for s: float in [1.0, -1.0]:
 		_teil("_arm%d" % s, HAUT, 28, 90, {"teil": 2, "seite": s, "richtung": -s, "farbe": haut})
 		_teil("_bein%d" % s, HAUT, 32, 70, {"teil": 3, "seite": s, "richtung": -s, "farbe": haut, "bein_ab": Entwurf.bein_ab(e)})
 		_teil("_schuh%d" % s, HAUT, 28, 40, {"teil": 4, "seite": s, "richtung": s, "farbe": Color(mo["schuhe"]), "glanz": 1.0})
-	_teil("_haar", HAUT, 96, 96, {"teil": 5, "farbe": hf, "haarart": float(haar)})
-	teile["_haar"].material_override.set_shader_parameter("haarart", float(haar))
-	_ist["_haar"]["haarart"] = float(haar)
-	_teil("_knoten", HAUT, 40, 30, {"teil": 5, "farbe": hf, "haarart": 10.0})
-	teile["_knoten"].visible = haar == 0
+	_haare(Entwurf.HAARE[haar % Entwurf.HAARE.size()], hf, str(mo.get("spitzen", "")))
 	var t: Dictionary = Entwurf.teile(e)
 	for name in t:
 		var w: Dictionary = t[name]
@@ -114,6 +116,44 @@ func zeige(e: Dictionary) -> void:
 	_ueberall_soll.merge(arme, true)
 	_ueberall.merge(arme)   # beim ersten Mal sofort, danach gleiten die Arme
 	_verteile()
+
+
+# Die Frisur: eine Kappe auf dem Kopf, dazu Knoten und Strähnen
+func _haare(h: Dictionary, farbe: Color, spitzen: String) -> void:
+	var grund := {"farbe": farbe, "farbe2": Color(spitzen) if not spitzen.is_empty() else farbe, "spitzen": 0.0 if spitzen.is_empty() else 1.0}
+	var kappe := {"teil": 5, "haarart": float(h["kappe"]), "pony": float(h.get("pony", 0)), "haar_lang": h.get("lang", 1.0), "glatt": h.get("glatt", 0.0), "kraus": h.get("kraus", 0.0), "tolle": h.get("tolle", 0.0)}
+	kappe.merge(grund)
+	_teil("_haar", HAUT, 96, 96, kappe)
+	for i in 2:
+		var name := "_knoten%d" % i
+		var da: bool = i < h.get("knoten", []).size()
+		if da:
+			var k := {"teil": 7, "k_ort": h["knoten"][i][0], "k_gross": h["knoten"][i][1], "kraus": h.get("kraus_knoten", 0.0)}
+			k.merge(grund)
+			_teil(name, HAUT, 48, 36, k)
+		elif teile.has(name):
+			teile[name].visible = false
+		name = "_straehne%d" % i
+		da = i < h.get("straehnen", []).size()
+		if da:
+			var s: Array = h["straehnen"][i]
+			var w := {"teil": 6, "richtung": -1.0, "st_a": s[0], "st_b": s[1], "st_c": s[2], "st_d": s[3], "st_r": s[4], "flecht": 1.0 if h.get("zopf", false) else 0.0, "welle": h.get("welle", 0.0)}
+			w.merge(grund)
+			_teil(name, HAUT, 24, 130, w)
+		elif teile.has(name):
+			teile[name].visible = false
+
+
+# Nur der Kopf mit den Haaren, für die Kärtchen beim Aussuchen
+func nur_kopf(mo: Dictionary, ab: float) -> void:
+	var e := Entwurf.neu()
+	e["model"] = mo
+	zeige(e)
+	for name in teile:
+		teile[name].visible = teile[name].visible and (name in ["_rumpf", "_kopf", "_haar"] or name.begins_with("_knoten") or name.begins_with("_straehne"))
+		teile[name].material_override.set_shader_parameter("ab_hoehe", ab)
+	fertig_jetzt()
+	set_process(false)
 
 
 func licht(werte: Dictionary) -> void:   # licht_stark, kante_stark ...

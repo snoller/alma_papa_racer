@@ -18,6 +18,8 @@ uniform int ausschnitt = 0;      // 0 V, 1 rund, 2 Herz (trägerlos), 3 U-Boot, 
 uniform float tief = 0.5;        // wie tief
 uniform float ruecken = 0.2;     // wie tief der Rücken ist
 uniform float aermel_da = 0.0;
+uniform float frei_l = 0.0;      // 1 = diese Schulter ist frei (l: +x, rechts im Bild)
+uniform float frei_r = 0.0;
 // Rock
 uniform float schlitz = 0.0;     // Höhe vom Schlitz (0 bis 1)
 uniform float lage = 0.0;        // bei mehreren Tülllagen: die wievielte
@@ -71,6 +73,12 @@ void vertex() {
 
 // ---------- Wo ist der Stoff abgeschnitten? Abstand zur Kante in Metern (negativ = weg) ----------
 
+// Höhe der schrägen Kante bei einer freien Schulter (x > 0 ist die angezogene Seite)
+float schulterkante(float x) {
+	float a = 1.445 + 0.80 * x, b = 1.408;
+	return 0.5 * (a + b + sqrt((a - b) * (a - b) + 0.0016)) + 70.0 * pow(max(x - 0.022, 0.0), 2.0);
+}
+
 float kante(vec3 p, vec2 uv) {
 	if (teil == 11) {
 		float d = (1.0 - uv.y) * max(rock_bund - rock_saum, 0.05);
@@ -83,7 +91,8 @@ float kante(vec3 p, vec2 uv) {
 		}
 		return d;
 	}
-	if (teil == 12 || teil == 13) return (1.0 - uv.y) * 0.5;
+	if (teil == 12) return min((1.0 - uv.y) * 0.5, aermel_ab > 0.01 ? (uv.y - aermel_ab) * 0.56 * aermel_lang : 1.0);
+	if (teil == 13) return (1.0 - uv.y) * 0.5;
 	if (teil == 16) return min((1.0 - uv.y) * 0.5, 0.5);
 	if (teil != 10) return 1.0;
 	float x = abs(p.x), y = p.y, d = 1.0;
@@ -110,6 +119,10 @@ float kante(vec3 p, vec2 uv) {
 		else d = (r + x * x * 14.0) - y;
 	}
 	if (ausschnitt != 2 && ausschnitt != 7) d = min(d, mix(arm + 0.0, 1.0, 0.0));
+	// Freie Schulter: Die Kante läuft schräg vom Hals bis unter den Arm
+	if (frei_r > 0.01 && frei_l > 0.01) d = min(d, 1.436 - 1.1 * x * x + (1.0 - min(frei_l, frei_r)) * 0.25 - y);
+	else if (frei_r > 0.01) d = min(d, schulterkante(p.x) + (1.0 - frei_r) * 0.25 - y);
+	else if (frei_l > 0.01) d = min(d, schulterkante(-p.x) + (1.0 - frei_l) * 0.25 - y);
 	return min(d, 1.0);
 }
 

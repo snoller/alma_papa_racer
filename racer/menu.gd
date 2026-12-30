@@ -453,7 +453,7 @@ func _rennen_aussuchen(zwei: bool) -> void:
 		UI.schild(inhalt, "WASD und E,\nPfeile und Enter", Rect2(970, 512, 250, 80), 22)
 	else:
 		var da := range(12).filter(func(i): return Spiel.gefahren(i)).size()
-		UI.schild(inhalt, "Du bist schon %d von 12 Strecken gefahren" % da, Rect2(520, 512, 700, 80), 28, Color("ffe45c") if da < 12 else Color("9dff8a"))
+		UI.schild(inhalt, "Du bist schon %d von 12 Strecken gefahren" % da if da > 0 else "Zwölf Strecken warten auf dich", Rect2(520, 512, 700, 80), 28, Color("ffe45c") if da < 12 else Color("9dff8a"))
 	UI.knopf(inhalt, "Zurück", Rect2(60, 606, 240, 92), BLAU, 36, _zeige_start)
 	UI.knopf(inhalt, "Einzelne Strecke", Rect2(324, 606, 370, 92), ORANGE, 36, _zeige_strecken.bind(zwei))
 	UI.knopf(inhalt, "Los geht's!", Rect2(718, 606, 502, 92), PINK, 48, func():

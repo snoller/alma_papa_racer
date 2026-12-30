@@ -292,7 +292,7 @@ func remple(anderer: Vector2, sein_v: Vector2) -> bool:
 	pos += n * (RADIUS * 2.0 - d) * 0.6
 	var auf := (v - sein_v).dot(n)
 	if auf < 0.0:
-		v -= n * auf * 0.75
+		v -= n * auf * (0.75 if v.length() > 160.0 else 0.2)   # wer noch steht, wird nicht weggeschoben
 	return auf < -70.0
 
 

@@ -65,6 +65,25 @@ static func ober(c: CanvasItem, m: Vector2, s: float, art: String, tinte: Color,
 		linie(c, _weich([v.call(d * 11.0, 2.0), v.call(d * 12.0, 16.0), v.call(d * 13.0, 26.0)]), Color(tinte, 0.45), 1.4)
 
 
+# Welche Schulter ist frei? frei: "", "links", "rechts", "beide". Darunter sieht man Hals und Schultern
+static func schultern(c: CanvasItem, m: Vector2, s: float, frei: String, tinte: Color, stoff: Color) -> void:
+	var v := func(x: float, y: float) -> Vector2: return m + Vector2(x, -y) * s
+	for d in [-1.0, 1.0]:   # die Haut darunter
+		linie(c, _weich([v.call(d * 6.5, 82.0), v.call(d * 6.5, 70.0), v.call(d * 14.0, 65.0), v.call(d * 29.0, 60.0), v.call(d * 35.0, 48.0), v.call(d * 37.0, 30.0)]), Color(tinte, 0.55), 1.6)
+	var haelfte := func(d: float, offen: bool, mitte: float) -> Array:
+		var p := _weich([v.call(d * 20.0, 6.0), v.call(d * 23.0, 18.0), v.call(d * 28.0, 34.0)])
+		if offen:
+			return p + [v.call(d * 29.0, 41.0), v.call(0.0, mitte)]
+		return p + _weich([v.call(d * 26.0, 46.0), v.call(d * 29.0, 60.0)]) + _weich([v.call(d * 12.0, 66.0), v.call(d * 8.0, 58.0), v.call(0.0, mitte)])
+	var mi := 54.0 if frei.is_empty() else (50.0 if frei != "beide" else 45.0)
+	var rechts: Array = haelfte.call(1.0, frei in ["rechts", "beide"], mi)
+	var links: Array = haelfte.call(-1.0, frei in ["links", "beide"], mi)
+	links.reverse()
+	var alles: Array = rechts + links
+	c.draw_colored_polygon(PackedVector2Array(alles), stoff)
+	linie(c, alles + [alles[0]], tinte)
+
+
 # Unterteil: m = Mitte der Taille
 static func unten(c: CanvasItem, m: Vector2, s: float, art: String, tinte: Color, stoff: Color, lang := -1.0) -> void:
 	var u: Dictionary = Entwurf.UNTEN[art]

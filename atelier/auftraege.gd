@@ -103,7 +103,7 @@ const WUENSCHE := {
 	"leder": ["Leder", "Leder gibt es unter „Stoff“."],
 	"kragen": ["Ein Stehkragen", "Den Stehkragen gibt es unter „Schnitt“ bei Oberteil."],
 	"pailletten": ["Ganz aus Pailletten", "Wähl unter „Stoff“ Alles und dann Pailletten."],
-	"schulter": ["Eine Schulter frei", "Nimm unter „Schnitt“ das Oberteil Eine Schulter."],
+	"schulter": ["Eine Schulter frei", "Such unter „Schnitt“ bei Schultern Links frei oder Rechts frei aus."],
 	"weltraum": ["Silber oder Nachtblau", "Die Farben findest du unter „Stoff“."],
 	"sterne": ["Mindestens drei Sterne", "Sterne findest du unter „Verzieren“."],
 	"ueberwurf": ["Ein Überwurf", "Den Überwurf gibt es unter „Extras“."],
@@ -152,7 +152,7 @@ static func erfuellt(wunsch: String, e: Dictionary) -> bool:
 		"leder": return 6 in da
 		"pailletten": return st["ober"]["stoff"] == 5 and st["unten"]["stoff"] == 5
 		"kragen": return e["ober"] == "kragen"
-		"schulter": return e["ober"] == "schulter"
+		"schulter": return e.get("frei", "") in ["links", "rechts"] or (e["ober"] == "schulter" and e.get("frei", "") == "")
 		"schleppe": return (e["schleppe"] > 0.5 and not Entwurf.ist_hose(e)) or e["ueber"] == "schleppe"
 		"ueberwurf": return e["ueber"] != "ohne"
 		"ballkleid": return e["unten"] == "ball"

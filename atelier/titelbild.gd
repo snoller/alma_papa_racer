@@ -42,7 +42,7 @@ func baue(entwurf: Dictionary, daten: Dictionary, bilder: Dictionary) -> void:
 	k.fov = 18.0
 	k.near = 0.5
 	v.add_child(k)
-	var weit: bool = entwurf["schleppe"] > 0.3 or entwurf["ueber"] == "schleppe" or entwurf["ueber"] == "wolke" or entwurf["unten"] == "ball" or int(entwurf["model"]["haar"]) == 3
+	var weit: bool = entwurf["schleppe"] > 0.3 or entwurf["ueber"] == "schleppe" or entwurf["ueber"] == "wolke" or entwurf["unten"] == "ball" or Entwurf.HAARE[int(entwurf["model"]["haar"])].get("breit", false)
 	var hoch := 2.20 if weit else 2.02
 	var d := hoch / (2.0 * tan(deg_to_rad(9.0)))
 	k.look_at_from_position(Vector3(0, 0.92 + d * 0.02, d), Vector3(0, 0.955 if weit else 0.93, 0))

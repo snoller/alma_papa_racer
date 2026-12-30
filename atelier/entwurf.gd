@@ -29,6 +29,8 @@ const UNTEN := {
 	"schlag": {"name": "Schlaghose", "hose": true, "lang": 1.0, "oben": 0.10, "unten": 0.34},
 	"shorts": {"name": "Shorts", "hose": true, "lang": 0.16, "oben": 0.7, "unten": 0.9}}
 const UEBER := {"ohne": {"name": "Ohne"}, "hauch": {"name": "Ein Hauch", "lagen": 1, "weite": 0.05}, "wolke": {"name": "Wolke", "lagen": 3, "weite": 0.15}, "schleppe": {"name": "Schleppe", "lagen": 2, "weite": 0.08, "hinten": 0.45}}
+# Freie Schultern: von vorne gesehen
+const SCHULTERN := {"": {"name": "Wie der Schnitt"}, "links": {"name": "Links frei"}, "rechts": {"name": "Rechts frei"}, "beide": {"name": "Beide frei"}}
 const GUERTEL := {"ohne": {"name": "Ohne"}, "band": {"name": "Band"}, "breit": {"name": "Mieder"}}
 
 const STOFFE := [
@@ -39,8 +41,49 @@ const FARBEN := [
 	["Cognac", "9a5424"], ["Kupfer", "b06a3c"], ["Gold", "bd9238"], ["Zitrone", "e6cf4a"], ["Salbei", "93a488"], ["Smaragd", "0f5a41"], ["Flaschengrün", "10302a"], ["Türkis", "2a9a9c"],
 	["Himmel", "9fc4dd"], ["Kobalt", "1c3fae"], ["Nachtblau", "101a3c"], ["Flieder", "b4a2d2"], ["Silber", "b4b8c0"], ["Taube", "77757c"], ["Anthrazit", "2c2a30"], ["Schwarz", "0e0c10"]]
 const HAUT := ["f6dcc8", "ecc1a2", "d49e79", "b07750", "85523a", "573223"]
-const HAARE := [["Chignon", 0], ["Bob", 1], ["Lang", 2], ["Locken", 3], ["Pixie", 4]]
-const HAARFARBEN := ["15100f", "3a2016", "6b3418", "a3401a", "c79a5c", "ead9b6", "b9b6b8", "8a2f52"]
+# Frisuren. kappe: 0 streng zurück, 1 Bob, 2 lang, 3 Locken, 4 kurz. pony: 1 gerade, 2 Vorhang, 3 Seitenscheitel.
+# knoten: [Ort, Größe], straehnen: [vier Punkte, Dicke am Anfang/in der Mitte/am Ende]. zopf = geflochten.
+# Neue Frisuren bitte hinten anhängen, die Nummer steht in den gespeicherten Entwürfen.
+const HAARE := [
+	{"name": "Chignon", "kappe": 0, "knoten": [[Vector3(0, 1.815, -0.098), Vector3(0.047, 0.043, 0.036)]]},
+	{"name": "Bob", "kappe": 1},
+	{"name": "Lang", "kappe": 2},
+	{"name": "Locken", "kappe": 3, "breit": true},
+	{"name": "Pixie", "kappe": 4},
+	{"name": "Pferdeschwanz", "kappe": 0, "welle": 1.0, "knoten": [[Vector3(0, 1.872, -0.082), Vector3(0.024, 0.024, 0.022)]],
+		"straehnen": [[Vector3(0, 1.872, -0.085), Vector3(0.01, 1.99, -0.20), Vector3(0.03, 1.72, -0.24), Vector3(0.05, 1.47, -0.15), Vector3(0.018, 0.062, 0.010)]]},
+	{"name": "Space Buns", "kappe": 0, "pony": 2, "knoten": [[Vector3(0.060, 1.896, -0.006), Vector3(0.038, 0.036, 0.038)], [Vector3(-0.060, 1.896, -0.006), Vector3(0.038, 0.036, 0.038)]]},
+	{"name": "Zwei Zöpfe", "kappe": 0, "zopf": true, "straehnen": [
+		[Vector3(0.070, 1.775, -0.015), Vector3(0.115, 1.69, 0.00), Vector3(0.098, 1.60, 0.13), Vector3(0.082, 1.40, 0.142), Vector3(0.020, 0.024, 0.010)],
+		[Vector3(-0.070, 1.775, -0.015), Vector3(-0.115, 1.69, 0.00), Vector3(-0.098, 1.60, 0.13), Vector3(-0.082, 1.40, 0.142), Vector3(0.020, 0.024, 0.010)]]},
+	{"name": "Dutt oben", "kappe": 0, "pony": 2, "knoten": [[Vector3(0, 1.934, -0.022), Vector3(0.050, 0.043, 0.048)]], "welle": 1.4, "straehnen": [
+		[Vector3(0.066, 1.835, 0.050), Vector3(0.088, 1.80, 0.062), Vector3(0.080, 1.75, 0.070), Vector3(0.076, 1.69, 0.058), Vector3(0.006, 0.009, 0.002)],
+		[Vector3(-0.066, 1.835, 0.050), Vector3(-0.088, 1.80, 0.062), Vector3(-0.080, 1.75, 0.070), Vector3(-0.076, 1.69, 0.058), Vector3(0.006, 0.009, 0.002)]]},
+	{"name": "French Bob", "kappe": 1, "pony": 1},
+	{"name": "Kleopatra", "kappe": 2, "pony": 1, "glatt": 1.0, "lang": 0.80},
+	{"name": "Vorhangpony", "kappe": 2, "pony": 2},
+	{"name": "Hollywood", "kappe": 2, "pony": 3, "lang": 0.72},
+	{"name": "Afro", "kappe": 3, "kraus": 1.0, "breit": true},
+	{"name": "Puffs", "kappe": 0, "kraus_knoten": 1.0, "breit": true, "knoten": [[Vector3(0.078, 1.888, -0.022), Vector3(0.062, 0.060, 0.060)], [Vector3(-0.078, 1.888, -0.022), Vector3(0.062, 0.060, 0.060)]]},
+	{"name": "Zopfkrone", "kappe": 0, "zopf": true, "straehnen": [[Vector3(0.076, 1.815, -0.010), Vector3(0.078, 1.940, 0.034), Vector3(-0.078, 1.940, 0.034), Vector3(-0.076, 1.815, -0.010), Vector3(0.017, 0.024, 0.017)]], "knoten": [[Vector3(0, 1.80, -0.090), Vector3(0.050, 0.036, 0.028)]]},
+	{"name": "Seitenzopf", "kappe": 0, "pony": 3, "zopf": true, "straehnen": [[Vector3(0.030, 1.765, -0.075), Vector3(0.150, 1.70, -0.06), Vector3(0.115, 1.60, 0.14), Vector3(0.075, 1.36, 0.145), Vector3(0.030, 0.036, 0.012)]]},
+	{"name": "Tolle", "kappe": 4, "tolle": 1.0}]
+const HAARFARBEN := ["15100f", "3a2016", "6b3418", "a3401a", "c79a5c", "ead9b6", "b9b6b8", "8a2f52", "e88ab4", "8f7ad6", "3f86d8", "48b5a0"]
+# Gefärbte Spitzen und Strähnen, das erste ist "keine"
+const SPITZEN := ["", "ead9b6", "c79a5c", "d2452a", "f06fa8", "a57be8", "3f9af0", "4fcfae", "f2c53a"]
+const AUGEN := ["3d6b3a", "3a6ea8", "5fa0c8", "6b3d1c", "a8702a", "6b7280", "7a4fb0", "231612"]
+const LIDER := ["33191a", "b9737a", "b06a3c", "c9a043", "5a3f78", "2f5fae", "2a7f78", "e58ab0"]
+# Gesichter: die Zahlen gehen an haut.gdshader
+const GESICHTER := [
+	{"name": "Träumerin", "auge": 0.0, "wimpern": 0.6, "laecheln": 0.25, "voll": 0.4, "braue_hoch": 0.5, "braue_dick": 0.35},
+	{"name": "Strahlend", "auge": 1.0, "auge_schraeg": 0.3, "wimpern": 0.6, "laecheln": 1.0, "zaehne": 1.0, "voll": 0.45, "braue_hoch": 0.75, "braue_dick": 0.45, "rouge": 0.75, "lid_stark": 0.30},
+	{"name": "Sanft", "auge": 0.86, "auge_schraeg": 0.15, "wimpern": 0.5, "laecheln": 0.55, "voll": 0.6, "braue_hoch": 0.45, "braue_dick": 0.5, "rouge": 0.75, "lid_stark": 0.22},
+	{"name": "Katzenauge", "auge": 0.80, "auge_schraeg": 0.95, "katze": 1.0, "wimpern": 0.85, "laecheln": 0.3, "voll": 0.8, "braue_hoch": 1.0, "braue_dick": 0.4, "lid_stark": 0.5},
+	{"name": "Sommersprossen", "auge": 0.95, "auge_schraeg": 0.2, "wimpern": 0.35, "laecheln": 0.8, "voll": 0.4, "braue_hoch": 0.4, "braue_dick": 0.75, "sommer": 1.0, "rouge": 0.9, "lid_stark": 0.10},
+	{"name": "Zwinkern", "auge": 0.95, "zwinkert": 1.0, "auge_schraeg": 0.4, "katze": 0.45, "wimpern": 0.75, "laecheln": 1.0, "voll": 0.5, "braue_hoch": 0.8, "braue_dick": 0.45, "rouge": 0.7, "lid_stark": 0.35},
+	{"name": "Diva", "auge": 0.58, "auge_schraeg": 0.6, "katze": 0.7, "wimpern": 1.0, "laecheln": 0.12, "voll": 1.0, "braue_hoch": 1.0, "braue_dick": 0.3, "rouge": 0.55, "lid_stark": 0.75},
+	{"name": "Cool", "auge": 0.66, "auge_schraeg": 0.35, "wimpern": 0.3, "laecheln": 0.0, "voll": 0.6, "braue_hoch": 0.1, "braue_dick": 1.0, "rouge": 0.25, "lid_stark": 0.30}]
+const GESICHT_NORMAL := {"auge": 0.0, "auge_schraeg": 0.3, "zwinkert": 0.0, "katze": 0.0, "wimpern": 0.5, "laecheln": 0.2, "zaehne": 0.0, "voll": 0.5, "braue_hoch": 0.5, "braue_dick": 0.5, "sommer": 0.0, "rouge": 0.5, "lid_stark": 0.5}
 # ================================================================
 
 # Die fünf Reste aus der Dachkammer: beim Geheimauftrag liegen sie ganz oben
@@ -54,9 +97,22 @@ static func neuer_stoff(nr: int, farbe := "") -> Dictionary:
 
 
 static func neu() -> Dictionary:
-	return {"name": "", "ober": "herz", "tief": 0.4, "ruecken": 0.35, "locker": 0.0, "aermel": "ohne", "unten": "a", "laenge": 0.45, "weite": 0.5, "falten": 0.5, "schlitz": 0.0, "schleppe": 0.0,
-		"ueber": "ohne", "guertel": "ohne", "details": [], "model": {"haut": 2, "haar": 0, "haarfarbe": 0, "lippen": "a3121f", "schuhe": "0e0c10"},
+	return {"name": "", "ober": "herz", "tief": 0.4, "ruecken": 0.35, "locker": 0.0, "aermel": "ohne", "frei": "", "unten": "a", "laenge": 0.45, "weite": 0.5, "falten": 0.5, "schlitz": 0.0, "schleppe": 0.0,
+		"ueber": "ohne", "guertel": "ohne", "details": [], "model": {"haut": 2, "haar": 12, "haarfarbe": 1, "lippen": "a3121f", "schuhe": "0e0c10", "gesicht": 2, "augen": 0, "lider": "33191a", "spitzen": ""},
 		"stoffe": {"ober": neuer_stoff(0), "unten": neuer_stoff(0), "aermel": neuer_stoff(0), "ueber": neuer_stoff(4), "guertel": neuer_stoff(2, "0e0c10")}}
+
+
+# Alte Entwürfe kennen Neues noch nicht (Gesichter, freie Schultern), und aus Dateien kommen nur Kommazahlen
+static func ergaenze(e: Dictionary) -> Dictionary:
+	var n := neu()
+	n["model"]["gesicht"] = 0   # so sah das Model früher aus
+	for w in n:
+		if not e.has(w):
+			e[w] = n[w]
+	e["model"].merge(n["model"])
+	for w in ["haut", "haar", "haarfarbe", "gesicht", "augen"]:
+		e["model"][w] = int(e["model"][w])
+	return e
 
 
 static func ist_hose(e: Dictionary) -> bool:
@@ -100,23 +156,33 @@ static func teile(e: Dictionary) -> Dictionary:
 	var t := {}
 	var st: Dictionary = e["stoffe"]
 	var ober := _stoff_werte(st["ober"])
+	var frei: String = e.get("frei", "")
+	var schnitt: int = OBER[e["ober"]]["nr"]
+	var bedeckt := 1.0           # beim Schnitt "Eine Schulter": diese Seite ist angezogen
+	if frei in ["links", "rechts"] and schnitt in [2, 4, 5, 7]:   # trägerlose Schnitte bekommen dafür auf der anderen Seite eine Schulter
+		schnitt = 5
+		bedeckt = 1.0 if frei == "links" else -1.0
+		frei = ""
+	var frei_l := 1.0 if frei in ["rechts", "beide"] else 0.0
+	var frei_r := 1.0 if frei in ["links", "beide"] else 0.0
 	var dick: float = DICKE[st["ober"]["stoff"]]
-	ober.merge({"teil": 10, "abstand": dick, "ausschnitt": OBER[e["ober"]]["nr"], "tief": e["tief"], "ruecken": e["ruecken"], "ober_weit": e["locker"]})
+	ober.merge({"teil": 10, "abstand": dick, "ausschnitt": schnitt, "seite": bedeckt, "frei_l": frei_l, "frei_r": frei_r, "tief": e["tief"], "ruecken": e["ruecken"], "ober_weit": e["locker"]})
 	if st["ober"]["stoff"] in [4, 8]:   # durchsichtige Oberteile bekommen ein Futter
 		ober["abstand"] = dick + 0.004
-		var futter := {"stoff": 2, "farbe": Color(st["ober"]["farbe"]).lerp(Color("e8d2c0"), 0.35), "muster_an": 0.0, "teil": 10, "abstand": 0.003, "ausschnitt": 2, "tief": 0.6, "ruecken": 0.5, "ober_weit": 0.0}
-		if e["ober"] in ["herz", "traeger", "carmen", "neck", "schulter", "v"]:   # hier darf das Futter nicht herausschauen
+		var futter := {"stoff": 2, "farbe": Color(st["ober"]["farbe"]).lerp(Color("e8d2c0"), 0.35), "muster_an": 0.0, "teil": 10, "abstand": 0.003, "ausschnitt": 2, "seite": bedeckt, "frei_l": frei_l, "frei_r": frei_r, "tief": 0.6, "ruecken": 0.5, "ober_weit": 0.0}
+		if schnitt == 5 or e["ober"] in ["herz", "traeger", "carmen", "neck", "schulter", "v"]:   # hier darf das Futter nicht herausschauen
 			futter.merge({"ausschnitt": ober["ausschnitt"], "tief": e["tief"], "ruecken": e["ruecken"]}, true)
 		t["futter"] = futter
 	t["ober"] = ober
-	if e["aermel"] != "ohne" and not e["ober"] in ["neck"]:
+	if e["aermel"] != "ohne" and schnitt != 4:
 		var a: Dictionary = AERMEL[e["aermel"]]
 		for s: float in [1.0, -1.0]:
-			if e["ober"] == "schulter" and s < 0.0:
+			if schnitt == 5 and s != bedeckt:
 				continue
+			var rutscht := (frei_l if s > 0.0 else frei_r) > 0.5   # der Ärmel sitzt dann erst auf dem Oberarm
 			var w := _stoff_werte(st["aermel"])
 			w.merge({"teil": 12, "seite": s, "abstand": DICKE[st["aermel"]["stoff"]], "aermel_lang": a["lang"], "aermel_oben": a.get("oben", 0.0), "aermel_mitte": a.get("mitte", 0.0),
-				"aermel_unten": a.get("unten", 0.0), "aermel_bund": a.get("bund", 0.0)})
+				"aermel_unten": a.get("unten", 0.0), "aermel_bund": a.get("bund", 0.0), "aermel_ab": 0.13 / float(a["lang"]) * 0.91 + 0.09 if rutscht else 0.0})
 			t["aermel%d" % s] = w
 	var u: Dictionary = UNTEN[e["unten"]]
 	var saum := saum_hoehe(e)

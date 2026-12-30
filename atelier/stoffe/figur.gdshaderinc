@@ -34,6 +34,7 @@ uniform float aermel_oben = 0.0; // Puff an der Schulter
 uniform float aermel_mitte = 0.0;
 uniform float aermel_unten = 0.0;// Weite am Ende
 uniform float aermel_bund = 0.0; // unten wieder zusammengenommen
+uniform float aermel_ab = 0.0;   // bei freier Schulter: erst hier fängt der Ärmel an, mit einem Gummizug
 // Hose
 uniform float hose_saum = 0.12;
 uniform float hose_oben = 0.0;
@@ -203,6 +204,7 @@ vec3 aermel(vec2 uv, out float tal) {
 	float bauch = aermel_mitte * sin(min(uv.y * 1.05, 1.0) * 3.14159) * 0.05;
 	float bund = 1.0 - aermel_bund * smoothstep(0.86, 0.97, uv.y);
 	float weit = (oben + unten + bauch) * bund;
+	if (aermel_ab > 0.01) weit *= smoothstep(aermel_ab - 0.02, aermel_ab + 0.16, uv.y);
 	float n = 9.0;
 	float f = pow(0.5 + 0.5 * cos(w * n + 1.5 * sin(w * 2.0) + uv.y * 2.0), 0.75);
 	tal = mix(1.0, f, clamp(weit * 16.0, 0.0, 0.85));
@@ -307,15 +309,16 @@ vec3 stoffprobe(vec2 uv, out float tal) {
 
 vec3 kopf(vec2 uv, float dick) {
 	float w = uv.x * PI2, h = uv.y * 3.14159265;
-	vec3 e = vec3(sin(h) * sin(w), cos(h), -sin(h) * cos(w));
+	float voll_rund = pow(max(sin(h), 0.0), 0.78);   // oben schön gewölbt, unten ein weiches Kinn
+	vec3 e = vec3(voll_rund * sin(w), cos(h), -voll_rund * cos(w));
 	float unten = smoothstep(0.25, -1.0, e.y);
-	vec3 r = vec3(0.070 * (1.0 - 0.36 * unten * unten), 0.116, 0.086);
+	vec3 r = vec3(0.070 * (1.0 - 0.40 * unten * unten), 0.112, 0.084 * (1.0 - 0.10 * unten));
 	vec3 p = e * (r + dick);
 	p.z += 0.010 * unten - 0.020 * unten * step(0.0, -e.z) * -e.z * -1.0 * 0.0;
 	if (e.z > 0.0) {   // Gesicht: angedeutet, wie bei einer edlen Schaufensterfigur
 		float x = p.x, y = p.y;
 		p.z -= 0.006 * smoothstep(0.05, 0.0, abs(y - 0.006)) * smoothstep(0.012, 0.030, abs(x)) * smoothstep(0.062, 0.040, abs(x));   // Augenhöhlen
-		p.z += 0.0195 * exp(-x * x / 0.00007) * smoothstep(0.022, -0.026, y) * smoothstep(-0.046, -0.034, y);   // Nase
+		p.z += 0.0165 * exp(-x * x / 0.000085) * smoothstep(0.024, -0.030, y) * smoothstep(-0.049, -0.036, y);   // Nase
 		p.z += 0.0055 * exp(-x * x / 0.00045) * exp(-pow((y + 0.058) / 0.0085, 2.0));   // Lippen
 		p.z += 0.0065 * exp(-x * x / 0.0004) * exp(-pow((y + 0.092) / 0.014, 2.0));   // Kinn
 		p.z += 0.0035 * exp(-pow((abs(x) - 0.038) / 0.014, 2.0)) * exp(-pow((y + 0.022) / 0.02, 2.0));   // Wangenknochen
