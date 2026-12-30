@@ -82,9 +82,10 @@ func _init() -> void:
 		for e in [[0, 0, 30], [-16, 8, 22], [15, 6, 24], [4, -15, 22]]:
 			Maler.weich(c, o + Vector2(e[0], e[1]), Vector2(e[2], e[2]) * 1.4, Color(1, 1, 1, 0.55)))
 	_dazu("blitz", 60, 60, 1, func(c, o, _n):
-		for i in 4:
-			var e := Vector2.from_angle(i * PI / 4.0)
-			c.draw_line(o - e * 27.0, o + e * 27.0, Color(1, 1, 1, 0.9), 3.0 - i % 2, true)
+		for i in 8:   # spitze Strahlen, abwechselnd lang und kurz
+			var e := Vector2.from_angle(i * PI / 4.0 + 0.2)
+			var q := e.orthogonal() * (2.6 if i % 2 else 3.4)
+			c.draw_colored_polygon(PackedVector2Array([o + q, o + e * (19.0 if i % 2 else 28.0), o - q]), Color(1, 1, 1, 0.85))
 		Maler.weich(c, o, Vector2(18, 18), Color.WHITE))
 	_ordne()
 
