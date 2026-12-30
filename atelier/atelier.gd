@@ -645,10 +645,68 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 			waehle.call(name)
 			geaendert())
 		z.add_child(k)
+	if 14.0 + eintraege.size() * (karte.x + 10.0) > breit:   # Platz am Ende, damit der Pfeil nie auf der letzten Karte liegt
+		var rand := Control.new()
+		rand.custom_minimum_size = Vector2(50, 1)
+		z.add_child(rand)
 	var merk := "%s%d" % [reiter, int(y)]
-	s.set_deferred("scroll_horizontal", rolle_merken.get(merk, 0))
+	var wohin := 0
+	for i in eintraege.size():   # beim ersten Mal so weit blättern, dass man das Ausgesuchte sieht
+		if an.call(eintraege[i][0]):
+			wohin = maxi(int(24.0 + (i + 1) * (karte.x + 10.0) - breit + karte.x * 0.6), 0)
+	s.set_deferred("scroll_horizontal", rolle_merken.get(merk, wohin))
 	s.get_h_scroll_bar().value_changed.connect(func(w): rolle_merken[merk] = int(w))
+	_blaetterpfeile(p, s, karte)
 	return y + karte.y + 16.0
+
+
+# Links und rechts eine Fläche zum Weiterblättern, nur wenn dort noch Karten sind. Wischen geht weiterhin
+func _blaetterpfeile(p: Control, s: ScrollContainer, karte: Vector2) -> void:
+	var leiste := s.get_h_scroll_bar()
+	var pfeile := []
+	for d: float in [-1.0, 1.0]:
+		var k := Button.new()
+		k.flat = true
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		k.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		k.size = Vector2(58, karte.y)
+		k.position = s.position + Vector2(0.0 if d < 0.0 else s.size.x - 58.0, 0)
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		k.visible = false
+		var bild := UI.bild(k, Rect2(Vector2.ZERO, k.size), func(c):
+			for i in 14:   # das Papier wird zum Rand hin dichter
+				var x := i * 58.0 / 14.0
+				c.draw_rect(Rect2(x if d > 0.0 else 58.0 - x - 58.0 / 14.0, -2, 58.0 / 14.0 + 0.5, karte.y + 4), Color(UI.PAPIER, minf((i + 1) / 8.0, 1.0)))
+			var m := Vector2(29.0 + d * 5.0, karte.y / 2.0)
+			c.draw_circle(m, 21.0, UI.ROT if k.is_hovered() else UI.TINTE)
+			c.draw_polyline(PackedVector2Array([m + Vector2(-d * 4.0, -9), m + Vector2(d * 5.0, 0), m + Vector2(-d * 4.0, 9)]), UI.PAPIER, 3.4, true))
+		k.mouse_entered.connect(bild.queue_redraw)
+		k.mouse_exited.connect(bild.queue_redraw)
+		k.pressed.connect(func():
+			k.set_meta("getippt", Time.get_ticks_msec())
+			if k.modulate.a < 0.5:
+				return
+			Spiel.ton("klick")
+			var schritt := maxf(floorf((s.size.x - 90.0) / (karte.x + 10.0)), 1.0) * (karte.x + 10.0)
+			var t := s.create_tween()
+			t.tween_property(s, "scroll_horizontal", int(clampf(leiste.value + d * schritt, 0.0, leiste.max_value - leiste.page)), 0.32).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT))
+		p.add_child(k)
+		pfeile.append(k)
+	var pruefe := func():
+		for i in 2:
+			var k: Button = pfeile[i]
+			var noch: bool = leiste.value > 6.0 if i == 0 else leiste.value < leiste.max_value - leiste.page - 6.0
+			var eben: bool = Time.get_ticks_msec() - int(k.get_meta("getippt", -9999)) < 1000
+			k.modulate.a = 1.0 if noch else 0.0
+			k.visible = noch or eben   # am Ende noch kurz unsichtbar da: Wer schnell weiterklickt, soll nicht die letzte Karte erwischen
+	leiste.value_changed.connect(func(_w): pruefe.call())
+	leiste.changed.connect(pruefe)
+	pruefe.call()
+	for k in pfeile:
+		k.pressed.connect(func():
+			var t: Tween = k.create_tween()
+			t.tween_interval(1.05)
+			t.tween_callback(pruefe))
 
 
 func _schieber(p: Control, y: float, breit: float, text: String, was: String, links := "", rechts := "") -> float:
@@ -1360,7 +1418,14 @@ func enthuellung() -> void:
 	Spiel.ton("applaus")
 	modell.licht({"licht_stark": 1.15, "kante_stark": 1.7})
 	UI.knopf(blatt, "Aufs Titelbild", Rect2(g.x / 2.0 - 210, g.y - (170 if hoch() else 92), 420, 74), "rot", 25, titelseite)
-	UI.knopf(blatt, "Noch ändern", Rect2(20, 20, 200, 52), "hell", 18, tisch)
+	UI.knopf(blatt, "Noch ändern", Rect2(20, 20, 200, 52), "hell", 18, noch_aendern)
+
+
+func noch_aendern() -> void:   # vom Laufsteg oder Titelbild zurück an den Entwurf
+	Spiel.musik("musik_atelier")
+	dreh_ziel = 0.35
+	dreh_tempo = 0.0
+	tisch()
 
 
 # ---------- Das Titelbild ----------
@@ -1370,8 +1435,10 @@ var titel := {}
 func titelseite() -> void:
 	_seite("titelseite", Rect2(Vector2.ZERO, Vector2(10, 10)))
 	rahmen.visible = false
-	if titel.is_empty() or titel.get("fuer", 0) != hash(entwurf):
-		titel = {"fuer": hash(entwurf), "grund": randi() % Titelbild.GRUENDE.size(), "dreh": 0.38, "name": entwurf["name"], "schlagzeile": auftrag.get("schlagzeile", []),
+	var ohne_namen := entwurf.duplicate(true)
+	ohne_namen.erase("name")
+	if titel.get("fuer", 0) != hash(ohne_namen):   # nach dem Ändern: neues Bild, aber derselbe Hintergrund und dieselbe Haltung
+		titel = {"fuer": hash(ohne_namen), "grund": titel.get("grund", randi() % Titelbild.GRUENDE.size()), "dreh": titel.get("dreh", 0.38), "name": entwurf["name"], "schlagzeile": auftrag.get("schlagzeile", []),
 			"zeile": Auftraege.ORTE[int(Spiel.stand["werkstatt"])]["zeile"], "nummer": Spiel.stand["sterne"].size() + (0 if Spiel.stand["sterne"].has(auftrag.get("id", "")) else 1)}
 	UI.bild(blatt, Rect2(Vector2.ZERO, g), func(c): c.draw_rect(Rect2(Vector2.ZERO, g), Color("efe8dc")))
 	var h := hoch()
@@ -1422,8 +1489,9 @@ func titelseite() -> void:
 	UI.knopf(blatt, "Ins Lookbook", Rect2(x, y, b, 72), "rot", 24, func():
 		_ins_lookbook(t)
 		_abrechnen())
-	y += 78.0
-	UI.knopf(blatt, "Zurück", Rect2(x, y, b, 46), "text", 25, enthuellung)
+	y += 82.0
+	UI.knopf(blatt, "Noch ändern", Rect2(x, y, bk, 54), "linie", 19, noch_aendern)
+	UI.knopf(blatt, "Laufsteg", Rect2(x + bk + 12, y, bk, 54), "linie", 19, enthuellung)
 	Spiel.ton("kamera")
 
 
