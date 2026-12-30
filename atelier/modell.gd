@@ -89,13 +89,17 @@ func zeige(e: Dictionary) -> void:
 		"brauen": hf.darkened(0.45).lerp(Color("1c1210"), 0.45)}
 	kopf.merge(Entwurf.GESICHT_NORMAL)
 	kopf.merge(Entwurf.GESICHTER[int(mo.get("gesicht", 0)) % Entwurf.GESICHTER.size()], true)
+	var form: Dictionary = Entwurf.KOPF_NORMAL.duplicate()
+	form.merge(Entwurf.KOPFFORMEN[int(mo.get("kopf", 0)) % Entwurf.KOPFFORMEN.size()], true)
+	kopf.merge(form)
 	kopf.erase("name")
+	form.erase("name")
 	_teil("_kopf", HAUT, 96, 96, kopf)
 	for s: float in [1.0, -1.0]:
 		_teil("_arm%d" % s, HAUT, 28, 90, {"teil": 2, "seite": s, "richtung": -s, "farbe": haut})
 		_teil("_bein%d" % s, HAUT, 32, 70, {"teil": 3, "seite": s, "richtung": -s, "farbe": haut, "bein_ab": Entwurf.bein_ab(e)})
 		_teil("_schuh%d" % s, HAUT, 28, 40, {"teil": 4, "seite": s, "richtung": s, "farbe": Color(mo["schuhe"]), "glanz": 1.0})
-	_haare(Entwurf.HAARE[haar % Entwurf.HAARE.size()], hf, str(mo.get("spitzen", "")))
+	_haare(Entwurf.HAARE[haar % Entwurf.HAARE.size()], hf, str(mo.get("spitzen", "")), form)
 	var t: Dictionary = Entwurf.teile(e)
 	for name in t:
 		var w: Dictionary = t[name]
@@ -119,10 +123,11 @@ func zeige(e: Dictionary) -> void:
 
 
 # Die Frisur: eine Kappe auf dem Kopf, dazu Knoten und Strähnen
-func _haare(h: Dictionary, farbe: Color, spitzen: String) -> void:
+func _haare(h: Dictionary, farbe: Color, spitzen: String, form: Dictionary) -> void:
 	var grund := {"farbe": farbe, "farbe2": Color(spitzen) if not spitzen.is_empty() else farbe, "spitzen": 0.0 if spitzen.is_empty() else 1.0}
 	var kappe := {"teil": 5, "haarart": float(h["kappe"]), "pony": float(h.get("pony", 0)), "haar_lang": h.get("lang", 1.0), "glatt": h.get("glatt", 0.0), "kraus": h.get("kraus", 0.0), "tolle": h.get("tolle", 0.0)}
 	kappe.merge(grund)
+	kappe.merge(form)
 	_teil("_haar", HAUT, 96, 96, kappe)
 	for i in 2:
 		var name := "_knoten%d" % i

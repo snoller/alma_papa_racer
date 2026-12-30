@@ -382,10 +382,10 @@ func _vorbilder() -> Array:
 		return s
 	for v in [
 		[{"ober": "carmen", "aermel": "lang", "unten": "meer", "laenge": 1.0, "schleppe": 0.7, "weite": 0.5, "falten": 0.5}, {"haut": 1, "haar": 15, "haarfarbe": 2, "gesicht": 3, "augen": 0}, {"alle": st.call(1, "10382f")}],
-		[{"ober": "herz", "unten": "ball", "laenge": 1.0, "ueber": "wolke", "weite": 0.35, "guertel": "band"}, {"haut": 4, "haar": 13, "haarfarbe": 1, "gesicht": 1, "augen": 3, "lippen": "c21a66"}, {"alle": st.call(5, "b9737a"), "unten": st.call(2, "e4bfb4"), "ueber": st.call(4, "f0d4cc"), "guertel": st.call(2, "4d0c1c")}],
-		[{"ober": "rund", "aermel": "kurz", "unten": "teller", "laenge": 0.36, "guertel": "band"}, {"haut": 0, "haar": 9, "haarfarbe": 0, "gesicht": 6, "augen": 1}, {"alle": st.call(0, "f4efe6", "hahnentritt"), "guertel": st.call(6, "a3121f")}],
-		[{"ober": "boot", "aermel": "lang", "unten": "fluss", "laenge": 1.0, "falten": 0.35}, {"haut": 1, "haar": 16, "haarfarbe": 5, "gesicht": 2, "augen": 2, "lippen": "b9737a"}, {"alle": st.call(8, "fffaf2"), "ueber": st.call(4, "ffffff")}],
-		[{"ober": "neck", "unten": "marlene", "laenge": 1.0, "guertel": "breit"}, {"haut": 5, "haar": 8, "haarfarbe": 0, "gesicht": 7, "augen": 3}, {"alle": st.call(2, "f3ebdc"), "guertel": st.call(6, "17131a")}],
+		[{"ober": "herz", "unten": "ball", "laenge": 1.0, "ueber": "wolke", "weite": 0.35, "guertel": "band"}, {"haut": 4, "haar": 13, "haarfarbe": 1, "gesicht": 1, "kopf": 1, "augen": 3, "lippen": "c21a66"}, {"alle": st.call(5, "b9737a"), "unten": st.call(2, "e4bfb4"), "ueber": st.call(4, "f0d4cc"), "guertel": st.call(2, "4d0c1c")}],
+		[{"ober": "rund", "aermel": "kurz", "unten": "teller", "laenge": 0.36, "guertel": "band"}, {"haut": 0, "haar": 9, "haarfarbe": 0, "gesicht": 6, "kopf": 2, "augen": 1}, {"alle": st.call(0, "f4efe6", "hahnentritt"), "guertel": st.call(6, "a3121f")}],
+		[{"ober": "boot", "aermel": "lang", "unten": "fluss", "laenge": 1.0, "falten": 0.35}, {"haut": 1, "haar": 16, "haarfarbe": 5, "gesicht": 2, "kopf": 5, "augen": 2, "lippen": "b9737a"}, {"alle": st.call(8, "fffaf2"), "ueber": st.call(4, "ffffff")}],
+		[{"ober": "neck", "unten": "marlene", "laenge": 1.0, "guertel": "breit"}, {"haut": 5, "haar": 8, "haarfarbe": 0, "gesicht": 7, "kopf": 4, "augen": 3}, {"alle": st.call(2, "f3ebdc"), "guertel": st.call(6, "17131a")}],
 		[{"ober": "v", "tief": 0.6, "frei": "links", "aermel": "ballon", "unten": "stufen", "laenge": 0.75, "locker": 0.7}, {"haut": 2, "haar": 12, "haarfarbe": 3, "gesicht": 4, "augen": 4, "lippen": "d98a80"}, {"alle": st.call(2, "f2e6d8", "blumen", "b8324a", "3f6a4a", 0.6)}]]:
 		var e: Dictionary = Entwurf.neu()
 		e.merge(v[0], true)
@@ -929,6 +929,9 @@ func _reiter_model(p: Control, b: float) -> float:
 	var y := _ueberschrift(p, 0, "Gesicht")
 	y = _reihe(p, y, b, Vector2(140, 170), range(Entwurf.GESICHTER.size()).map(func(i): return [i, Entwurf.GESICHTER[i]["name"]]), func(c, n, k): bild.call(c, n, k),
 		func(n): return entwurf["model"]["gesicht"] == n, func(n): entwurf["model"]["gesicht"] = n)
+	y = _ueberschrift(p, y, "Kopfform")
+	y = _reihe(p, y, b, Vector2(140, 170), range(Entwurf.KOPFFORMEN.size()).map(func(i): return [i, Entwurf.KOPFFORMEN[i]["name"]]), func(c, n, k): bild.call(c, n + Entwurf.GESICHTER.size() + Entwurf.HAARE.size(), k),
+		func(n): return entwurf["model"]["kopf"] == n, func(n): entwurf["model"]["kopf"] = n)
 	y = _ueberschrift(p, y, "Frisur")
 	y = _reihe(p, y, b, Vector2(140, 170), FRISUR_REIHE.map(func(i): return [i, Entwurf.HAARE[i]["name"]]), func(c, n, k): bild.call(c, n + Entwurf.GESICHTER.size(), k),
 		func(n): return entwurf["model"]["haar"] == n, func(n): entwurf["model"]["haar"] = n)
@@ -942,14 +945,14 @@ func _reiter_model(p: Control, b: float) -> float:
 	return y
 
 
-# Kleine Porträts für die Karten: erst alle Gesichter, dann alle Frisuren, in einem großen Bild
+# Kleine Porträts für die Karten: erst alle Gesichter, dann alle Frisuren und Kopfformen, in einem großen Bild
 const KOPF := Vector2(192, 198)
 const KOPF_SPALTEN := 7
 const FRISUR_REIHE := [5, 9, 7, 6, 12, 3, 16, 10, 13, 8, 11, 17, 15, 14, 1, 2, 0, 4]   # die Neuen und Beliebten zuerst
 
 func _baue_koepfe() -> void:
 	if koepfe == null:
-		var zahl := Entwurf.GESICHTER.size() + Entwurf.HAARE.size()
+		var zahl := Entwurf.GESICHTER.size() + Entwurf.HAARE.size() + Entwurf.KOPFFORMEN.size()
 		var zeilen := ceili(zahl / float(KOPF_SPALTEN))
 		koepfe = SubViewport.new()
 		koepfe.size = Vector2i(int(KOPF.x) * KOPF_SPALTEN, int(KOPF.y) * zeilen)
@@ -971,12 +974,12 @@ func _baue_koepfe() -> void:
 			var m = Modell.new()
 			koepfe.add_child(m)
 			koepfe_modelle.append(m)
-			var gesicht: bool = i < Entwurf.GESICHTER.size()
+			var gesicht: bool = i < Entwurf.GESICHTER.size() or i >= Entwurf.GESICHTER.size() + Entwurf.HAARE.size()   # von vorne und groß
 			var s := 1.9 if gesicht else 1.0
 			m.scale = Vector3.ONE * s
 			var platz := Vector2((i % KOPF_SPALTEN - (KOPF_SPALTEN - 1) / 2.0) * 0.5 * KOPF.x / KOPF.y, ((zeilen - 1) / 2.0 - int(i / float(KOPF_SPALTEN))) * 0.5)
 			m.position = Vector3(platz.x, platz.y - (1.745 if gesicht else 1.700) * s, 0)
-			m.rotation.y = 0.12 if gesicht else 0.5
+			m.rotation.y = (0.12 if i < Entwurf.GESICHTER.size() else 0.0) if gesicht else 0.5
 			m.licht({"licht_stark": 1.15, "kante_stark": 1.1})
 	_koepfe_neu()
 
@@ -991,7 +994,11 @@ func _koepfe_neu() -> void:
 	var g := Entwurf.GESICHTER.size()
 	for i in koepfe_modelle.size():
 		var mo := jetzt.duplicate()
-		if i < g:
+		if i >= g + Entwurf.HAARE.size():
+			mo["kopf"] = i - g - Entwurf.HAARE.size()
+			mo["haar"] = 0
+			koepfe_modelle[i].nur_kopf(mo, 1.745 - 0.25 / 1.9 + 0.036)
+		elif i < g:
 			mo["gesicht"] = i
 			mo["haar"] = 0   # streng zurück, damit man das Gesicht gut sieht
 			koepfe_modelle[i].nur_kopf(mo, 1.745 - 0.25 / 1.9 + 0.036)

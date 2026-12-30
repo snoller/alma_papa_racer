@@ -77,21 +77,23 @@ vec3 haar(vec2 uv) {
 	vec3 m = vec3(0.0, 1.785, 0.012);
 	vec3 e = normalize(p - m);
 	float hinten = smoothstep(0.35, -0.6, e.z);
+	vec2 rundum = normalize(mix(normalize(e.xz + 1e-4), vec2(sin(uv.x * PI2), -cos(uv.x * PI2)), smoothstep(0.45, 0.65, uv.y)));
+	vec2 fuell = vec2(max(kopf_breit, 1.0) + 0.10 * wangen, 1.0 + 0.05 * wangen);   // breite Gesichter brauchen mehr Haar an den Seiten
 	if (haarart < 0.5) {   // streng zurückgekämmt
 		p += e * 0.004 * hinten;
 	} else if (haarart < 1.5) {   // Bob: fällt glatt bis zum Kinn
 		float t = smoothstep(0.42, 0.95, uv.y);
-		p.xz = mix(p.xz, normalize(e.xz + 1e-4) * vec2(0.095, 0.098) + vec2(0.0, 0.006), smoothstep(0.10, 0.58, uv.y));
+		p.xz = mix(p.xz, rundum * fuell * vec2(0.095, 0.098) + vec2(0.0, 0.006), smoothstep(0.10, 0.58, uv.y));
 		p.y = mix(p.y, 1.785 + 0.05 - (uv.y - 0.42) * 0.31, smoothstep(0.36, 0.52, uv.y));
-		p.xz *= 1.0 - 0.16 * smoothstep(0.85, 1.0, uv.y);
+		p.xz *= 1.0 - 0.16 * smoothstep(0.62, 1.02, uv.y);
 		p.z += 0.007 * step(0.5, pony) * step(pony, 1.5) * smoothstep(0.4, 0.9, e.z);
 	} else if (haarart < 2.5) {   // lange Wellen
 		float w = uv.x * PI2;
-		p.xz = mix(p.xz, normalize(e.xz + 1e-4) * vec2(0.096, 0.097), smoothstep(0.10, 0.56, uv.y));
+		p.xz = mix(p.xz, rundum * fuell * vec2(0.096, 0.097), smoothstep(0.10, 0.56, uv.y));
 		p.y = mix(p.y, 1.835 - (uv.y - 0.42) * 0.88 * haar_lang, smoothstep(0.36, 0.5, uv.y));
 		float l = smoothstep(0.55, 1.0, uv.y);
 		p.z -= 0.045 * l; p.x *= 1.0 + (0.30 - 0.12 * glatt) * l;
-		p.xz += normalize(e.xz + 1e-4) * 0.010 * (1.0 - glatt) * (1.0 + 0.5 * step(2.5, pony)) * sin(uv.y * 26.0 + sin(w * 2.0) * 1.4) * smoothstep(0.45, 0.65, uv.y);
+		p.xz += rundum * 0.010 * (1.0 - glatt) * (1.0 + 0.5 * step(2.5, pony)) * sin(uv.y * 26.0 + sin(w * 2.0) * 1.4) * smoothstep(0.45, 0.65, uv.y);
 		p.z += 0.007 * step(0.5, pony) * step(pony, 1.5) * smoothstep(0.4, 0.9, e.z) * smoothstep(0.62, 0.5, uv.y);
 	} else if (haarart < 3.5) {   // große Lockenpracht
 		vec3 k = locke(uv);
@@ -298,7 +300,7 @@ void fragment() {
 			else if (pony > 1.5) ansatz = 0.070 - 0.030 * abs(e.x) / 0.05 - 0.085 * pow(abs(e.x) / 0.056, 4.0) + 0.5 * zack;
 			else if (pony > 0.5) ansatz = 0.0315 - 1.2 * e.x * e.x + zack * 1.6;
 			if (e.z > 0.0 && e.y < ansatz && haarart < 0.5 ) discard;
-			if (haarart > 0.5 && haarart < 2.5 && UV.y > 0.975) discard;   // unten offen
+			if (haarart > 0.5 && haarart < 2.5 && UV.y > 0.985) discard;   // unten offen
 			if (haarart > 0.5 && haarart < 2.5 && e.z > 0.018 && abs(e.x) < 0.062 + 0.02 * smoothstep(0.0, -0.1, e.y) && e.y < ansatz) discard;
 			if (haarart > 2.5 && haarart < 3.5 && e.z > 0.05 && length(vec2(e.x * 1.1, e.y + 0.035)) < 0.082) discard;
 			if (haarart < 0.5 && e.y < (e.z < -0.01 ? mix(-0.078, -0.022, smoothstep(-0.055, -0.01, e.z)) : mix(-0.022, pony > 1.5 && pony < 2.5 ? -0.085 : -0.034, smoothstep(-0.01, 0.045, e.z)))) discard;   // hinter dem Ohr vorbei in den Nacken

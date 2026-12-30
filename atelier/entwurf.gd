@@ -83,6 +83,15 @@ const GESICHTER := [
 	{"name": "Zwinkern", "auge": 0.95, "zwinkert": 1.0, "auge_schraeg": 0.4, "katze": 0.45, "wimpern": 0.75, "laecheln": 1.0, "voll": 0.5, "braue_hoch": 0.8, "braue_dick": 0.45, "rouge": 0.7, "lid_stark": 0.35},
 	{"name": "Diva", "auge": 0.58, "auge_schraeg": 0.6, "katze": 0.7, "wimpern": 1.0, "laecheln": 0.12, "voll": 1.0, "braue_hoch": 1.0, "braue_dick": 0.3, "rouge": 0.55, "lid_stark": 0.75},
 	{"name": "Cool", "auge": 0.66, "auge_schraeg": 0.35, "wimpern": 0.3, "laecheln": 0.0, "voll": 0.6, "braue_hoch": 0.1, "braue_dick": 1.0, "rouge": 0.25, "lid_stark": 0.30}]
+# Kopfformen: breit, lang (Kinn), kinn_spitz, wangen (runde Backen), kiefer (kantig), nase
+const KOPFFORMEN := [
+	{"name": "Oval"},
+	{"name": "Rund", "kopf_breit": 1.06, "kopf_lang": 0.90, "kinn_spitz": 0.72, "wangen": 1.0, "nase": 0.75},
+	{"name": "Herz", "kopf_breit": 1.05, "kopf_lang": 0.97, "kinn_spitz": 1.32, "wangen": 0.55, "nase": 0.85},
+	{"name": "Schmal", "kopf_breit": 0.92, "kopf_lang": 1.08, "kinn_spitz": 0.95, "nase": 1.12},
+	{"name": "Markant", "kopf_breit": 1.0, "kopf_lang": 1.02, "kinn_spitz": 0.78, "kiefer": 1.0, "nase": 1.1},
+	{"name": "Zart", "kopf_breit": 0.96, "kopf_lang": 0.89, "kinn_spitz": 1.10, "wangen": 0.35, "nase": 0.70}]
+const KOPF_NORMAL := {"kopf_breit": 1.0, "kopf_lang": 1.0, "kinn_spitz": 1.0, "wangen": 0.0, "kiefer": 0.0, "nase": 1.0}
 const GESICHT_NORMAL := {"auge": 0.0, "auge_schraeg": 0.3, "zwinkert": 0.0, "katze": 0.0, "wimpern": 0.5, "laecheln": 0.2, "zaehne": 0.0, "voll": 0.5, "braue_hoch": 0.5, "braue_dick": 0.5, "sommer": 0.0, "rouge": 0.5, "lid_stark": 0.5}
 # ================================================================
 
@@ -98,7 +107,7 @@ static func neuer_stoff(nr: int, farbe := "") -> Dictionary:
 
 static func neu() -> Dictionary:
 	return {"name": "", "ober": "herz", "tief": 0.4, "ruecken": 0.35, "locker": 0.0, "aermel": "ohne", "frei": "", "unten": "a", "laenge": 0.45, "weite": 0.5, "falten": 0.5, "schlitz": 0.0, "schleppe": 0.0,
-		"ueber": "ohne", "guertel": "ohne", "details": [], "model": {"haut": 2, "haar": 12, "haarfarbe": 1, "lippen": "a3121f", "schuhe": "0e0c10", "gesicht": 2, "augen": 0, "lider": "33191a", "spitzen": ""},
+		"ueber": "ohne", "guertel": "ohne", "details": [], "model": {"haut": 2, "haar": 12, "haarfarbe": 1, "lippen": "a3121f", "schuhe": "0e0c10", "gesicht": 2, "kopf": 0, "augen": 0, "lider": "33191a", "spitzen": ""},
 		"stoffe": {"ober": neuer_stoff(0), "unten": neuer_stoff(0), "aermel": neuer_stoff(0), "ueber": neuer_stoff(4), "guertel": neuer_stoff(2, "0e0c10")}}
 
 
@@ -110,7 +119,7 @@ static func ergaenze(e: Dictionary) -> Dictionary:
 		if not e.has(w):
 			e[w] = n[w]
 	e["model"].merge(n["model"])
-	for w in ["haut", "haar", "haarfarbe", "gesicht", "augen"]:
+	for w in ["haut", "haar", "haarfarbe", "gesicht", "kopf", "augen"]:
 		e["model"][w] = int(e["model"][w])
 	return e
 

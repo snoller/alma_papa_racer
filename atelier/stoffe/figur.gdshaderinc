@@ -307,18 +307,28 @@ vec3 stoffprobe(vec2 uv, out float tal) {
 
 // ---------- Kopf ----------
 
+// Kopfform (die Zahlen stehen in entwurf.gd bei KOPFFORMEN). Die Haare benutzen dieselben, darum passen sie immer
+uniform float kopf_breit = 1.0;
+uniform float kopf_lang = 1.0;   // nur nach unten: langes oder kurzes Kinn
+uniform float kinn_spitz = 1.0;
+uniform float wangen = 0.0;
+uniform float kiefer = 0.0;
+uniform float nase = 1.0;
+
 vec3 kopf(vec2 uv, float dick) {
 	float w = uv.x * PI2, h = uv.y * 3.14159265;
 	float voll_rund = pow(max(sin(h), 0.0), 0.78);   // oben schön gewölbt, unten ein weiches Kinn
 	vec3 e = vec3(voll_rund * sin(w), cos(h), -voll_rund * cos(w));
 	float unten = smoothstep(0.25, -1.0, e.y);
-	vec3 r = vec3(0.070 * (1.0 - 0.40 * unten * unten), 0.112, 0.084 * (1.0 - 0.10 * unten));
+	float breit = 0.070 * kopf_breit * (1.0 - 0.40 * kinn_spitz * unten * unten);
+	breit += 0.0075 * wangen * exp(-pow((e.y + 0.28) / 0.30, 2.0)) + 0.0120 * kiefer * exp(-pow((e.y + 0.70) / 0.24, 2.0));
+	vec3 r = vec3(breit, 0.112 * mix(1.0, kopf_lang, smoothstep(0.0, -0.5, e.y)), 0.084 * (1.0 - 0.10 * unten));
 	vec3 p = e * (r + dick);
 	p.z += 0.010 * unten - 0.020 * unten * step(0.0, -e.z) * -e.z * -1.0 * 0.0;
 	if (e.z > 0.0) {   // Gesicht: angedeutet, wie bei einer edlen Schaufensterfigur
 		float x = p.x, y = p.y;
 		p.z -= 0.006 * smoothstep(0.05, 0.0, abs(y - 0.006)) * smoothstep(0.012, 0.030, abs(x)) * smoothstep(0.062, 0.040, abs(x));   // Augenhöhlen
-		p.z += 0.0165 * exp(-x * x / 0.000085) * smoothstep(0.024, -0.030, y) * smoothstep(-0.049, -0.036, y);   // Nase
+		p.z += 0.0165 * nase * exp(-x * x / 0.000085) * smoothstep(0.024, -0.030, y) * smoothstep(-0.049, -0.036, y);   // Nase
 		p.z += 0.0055 * exp(-x * x / 0.00045) * exp(-pow((y + 0.058) / 0.0085, 2.0));   // Lippen
 		p.z += 0.0065 * exp(-x * x / 0.0004) * exp(-pow((y + 0.092) / 0.014, 2.0));   // Kinn
 		p.z += 0.0035 * exp(-pow((abs(x) - 0.038) / 0.014, 2.0)) * exp(-pow((y + 0.022) / 0.02, 2.0));   // Wangenknochen
