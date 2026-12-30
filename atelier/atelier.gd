@@ -419,7 +419,7 @@ func tisch() -> void:
 		k.add_theme_font_size_override("font_size", 19)
 		var an: bool = r == reiter
 		for n in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			k.add_theme_color_override(n, UI.TINTE if an else UI.GRAU)
+			k.add_theme_color_override(n, UI.ROT if an else UI.TINTE)   # nie grau: Das sähe gesperrt aus
 		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		k.pressed.connect(func():
 			Spiel.ton("klick")
@@ -430,7 +430,7 @@ func tisch() -> void:
 			tisch())
 		p.add_child(k)
 		if an:
-			UI.bild(p, Rect2(x0, 58, bt, 4), func(c): c.draw_rect(Rect2(luft / 2.0, 0, bt - luft, 3), UI.ROT))
+			UI.bild(p, Rect2(x0, 58, bt, 4), func(c): c.draw_rect(Rect2(luft / 2.0 - 4.0, -1, bt - luft + 8.0, 5), UI.ROT))
 		x0 += bt
 	UI.bild(p, Rect2(0, 63, feld.size.x, 2), func(c): c.draw_rect(Rect2(0, 0, c.size.x, 1.5), UI.LINIE))
 	var rolle := ScrollContainer.new()
@@ -510,7 +510,7 @@ func _reihe(p: Control, y: float, breit: float, karte: Vector2, eintraege: Array
 			c.draw_rect(Rect2(Vector2.ZERO, karte).grow(-1), UI.TINTE if aktiv else UI.LINIE, false, 3.0 if aktiv else 1.5)
 			malen.call(c, name, karte)
 			if not text.is_empty():
-				UI.text(c, Vector2(karte.x / 2.0, karte.y - 11), text, 19, UI.TINTE if aktiv else UI.GRAU, karte.x - 8))
+				UI.text(c, Vector2(karte.x / 2.0, karte.y - 11), text, 19, UI.TINTE if aktiv else Color("4d443c"), karte.x - 8))
 		karten.append(c)
 		k.pressed.connect(func():
 			Spiel.harfe(nr)
