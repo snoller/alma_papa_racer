@@ -24,7 +24,8 @@ var name_feld: LineEdit
 var drehende := []           # 3D-Autos, die sich gerade drehen
 var start_karte: Control
 var gegner := 5
-var strecke := -1            # -1 = Pokal: alle drei Strecken
+var strecke := 0             # einzelnes Rennen: welche Strecke
+var pokal := 0
 var link_info := ""
 var link_uhr := 0.0
 
@@ -177,10 +178,14 @@ func _auto_buehne(eltern: Node, r: Rect2, farben: Array) -> Array:
 func _zeige_bestenliste(nr: int) -> void:
 	_merke_mich()
 	_neue_seite("bestenliste")
-	UI.schild(inhalt, "Bestzeiten", Rect2(230, 14, 330, 84), 50, Color("ffe45c"))
-	for i in 3:
-		UI.knopf(inhalt, Strecke.STRECKEN[i]["name"], Rect2(570 + i * 212, 22, 200, 74), GRUEN if i == nr else LILA, 25, _zeige_bestenliste.bind(i))
+	var plan := Strecke.reihenfolge()
+	var wo := plan.find(nr)
 	UI.knopf(inhalt, "Zurück", Rect2(30, 22, 190, 74), BLAU, 32, _zeige_start)
+	UI.schild(inhalt, "Bestzeiten", Rect2(230, 14, 290, 84), 46, Color("ffe45c"))
+	UI.knopf(inhalt, "<", Rect2(540, 22, 90, 74), LILA, 44, _zeige_bestenliste.bind(plan[posmod(wo - 1, 12)]))
+	UI.schild(inhalt, Strecke.STRECKEN[nr]["name"], Rect2(640, 14, 430, 90), 44)
+	UI.knopf(inhalt, ">", Rect2(1080, 22, 90, 74), LILA, 44, _zeige_bestenliste.bind(plan[(wo + 1) % 12]))
+	UI.schild(inhalt, "%d/12" % (wo + 1), Rect2(1180, 14, 90, 90), 26, Color(1, 1, 1, 0.9))
 	inhalt.add_child(Bestenseite.new("-%d" % (nr + 1)))
 
 
@@ -254,7 +259,7 @@ func _zeige_start() -> void:
 			UI.knopf(inhalt, "Zu zweit an\neinem Computer", Rect2(925, 402, 295, 104), LILA, 27, _zeige_zweit)
 	UI.knopf(inhalt, "Alleine fahren", Rect2(610, 534, 295, 96), BLAU, 34, _zeige_alleine)
 	UI.knopf(inhalt, "Bestzeiten", Rect2(925, 534, 295, 96), ORANGE, 34, _zeige_bestenliste.bind(0))
-	Bestenseite.band(inhalt, Rect2(610, 642, 610, 54), range(3).map(func(i): return ["-%d" % (i + 1), Strecke.STRECKEN[i]["name"]]), _zeige_bestenliste.bind(0))
+	Bestenseite.band(inhalt, Rect2(610, 642, 610, 54), _drei_strecken().map(func(i): return ["-%d" % (i + 1), Strecke.STRECKEN[i]["name"]]), _zeige_bestenliste.bind(0))
 	_ton_knoepfe(inhalt, Rect2(1064, 16, 200, 80))
 	if OS.has_feature("web") or "--touch" in OS.get_cmdline_user_args():   # zurück zur Spiele-Übersicht
 		UI.knopf(inhalt, "Alle Spiele", Rect2(16, 16, 176, 62), LILA, 25, func():
@@ -308,67 +313,211 @@ func _zeige_zweit() -> void:
 	_rennen_aussuchen(true)
 
 
+# Für das goldene Band: drei zufällige Strecken, am liebsten welche, die hier schon gefahren wurden
+func _drei_strecken() -> Array:
+	var da := range(12).filter(func(i): return Spiel.gefahren(i))
+	da.shuffle()
+	for i in 3:
+		if da.size() < 3 and not i in da:
+			da.append(i)
+	return da.slice(0, 3)
+
+
+const MEDAILLEN := [Color("ffc92f"), Color("dfe6f2"), Color("e8955a")]   # Gold, Silber, Bronze
+
+
+func _klassen_knoepfe(y: float, neu: Callable) -> void:
+	if not Spiel.klasse_offen(Spiel.klasse):
+		Spiel.klasse = 1
+	for i in 4:
+		var offen: bool = Spiel.klasse_offen(i)
+		var k := UI.knopf(inhalt, Strecke.KLASSEN[i]["name"] if offen else "", Rect2(60 + i * 296, y, 272, 66), PINK if i == Spiel.klasse else LILA, 30, func():
+			if offen:
+				Spiel.klasse = i
+				Spiel.speichere()
+				neu.call()
+			else:
+				_sag_kurz("Gewinne den Sternen-Pokal, dann gibt es die Spiegel-Klasse."))
+		if not offen:
+			var b := Control.new()
+			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.draw.connect(func():
+				Maler.schloss(b, Vector2(52, 32), 0.8)
+				Maler.text(b, Vector2(158, 44), Strecke.KLASSEN[i]["name"], 30, Color.WHITE, 180))
+			k.add_child(b)
+	UI.schild(inhalt, Strecke.KLASSEN[Spiel.klasse]["text"], Rect2(0, y + 72, 1280, 36), 24, Color("ffe45c"))
+
+
+# Ausgesucht: dicker gelber Rand und ein bisschen größer. Die anderen bleiben bunt (grau sieht gesperrt aus)
+func _hebe_hervor(karte: Button, an: bool) -> void:
+	karte.pivot_offset = karte.size / 2.0
+	karte.scale = Vector2.ONE * (1.05 if an else 1.0)
+	karte.z_index = 1 if an else 0
+	for art in ["normal", "hover", "pressed"]:
+		var k: StyleBoxFlat = karte.get_theme_stylebox(art)
+		k.border_color = Color("ffe45c") if an else Color.WHITE
+		k.set_border_width_all(10 if an else 4)
+
+
+# Kurze Nachricht mitten im Bild
+func _sag_kurz(text: String) -> void:
+	var p := UI.schild(inhalt, text, Rect2(140, 296, 1000, 110), Maler.passend(text, 34, 920.0))
+	p.z_index = 5
+	p.add_theme_stylebox_override("normal", UI.kasten(Color("1c1a3a"), 26, Color("ffe45c"), 4))
+	var w := create_tween()
+	w.tween_interval(2.4)
+	w.tween_property(p, "modulate:a", 0.0, 0.4)
+	w.tween_callback(p.queue_free)
+
+
+static var _formen := {}
+
+# Die Strecke von oben, mit ihren Abzweigen
+static func _male_form(c: CanvasItem, nr: int, r: Rect2, dick: float) -> void:
+	if not _formen.has(nr):
+		_formen[nr] = Strecke.new(nr)
+	var form = _formen[nr]
+	var f: float = minf(r.size.x / form.groesse.x, r.size.y / form.groesse.y)
+	var o: Vector2 = r.get_center() - form.groesse * f / 2.0
+	for k in range(form.bahnen.size() - 1, -1, -1):
+		var linie := PackedVector2Array()
+		for p in range(0, form.bahnen[k].mitte.size(), 6):
+			linie.append(o + form.bahnen[k].mitte[p] * f)
+		if k == 0:
+			linie.append(linie[0])
+		c.draw_polyline(linie, Color("1c1a3a"), dick * 1.7, true)
+		c.draw_polyline(linie, Color.WHITE if k == 0 else Color("9deaff"), dick, true)
+	c.draw_circle(o + form.mitte[0] * f, dick * 0.9, Color("ff4f3a"))
+
+
 func _rennen_aussuchen(zwei: bool) -> void:
 	_merke_mich()
 	_neue_seite("zweit" if zwei else "alleine")
-	UI.schild(inhalt, "Zu zweit an einem Bildschirm" if zwei else "Alleine fahren", Rect2(0, 16, 1280, 80), 54, Color("ffe45c"))
-	# Vier Karten: Pokal oder eine einzelne Strecke
+	UI.schild(inhalt, "Zu zweit an einem Bildschirm" if zwei else "Welcher Pokal?", Rect2(0, 8, 1280, 70), 50, Color("ffe45c"))
+	_klassen_knoepfe(84, _rennen_aussuchen.bind(zwei))
+	pokal = clampi(Spiel.zuletzt.get("pokal", 0), 0, 3)
 	var karten := []
 	var markiere := func():
 		for i in 4:
-			karten[i].modulate = Color.WHITE if i - 1 == strecke else Color(0.62, 0.62, 0.72)
+			_hebe_hervor(karten[i], i == pokal)
 	for i in 4:
-		var nr := i - 1
-		var k := UI.knopf(inhalt, "", Rect2(60 + i * 296, 112, 272, 230), [ORANGE, Color("4fae4a"), Color("e8905a"), Color("3f5fc0")][i], 30, func():
-			strecke = nr
-			markiere.call())
+		var d: Dictionary = Strecke.POKALE[i]
+		var offen: bool = zwei or Spiel.pokal_offen(i)   # zu zweit darf man alles fahren
+		var platz: int = Spiel.pokale.get("%d-%d" % [Spiel.klasse, i], 99)
+		var k := UI.knopf(inhalt, "", Rect2(60 + i * 296, 204, 272, 290), d["farbe"] if offen else Color("5a5a72"), 30, func():
+			if offen:
+				pokal = i
+				markiere.call()
+			else:
+				_sag_kurz("Komm im %s auf Platz 1, 2 oder 3, dann geht er auf." % Strecke.POKALE[i - 1]["name"]))
 		var bild := Control.new()
 		bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var form = null if nr < 0 else Strecke.new(nr)
 		bild.draw.connect(func():
-			if form == null:
-				Maler.pokal(bild, Vector2(136, 88), 1.7)
-			else:
-				var linie := PackedVector2Array()
-				for p in range(0, form.mitte.size(), 5):
-					linie.append(Vector2(30, 22) + form.mitte[p] / form.groesse.x * 212.0)
-				linie.append(linie[0])
-				bild.draw_polyline(linie, Color("1c1a3a"), 17.0, true)
-				bild.draw_polyline(linie, Color.WHITE, 11.0, true)
-				bild.draw_circle(linie[0], 8, Color("ff4f3a"))
-			Maler.text(bild, Vector2(136, 186), "Pokal" if nr < 0 else form.name, 31, Color.WHITE, 268)
-			var r: Dictionary = Bestenliste.rekord("-%d" % i)
-			var rekord := "%s  %s" % [Bestenliste.zeige(r["punkte"]), r["name"]] if not r.is_empty() else ""
-			Maler.text(bild, Vector2(136, 212), "alle drei Strecken" if nr < 0 else (rekord if not rekord.is_empty() else "ein Rennen"), 18, Color("ffe45c"), 268))
+			if not offen:
+				Maler.schloss(bild, Vector2(136, 62), 1.6)
+			elif platz <= 3:
+				Maler.pokal(bild, Vector2(136, 62), 1.25, MEDAILLEN[platz - 1])
+			else:   # noch nicht gewonnen: nur der Schatten vom Pokal
+				Maler.pokal(bild, Vector2(136, 62), 1.25, Color(0, 0, 0, 0.28))
+			Maler.text(bild, Vector2(136, 146), d["name"], 30, Color.WHITE, 262)
+			for s in 3:
+				var nr: int = d["strecken"][s]
+				var y := 176.0 + s * 34.0
+				_male_form(bild, nr, Rect2(16, y - 14, 52, 28), 3.0)
+				Maler.text(bild, Vector2(74, y + 7), Strecke.STRECKEN[nr]["name"], Maler.passend(Strecke.STRECKEN[nr]["name"], 20, 150.0), Color.WHITE)
+				_male_platz(bild, Vector2(247, y), Spiel.bester_platz(nr, Spiel.klasse), Spiel.gefahren(nr)))
 		bild.set_meta("lebt", true)
 		k.add_child(bild)
 		karten.append(k)
 	markiere.call()
-	UI.schild(inhalt, "Computer-Gegner", Rect2(60, 366, 330, 90), 34)
-	var zahl := UI.schild(inhalt, str(gegner), Rect2(500, 366, 90, 90), 64, Color("ffe45c"))
+	UI.schild(inhalt, "Computer", Rect2(60, 512, 170, 80), 30)
+	var zahl := UI.schild(inhalt, str(gegner), Rect2(326, 512, 70, 80), 54, Color("ffe45c"))
 	var aendern := func(um: int):
 		gegner = clampi(gegner + um, 0 if zwei else 1, 7)
 		zahl.text = str(gegner)
-	UI.knopf(inhalt, "-", Rect2(400, 370, 96, 84), LILA, 54, aendern.bind(-1))
-	UI.knopf(inhalt, "+", Rect2(596, 370, 96, 84), LILA, 48, aendern.bind(1))
+	UI.knopf(inhalt, "-", Rect2(240, 516, 84, 72), LILA, 48, aendern.bind(-1))
+	UI.knopf(inhalt, "+", Rect2(398, 516, 84, 72), LILA, 44, aendern.bind(1))
 	if zwei:
-		UI.schild(inhalt, "Spieler 2", Rect2(720, 366, 180, 90), 30)
+		UI.schild(inhalt, "Spieler 2", Rect2(520, 512, 170, 80), 28)
 		var feld := LineEdit.new()
 		feld.text = Spiel.zweiter_name
 		feld.max_length = 12
 		feld.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		feld.position = Vector2(900, 370)
-		feld.size = Vector2(320, 84)
-		feld.add_theme_font_size_override("font_size", 36)
+		feld.position = Vector2(690, 516)
+		feld.size = Vector2(270, 72)
+		feld.add_theme_font_size_override("font_size", 32)
 		feld.add_theme_stylebox_override("normal", UI.kasten(Color("1c1a3a"), 24, Color("ffe45c"), 4))
 		feld.add_theme_stylebox_override("focus", UI.kasten(Color("33306a"), 24, Color.WHITE, 6))
 		feld.text_changed.connect(func(t): Spiel.zweiter_name = t.strip_edges() if not t.strip_edges().is_empty() else "Spieler 2")
 		inhalt.add_child(feld)
-		UI.schild(inhalt, "%s: W A S D und E.     %s: Pfeiltasten und Enter. Oder zwei Controller." % [Spiel.mein_name, "Spieler 2"], Rect2(0, 470, 1280, 50), 24)
-	UI.knopf(inhalt, "Zurück", Rect2(240, 550, 300, 110), BLAU, 40, _zeige_start)
-	UI.knopf(inhalt, "Los geht's!", Rect2(570, 550, 470, 110), PINK, 50, func():
+		UI.schild(inhalt, "WASD und E,\nPfeile und Enter", Rect2(970, 512, 250, 80), 22)
+	else:
+		var da := range(12).filter(func(i): return Spiel.gefahren(i)).size()
+		UI.schild(inhalt, "Du bist schon %d von 12 Strecken gefahren" % da, Rect2(520, 512, 700, 80), 28, Color("ffe45c") if da < 12 else Color("9dff8a"))
+	UI.knopf(inhalt, "Zurück", Rect2(60, 606, 240, 92), BLAU, 36, _zeige_start)
+	UI.knopf(inhalt, "Einzelne Strecke", Rect2(324, 606, 370, 92), ORANGE, 36, _zeige_strecken.bind(zwei))
+	UI.knopf(inhalt, "Los geht's!", Rect2(718, 606, 502, 92), PINK, 48, func():
+		Spiel.pokal_nr = pokal
+		Spiel.zuletzt["pokal"] = pokal
 		Spiel.speichere()
-		Spiel.starte_alleine(gegner, strecke, 3 if strecke < 0 else 1, zwei))
+		Spiel.starte_alleine(gegner, Strecke.POKALE[pokal]["strecken"][0], 3, zwei))
+
+
+# Kleine Medaille mit dem besten Platz. Häkchen: gefahren, aber in einer anderen Klasse. Leer: noch nie
+static func _male_platz(c: CanvasItem, m: Vector2, platz: int, gefahren: bool) -> void:
+	if platz > 0:
+		c.draw_circle(m, 14, Color("1c1a3a"))
+		c.draw_circle(m, 12, MEDAILLEN[platz - 1] if platz <= 3 else Color("8a90b8"))
+		c.draw_string(ThemeDB.fallback_font, m + Vector2(-14, 7), str(platz), HORIZONTAL_ALIGNMENT_CENTER, 28, 18, Color("1c1a3a"))
+	elif gefahren:
+		c.draw_polyline(PackedVector2Array([m + Vector2(-8, 0), m + Vector2(-2, 7), m + Vector2(9, -8)]), Color("9dff8a"), 5.0, true)
+	else:
+		c.draw_arc(m, 11, 0, TAU, 24, Color(1, 1, 1, 0.55), 2.5, true)
+
+
+# Alle zwölf Strecken auf einen Blick
+func _zeige_strecken(zwei: bool) -> void:
+	_neue_seite("strecken")
+	UI.knopf(inhalt, "Zurück", Rect2(60, 14, 190, 66), BLAU, 30, _rennen_aussuchen.bind(zwei))
+	UI.schild(inhalt, "Welche Strecke?", Rect2(260, 8, 760, 76), 48, Color("ffe45c"))
+	strecke = Spiel.zuletzt.get("strecke", 0)
+	var plan := Strecke.reihenfolge()
+	var karten := []
+	var markiere := func():
+		for i in 12:
+			_hebe_hervor(karten[i], plan[i] == strecke)
+	for i in 12:
+		var nr: int = plan[i]
+		var p := int(i / 3.0)
+		var offen: bool = zwei or Spiel.pokal_offen(p)
+		var k := UI.knopf(inhalt, "", Rect2(60 + p * 296, 96 + (i % 3) * 164, 272, 148), Strecke.POKALE[p]["farbe"] if offen else Color("5a5a72"), 30, func():
+			if offen:
+				strecke = nr
+				markiere.call()
+			else:
+				_sag_kurz("Die Strecke gehört zum %s, der ist noch zu." % Strecke.POKALE[p]["name"]))
+		var bild := Control.new()
+		bild.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bild.draw.connect(func():
+			_male_form(bild, nr, Rect2(14, 12, 158, 86), 6.0)
+			if offen:
+				_male_platz(bild, Vector2(244, 30), Spiel.bester_platz(nr, Spiel.klasse), Spiel.gefahren(nr))
+			else:
+				Maler.schloss(bild, Vector2(222, 50), 1.0)
+			var beste: float = Spiel.fortschritt.get("%d-%d" % [Spiel.klasse, nr], {}).get("beste", 0.0)
+			if beste > 0.0:
+				Maler.text(bild, Vector2(220, 78), Spiel.zeit_text(beste), 18, Color("9dff8a"), 92)
+			Maler.text(bild, Vector2(136, 130), Strecke.STRECKEN[nr]["name"], 25, Color.WHITE, 262))
+		bild.set_meta("lebt", true)
+		k.add_child(bild)
+		karten.append(k)
+	markiere.call()
+	UI.schild(inhalt, "%s, %d Computer" % [Strecke.KLASSEN[Spiel.klasse]["name"], gegner], Rect2(60, 606, 560, 92), 32)
+	UI.knopf(inhalt, "Los geht's!", Rect2(718, 606, 502, 92), PINK, 48, func():
+		Spiel.pokal_nr = -1
+		Spiel.zuletzt["strecke"] = strecke
+		Spiel.speichere()
+		Spiel.starte_alleine(gegner, strecke, 1, zwei))
 
 
 # ---------- Code eintippen (eigene Zifferntasten, damit keine Handy-Tastatur nötig ist) ----------
@@ -407,7 +556,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_ziffer(str(event.keycode - KEY_0))
 		elif event.keycode == KEY_BACKSPACE:
 			_ziffer("")
-	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "zweit", "bestenliste", "fehler"]:
+	if event.keycode == KEY_ESCAPE and seite in ["code", "alleine", "zweit", "strecken", "bestenliste", "fehler"]:
 		_zeige_start()
 
 
@@ -468,13 +617,19 @@ func _zeige_lobby() -> void:
 	if r["phase"] == "rennen" or r["phase"] == "ergebnis":
 		UI.schild(inhalt, "Die Runde läuft schon. Gleich bist du dabei!", Rect2(0, 590, 1280, 90), 42, Color("ffe45c"))
 	elif Netz.bin_chef():
-		UI.schild(inhalt, "Rennen", Rect2(10, 592, 130, 90), 28)
-		UI.knopf(inhalt, "-", Rect2(140, 596, 70, 84), LILA, 46, func(): Netz.wuensche("runden", r["runden"] - 1))
-		UI.schild(inhalt, str(r["runden"]), Rect2(210, 592, 54, 90), 50, Color("ffe45c"))
-		UI.knopf(inhalt, "+", Rect2(264, 596, 70, 84), LILA, 42, func(): Netz.wuensche("runden", r["runden"] + 1))
-		var erste: int = r.get("strecke", -1)
-		UI.knopf(inhalt, "Erste Strecke:\n" + ("Zufall" if erste < 0 else Strecke.STRECKEN[erste]["name"]), Rect2(350, 596, 230, 84), ORANGE, 24, func(): Netz.wuensche("strecke", erste + 1 if erste < 2 else -1))
-		UI.knopf(inhalt, "Los geht's!", Rect2(600, 586, 400, 104), PINK, 50, func(): Netz.wuensche("start"))
+		UI.schild(inhalt, "Rennen", Rect2(16, 560, 180, 34), 22)
+		UI.knopf(inhalt, "-", Rect2(20, 600, 56, 80), LILA, 42, func(): Netz.wuensche("runden", r["runden"] - 1))
+		UI.schild(inhalt, str(r["runden"]), Rect2(76, 596, 50, 90), 46, Color("ffe45c"))
+		UI.knopf(inhalt, "+", Rect2(126, 600, 56, 80), LILA, 38, func(): Netz.wuensche("runden", r["runden"] + 1))
+		var erste: int = r.get("strecke", -1)   # online sind alle Pokale offen
+		var p := -1
+		for q in 4:
+			if Strecke.POKALE[q]["strecken"][0] == erste:
+				p = q
+		UI.knopf(inhalt, "Bunt gemischt" if p < 0 else Strecke.POKALE[p]["name"], Rect2(200, 600, 220, 80), ORANGE, 25, func(): Netz.wuensche("strecke", Strecke.POKALE[p + 1]["strecken"][0] if p < 3 else -1))
+		var kl: int = r.get("klasse", 1)
+		UI.knopf(inhalt, Strecke.KLASSEN[kl]["name"], Rect2(438, 600, 180, 80), Color("8a4fd0"), 25, func(): Netz.wuensche("klasse", (kl + 1) % 4))
+		UI.knopf(inhalt, "Los geht's!", Rect2(640, 590, 370, 100), PINK, 48, func(): Netz.wuensche("start"))
 		UI.knopf(inhalt, "Farbe", Rect2(1030, 596, 220, 84), GRUEN, 34, _farbe_wuenschen)
 	else:
 		var chef: String = r["spieler"].get(r["chef"], {"name": "der Chef"})["name"]

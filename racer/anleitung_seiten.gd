@@ -6,11 +6,11 @@ const Auto := preload("res://auto.gd")
 
 var hintergrund := Color("8fd06a")
 var seiten := [
-	{"titel": "Gib Gas!", "text": "Fahr drei Runden, so schnell du kannst.\nNach drei Rennen gewinnt, wer die meisten Punkte hat."},
+	{"titel": "Gib Gas!", "text": "Vier Pokale mit je drei Strecken warten auf dich.\nNach drei Rennen gewinnt, wer die meisten Punkte hat."},
 	{"titel": "So steuerst du", "text": "Linker Daumen: lenken. Gas gibt das Auto von alleine.\nMit dem roten Knopf bremst du.",
 		"text_tastatur": "Spieler 1: W, A, S, D und E. Spieler 2: Pfeiltasten und Enter.\nAlleine gehen beide. Der Knopf rechts ist für die Überraschung."},
 	{"titel": "Driften", "text": "In der Kurve bremsen und lenken: Dein Auto driftet!\nWer lange driftet, bekommt danach einen Turbo geschenkt."},
-	{"titel": "Überraschungen", "text": "Fahr durch die Kisten. Hinten im Feld gibt es die besten Sachen.\nOrange Felder mit Pfeilen machen dich sofort schneller."}]
+	{"titel": "Überraschungen", "text": "Fahr durch die Kisten. Hinten im Feld gibt es die besten Sachen.\nOrange Felder machen dich schneller, blaue Rampen lassen dich fliegen."}]
 
 
 func male(c: CanvasItem, nr: int, zeit: float, touch: bool) -> void:

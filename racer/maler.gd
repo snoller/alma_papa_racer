@@ -14,6 +14,13 @@ static func text(ci: CanvasItem, ort: Vector2, t: String, groesse: int, farbe :=
 	ci.draw_string(schrift, links, t, wie, b, groesse, farbe)
 
 
+# Größte Schrift, mit der ein Text in die Breite passt
+static func passend(t: String, groesse: int, breite: float) -> int:
+	while groesse > 12 and ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, groesse).x > breite:
+		groesse -= 1
+	return groesse
+
+
 static func _oval(ci: CanvasItem, m: Vector2, r: Vector2, farbe: Color) -> void:
 	var p := PackedVector2Array()
 	for i in 24:
@@ -80,8 +87,7 @@ static func ding(ci: CanvasItem, m: Vector2, s: float, was: String) -> void:
 			text(ci, m + Vector2(0, 11) * s, "?", int(30 * s), Color.WHITE, 60 * s)
 
 
-static func pokal(ci: CanvasItem, m: Vector2, s: float) -> void:
-	var gold := Color("ffc92f")
+static func pokal(ci: CanvasItem, m: Vector2, s: float, gold := Color("ffc92f")) -> void:
 	for d in [-1.0, 1.0]:
 		ci.draw_arc(m + Vector2(d * 24, -14) * s, 13 * s, 0, TAU, 20, gold.darkened(0.25), 6 * s, true)
 	var p := PackedVector2Array()
@@ -90,4 +96,11 @@ static func pokal(ci: CanvasItem, m: Vector2, s: float) -> void:
 	ci.draw_colored_polygon(p, gold)
 	ci.draw_line(m + Vector2(-18, -28) * s, m + Vector2(-14, 2) * s, Color(1, 1, 1, 0.75), 6 * s, true)
 	ci.draw_rect(Rect2(m + Vector2(-5, 16) * s, Vector2(10, 16) * s), gold.darkened(0.2))
-	ci.draw_rect(Rect2(m + Vector2(-20, 32) * s, Vector2(40, 10) * s), Color("8a5a2a"))
+	ci.draw_rect(Rect2(m + Vector2(-20, 32) * s, Vector2(40, 10) * s), Color("8a5a2a") if gold.a > 0.9 else gold)
+
+
+static func schloss(ci: CanvasItem, m: Vector2, s: float) -> void:   # noch zu
+	ci.draw_arc(m + Vector2(0, -8) * s, 13 * s, PI, TAU, 20, Color.WHITE, 6 * s, true)
+	ci.draw_rect(Rect2(m + Vector2(-19, -8) * s, Vector2(38, 30) * s), Color.WHITE)
+	ci.draw_circle(m + Vector2(0, 5) * s, 5 * s, Color("3a3444"))
+	ci.draw_rect(Rect2(m + Vector2(-2, 5) * s, Vector2(4, 11) * s), Color("3a3444"))

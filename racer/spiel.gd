@@ -4,6 +4,7 @@ extends Node
 
 const TurnierSkript := preload("res://turnier.gd")
 const SPEICHER := "user://racer.cfg"
+const Strecke := preload("res://strecke.gd")
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
@@ -32,6 +33,11 @@ var grafik := -1            # wie schön gemalt wird, siehe rennen.gd (-1 = noch
 var zu_zweit := false       # zwei Menschen an einem Bildschirm (geteiltes Bild)
 var zweiter_name := "Spieler 2"
 var pause := false
+var klasse := 1             # zuletzt gewählte Tempo-Klasse
+var fortschritt := {}       # "Klasse-Strecke" -> {"platz": bester, "beste": schnellste Runde, "mal": wie oft gefahren}
+var pokale := {}            # "Klasse-Pokal" -> bester Platz im ganzen Pokal
+var zuletzt := {}           # {"pokal", "strecke"}: womit es im Menü weitergeht
+var pokal_nr := -1          # welcher Pokal gerade gefahren wird (-1 = einzelnes Rennen)
 var finger_orte := {}      # wo gerade Finger liegen (bleibt auch von einer Runde zur nächsten erhalten)
 
 var _musik: AudioStreamPlayer
@@ -59,6 +65,10 @@ func _ready() -> void:
 	musik_an = c.get_value("ton", "musik", true)
 	toene_an = c.get_value("ton", "toene", true)
 	zweiter_name = c.get_value("ich", "zweiter", zweiter_name)
+	klasse = clampi(c.get_value("renn", "klasse", 1), 0, 3)
+	fortschritt = c.get_value("renn", "fortschritt", {})
+	pokale = c.get_value("renn", "pokale", {})
+	zuletzt = c.get_value("renn", "zuletzt", {})
 	speichere()
 	if "--server" in OS.get_cmdline_user_args():
 		return
@@ -93,6 +103,7 @@ func starte_alleine(gegner: int, strecke: int, rennen: int, zwei := false) -> vo
 	turnier.ereignis.connect(bei_turnier)
 	turnier.strecke_wunsch = strecke
 	turnier.runden = rennen
+	turnier.klasse = klasse
 	zu_zweit = zwei
 	turnier.dazu(1, mein_name, meine_farbe)
 	var farben := range(10)
@@ -106,7 +117,10 @@ func starte_alleine(gegner: int, strecke: int, rennen: int, zwei := false) -> vo
 	ideen.shuffle()
 	for i in mini(gegner, farben.size()):
 		turnier.dazu(10 + i, ideen[i], farben[i])
-		bots[10 + i] = clampf(0.25 + 0.65 * (i + randf()) / maxi(gegner, 1), 0.1, 0.95)
+		# Je höher Klasse und Pokal, desto besser fahren sie
+		var k: Array = Strecke.KLASSEN[klasse]["koennen"]
+		var stufe := Strecke.reihenfolge().find(maxi(strecke, 0)) / 11.0
+		bots[10 + i] = clampf(lerpf(k[0], k[1], (i + randf()) / maxi(gegner, 1)) + (stufe - 0.3) * 0.22, 0.0, 1.0)
 	pause = false
 	turnier.start()
 
@@ -140,6 +154,44 @@ func bei_turnier(art: String, daten: Dictionary) -> void:
 			turnier_ereignis.emit(art, daten)
 
 
+# ---------- Was habe ich schon geschafft? ----------
+
+func merke_rennen(strecke: int, kl: int, platz: int, beste: float) -> void:
+	var name := "%d-%d" % [kl, strecke]
+	var f: Dictionary = fortschritt.get(name, {"platz": 99, "beste": 0.0, "mal": 0})
+	f["mal"] += 1
+	f["platz"] = mini(f["platz"], platz)
+	if beste > 0.0 and beste < 900.0 and (f["beste"] <= 0.0 or beste < f["beste"]):
+		f["beste"] = beste
+	fortschritt[name] = f
+	zuletzt["strecke"] = strecke
+	speichere()
+
+
+func merke_pokal(pokal: int, kl: int, platz: int) -> void:
+	var name := "%d-%d" % [kl, pokal]
+	pokale[name] = mini(pokale.get(name, 99), platz)
+	zuletzt["pokal"] = pokal
+	speichere()
+
+
+func bester_platz(strecke: int, kl: int) -> int:   # 0 = noch nie gefahren
+	return fortschritt.get("%d-%d" % [kl, strecke], {}).get("platz", 0)
+
+
+func gefahren(strecke: int) -> bool:   # in irgendeiner Klasse
+	return range(4).any(func(k): return fortschritt.has("%d-%d" % [k, strecke]))
+
+
+# Zwei Pokale sind von Anfang an offen. Die anderen gibt es, wenn man im Pokal davor aufs Treppchen kommt
+func pokal_offen(p: int) -> bool:
+	return p < 2 or range(4).any(func(k): return pokale.get("%d-%d" % [k, p - 1], 99) <= 3)
+
+
+func klasse_offen(k: int) -> bool:   # Spiegel: erst den Sternen-Pokal gewinnen
+	return k < 3 or range(3).any(func(q): return pokale.get("%d-3" % q, 99) == 1)
+
+
 # ---------- Speichern ----------
 
 func _lade() -> ConfigFile:
@@ -165,6 +217,10 @@ func speichere() -> void:
 	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ich", "name_fest", name_fest)
 	c.set_value("ich", "zweiter", zweiter_name)
+	c.set_value("renn", "klasse", klasse)
+	c.set_value("renn", "fortschritt", fortschritt)
+	c.set_value("renn", "pokale", pokale)
+	c.set_value("renn", "zuletzt", zuletzt)
 	c.set_value("ton", "musik", musik_an)
 	c.set_value("ton", "toene", toene_an)
 	c.save(SPEICHER)

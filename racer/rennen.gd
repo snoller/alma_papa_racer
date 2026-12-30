@@ -31,6 +31,9 @@ const M := 0.05
 
 var strecke
 var welt
+var klasse := 1
+var hoechst_klasse := 640.0
+var weiter_knopf: Button     # wer im Ziel ist, muss nicht auf die Computer warten
 var uhr := -VORLAUF          # die eigene Rennuhr (0 = Start)
 var bild_uhr := 0.0
 var ich := 1
@@ -66,7 +69,9 @@ func _ready() -> void:
 	ich = Spiel.meine_nr()
 	hat_touch = DisplayServer.is_touchscreen_available() or "--touch" in OS.get_cmdline_user_args()
 	runden = d["fahr_runden"]
-	strecke = StreckeSkript.new(d["strecke"])
+	klasse = d.get("klasse", 1)
+	hoechst_klasse = 640.0 * float(StreckeSkript.KLASSEN[klasse]["tempo"])
+	strecke = StreckeSkript.new(d["strecke"], klasse)
 	liste = "-%d" % (strecke.nr + 1)
 	Bestenliste.hole(liste)
 	if d["runde"] == 1:
@@ -99,7 +104,9 @@ func _ready() -> void:
 	Spiel.turnier_ereignis.connect(_bei_turnier)
 	Netz.effekt_da.connect(_effekt)
 	Netz.raum_neu.connect(_raum_neu)
-	Spiel.musik("musik_rennen")
+	for p in 4:   # jeder Pokal hat seine Musik
+		if strecke.nr in StreckeSkript.POKALE[p]["strecken"]:
+			Spiel.musik(["musik_rennen", "musik_abenteuer", "musik_grusel", "musik_sterne"][p])
 	motor = _dauerton("motor")
 	reifen = _dauerton("reifen")
 	for nr in Spiel.finger_orte:   # Daumen, die schon auf dem Bildschirm liegen
@@ -215,8 +222,13 @@ func _neues_auto(nr: int, s: Dictionary, platz: int) -> void:
 	knoten.baue(s["farbe"], s["name"], not eigenes)
 	var a := {"name": s["name"], "farbe": s["farbe"], "knoten": knoten, "k": null, "bot": null, "pos": start["p"], "winkel": start["winkel"], "v": Vector2.ZERO,
 		"tempo": 0.0, "lenk": 0.0, "weg": start["weg"], "z": 0, "gemeldet": false, "letzter_ort": null, "ding_uhr": 0.0, "platz": platz + 1, "start": -start["weg"]}
+	a["hoch"] = strecke.hoehe[start["index"]]
+	a["neig"] = 0.0
+	a["i"] = start["index"]
+	a["b"] = 0
 	if nr == ich or Spiel.bots.has(nr) or (Spiel.zu_zweit and nr == 2):
 		var k = FahrerSkript.new()
+		k.setze_klasse(StreckeSkript.KLASSEN[klasse]["tempo"])
 		k.setze(start)
 		a["k"] = k
 	if Spiel.bots.has(nr):
@@ -252,6 +264,9 @@ func _input(event: InputEvent) -> void:
 				_schliesse_pause()
 			elif ehrung.is_empty():
 				_oeffne_pause()
+		if weiter_knopf != null and event.keycode in [KEY_ENTER, KEY_SPACE, KEY_E]:
+			_nicht_warten()
+			return
 		for i in 2:
 			if (event.keycode == tasten[i]["ding"] or (i == 0 and event.keycode == KEY_SPACE)) and uhr > 0.0:
 				var nr: int = 2 if Spiel.zu_zweit and i == 1 else ich
@@ -341,8 +356,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			e = _eingabe(1 if Spiel.zu_zweit and nr == 2 else 0)
 		k.schritt(delta, e, strecke, uhr, runden)
+		if k.pruefe_gefahren(strecke, uhr):
+			_schleudert(nr)
 		for f in oelflecken:
-			if (f["von"] != nr or uhr - f["ab"] > 1.2) and k.pos.distance_squared_to(f["p"]) < 48.0 * 48.0 and k.schleudere():
+			if absf(f["h"] - k.hoch) < 2.0 and (f["von"] != nr or uhr - f["ab"] > 1.2) and k.pos.distance_squared_to(f["p"]) < 48.0 * 48.0 and k.schleudere():
 				_schleudert(nr)
 		_uebernimm(nr)
 		_werte_aus(nr)
@@ -353,7 +370,7 @@ func _physics_process(delta: float) -> void:
 		if melde_uhr >= Netz.TAKT:
 			melde_uhr = 0.0
 			var a: Dictionary = autos[ich]
-			Netz.hier_bin_ich.rpc_id(1, PackedFloat32Array([a["weg"], a["pos"].x, a["pos"].y, a["winkel"], a["tempo"], a["lenk"], a["z"]]))
+			Netz.hier_bin_ich.rpc_id(1, PackedFloat32Array([a["weg"], a["pos"].x, a["pos"].y, a["winkel"], a["tempo"], a["lenk"], a["z"] + int(clampf(a["hoch"] + 60.0, 0.0, 250.0) * 4.0) * 256]))   # die Höhe reist im Zustand mit
 
 
 func _zaehle_an() -> void:
@@ -376,7 +393,11 @@ func _uebernimm(nr: int) -> void:
 	a["tempo"] = k.tempo()
 	a["lenk"] = k.lenk
 	a["weg"] = k.weg
-	a["z"] = (1 if k.turbo > 0 else 0) | (2 if k.driftet else 0) | (4 if k.dreht > 0 else 0) | (8 if k.schutz > 1.5 else 0) | (16 if k.fertig else 0) | (32 if k.gas else 0) | (64 if k.auf_gras else 0)
+	a["hoch"] = k.hoch
+	a["b"] = k.bahn
+	a["i"] = k.punkt
+	a["luft"] = k.luft
+	a["z"] = (1 if k.turbo > 0 else 0) | (2 if k.driftet else 0) | (4 if k.dreht > 0 else 0) | (8 if k.schutz > 1.5 else 0) | (16 if k.fertig else 0) | (32 if k.gas else 0) | (64 if k.auf_gras else 0) | (128 if k.luft > 0.05 else 0)
 
 
 func _sicht_von(nr: int) -> Dictionary:
@@ -412,6 +433,23 @@ func _werte_aus(nr: int) -> void:
 					Spiel.ton("turbo", 1.0 if was == "turbo" else 1.3)
 					if was == "driftturbo":
 						_sage_an(s, "Super-Drift!", Color("5ff0ff"))
+			"sprung":
+				if meins:
+					Spiel.ton("sprung")
+			"landung":
+				if meins:
+					s["wackel"] = 0.14
+					Spiel.ton("rempler", 0.75)
+					if k.flugzeit > 0.45 and k.turbo > 0.0:
+						_sage_an(s, "Super-Sprung!", Color("9dff8a"))
+			"sturz":
+				if meins:
+					_sage_an(s, "Hoppla!", Color("ff9a4a"))
+					Spiel.ton("sturz")
+					Spiel.brumm(150)
+			"gerettet":
+				if meins:
+					Spiel.ton("schutz")
 			"bande":
 				if meins:
 					s["wackel"] = 0.35
@@ -443,13 +481,13 @@ func _melde_fertig(nr: int) -> void:
 		return
 	a["gemeldet"] = true
 	var k = a["k"]
-	var zeit: float = uhr - (a["start"] - 90.0) / 640.0   # wer weiter hinten starten musste, bekommt das gutgeschrieben
+	var zeit: float = uhr - (a["start"] - 90.0) / hoechst_klasse   # wer weiter hinten starten musste, bekommt das gutgeschrieben
 	if Spiel.ist_online():
 		Netz.melde.rpc_id(1, "fertig", {"zeit": zeit, "beste": k.beste_runde})
 	else:
 		Spiel.turnier.spieler[nr]["x"] = k.weg
 		Spiel.turnier.fertig(nr, zeit, k.beste_runde)
-	if a["bot"] == null and k.beste_runde < 600.0:   # schnellste Runde in die Bestenliste
+	if a["bot"] == null and k.beste_runde < 600.0 and klasse == StreckeSkript.REKORD_KLASSE:   # schnellste Runde in die Bestenliste
 		var punkte := int(k.beste_runde * 100.0)
 		Bestenliste.melde(Spiel.mein_name if nr == ich else a["name"], punkte, _rekord_da.bind(punkte, strecke.name) if nr == ich else Callable(), liste)
 
@@ -461,7 +499,7 @@ static func _rekord_da(antwort: Dictionary, punkte: int, wo: String) -> void:
 
 # Eine Runde ist geschafft: War das schneller als der Streckenrekord?
 func _pruefe_rekord(s: Dictionary, k) -> void:
-	if not s.has("rekord") and Bestenliste.schlaegt_rekord(int(k.beste_runde * 100.0), liste):
+	if klasse == StreckeSkript.REKORD_KLASSE and not s.has("rekord") and Bestenliste.schlaegt_rekord(int(k.beste_runde * 100.0), liste):
 		s["rekord"] = true
 		_sage_an(s, "STRECKENREKORD!", Color("ffd21f"))
 		Spiel.ton("sieg")
@@ -475,7 +513,7 @@ func _rempeln() -> void:
 		if a["k"] == null or a["k"].fertig:
 			continue
 		for anderer in autos:
-			if anderer != nr and not autos[anderer]["z"] & 16 and a["k"].remple(autos[anderer]["pos"], autos[anderer]["v"]):
+			if anderer != nr and not autos[anderer]["z"] & 16 and absf(autos[anderer]["hoch"] - a["hoch"]) < 1.6 and a["k"].stuerzt <= 0.0 and a["k"].remple(autos[anderer]["pos"], autos[anderer]["v"]):
 				var s := _sicht_von(nr)
 				if not s.is_empty() and knall_uhr <= 0.0:
 					knall_uhr = 0.35
@@ -488,7 +526,7 @@ func _rempeln() -> void:
 func _benutze_ding(nr: int) -> void:
 	var a: Dictionary = autos[nr]
 	var k = a["k"]
-	if k == null or k.ding.is_empty() or k.dreht > 0.0 or k.fertig:
+	if k == null or k.ding.is_empty() or k.dreht > 0.0 or k.fertig or k.stuerzt > 0.0:
 		return
 	var was: String = k.ding
 	k.ding = ""
@@ -503,7 +541,7 @@ func _benutze_ding(nr: int) -> void:
 				Spiel.ton("schutz")
 		"oel":
 			var p: Vector2 = k.pos - Vector2.from_angle(k.winkel) * 75.0
-			_sende_effekt(nr, "oel", {"x": p.x, "y": p.y})
+			_sende_effekt(nr, "oel", {"x": p.x, "y": p.y, "h": k.hoch - k.luft})
 		"ball":
 			var ziel := _direkt_vor(nr)
 			if ziel != 0:
@@ -536,11 +574,12 @@ func _effekt(von: int, art: String, daten: Dictionary) -> void:
 	match art:
 		"oel":
 			var p := Vector2(float(daten.get("x", 0)), float(daten.get("y", 0)))
+			var h := float(daten.get("h", 0.0))
 			var b = Bau.new()
 			for k in 3:
 				b.saeule(Vector3(k * 0.9 - 0.9, 0.0, sin(k * 2.0) * 0.5), 1.25 - k * 0.2, 1.2 - k * 0.2, 0.03, Color("2a1f3a"), 12)
 			b.saeule(Vector3(-0.2, 0.03, -0.2), 0.5, 0.5, 0.01, Color("8a6ad0"), 10)
-			oelflecken.append({"p": p, "von": von, "ab": uhr, "knoten": Bau.knoten(b.fertig(), welt, welt.ort(p, 0.09))})
+			oelflecken.append({"p": p, "h": h, "von": von, "ab": uhr, "knoten": Bau.knoten(b.fertig(), welt, welt.ort(p, h + 0.09))})
 			if oelflecken.size() > 14:
 				oelflecken.pop_front()["knoten"].queue_free()
 			if _nah(p):
@@ -552,7 +591,7 @@ func _effekt(von: int, art: String, daten: Dictionary) -> void:
 			var b = Bau.new()
 			b.kugel(Vector3.ZERO, Vector3(0.75, 0.75, 0.75), Color("4fc3ff"), 7, 10, 0.05)
 			b.kugel(Vector3(0.2, 0.35, 0.2), Vector3(0.28, 0.25, 0.28), Color("e4f8ff"), 4, 6)
-			baelle.append({"von": von, "an": an, "ab": uhr, "start": autos[von]["pos"], "knoten": Bau.knoten(b.fertig(), welt, welt.ort(autos[von]["pos"], 1.5))})
+			baelle.append({"von": von, "an": an, "ab": uhr, "start": autos[von]["pos"], "start_h": autos[von]["hoch"], "knoten": Bau.knoten(b.fertig(), welt, welt.ort(autos[von]["pos"], autos[von]["hoch"] + 1.5))})
 			var s := _sicht_von(an)
 			if not s.is_empty():
 				_sage_an(s, "ACHTUNG, WASSERBALL!", Color("4fc3ff"))
@@ -573,7 +612,7 @@ func _fliegende_baelle() -> void:
 		var t: float = (uhr - b["ab"]) / ball_flug
 		if t < 1.0 and autos.has(b["an"]):
 			var p: Vector2 = b["start"].lerp(autos[b["an"]]["pos"], t)
-			b["knoten"].position = welt.ort(p, 1.2 + sin(t * PI) * 5.0)
+			b["knoten"].position = welt.ort(p, lerpf(b["start_h"], autos[b["an"]]["hoch"], t) + 1.2 + sin(t * PI) * 5.0)
 			b["knoten"].rotation.z += 0.3
 			continue
 		baelle.erase(b)
@@ -617,17 +656,24 @@ func _process(delta: float) -> void:
 		if a["k"] == null:
 			_folge_netz(a, nr, delta)
 		var n = a["knoten"]
-		n.position = welt.ort(a["pos"])
-		n.rotation.y = -a["winkel"]
+		n.position = welt.ort(a["pos"], a["hoch"])
+		# Bergauf hebt sich die Schnauze, im Flug auch ein bisschen
+		var steil: float = strecke.steigung(a["b"], a["i"]) * strecke.bahnen[a["b"]].richtung[a["i"]].dot(Vector2.from_angle(a["winkel"]))
+		a["neig"] = lerpf(a["neig"], atan(steil) if not a["z"] & 128 else 0.12, 1.0 - exp(-9.0 * delta))
+		n.basis = Basis(Vector3.UP, -a["winkel"]) * Basis(Vector3.BACK, a["neig"])
 		var z: int = a["z"]
 		n.bewege(delta, {"tempo": a["tempo"], "lenk": a["lenk"], "turbo": z & 1 != 0, "driftet": z & 2 != 0, "dreht": z & 4 != 0, "schutz": z & 8 != 0, "gras": z & 64 != 0, "gas": z & 32 != 0})
 	# Kisten, die ich gerade geholt habe, sind für mich kurz weg
 	var mk = autos[ich]["k"] if ich_dabei else null
 	for i in welt.kisten.size():
 		welt.kisten[i].visible = mk == null or Spiel.zu_zweit or not mk.kiste_weg(i, uhr)
+	welt.bewege_gefahren(uhr)
 	for s in sichten:
 		s["ansage_uhr"] += delta
 		_kamera(s, delta)
+	if welt.luft != null:
+		welt.luft.position = sichten[0]["kamera"].position - sichten[0]["kamera"].global_basis.z * 14.0
+	_pruefe_weiter()
 	_motorton(delta)
 	hud.size = get_viewport().get_visible_rect().size
 	knoepfe.position = (hud.size - Vector2(1280, 720)) / 2.0
@@ -644,13 +690,18 @@ func _folge_netz(a: Dictionary, nr: int, delta: float) -> void:
 		a["ziel_winkel"] = neu[3]
 		a["tempo"] = neu[4]
 		a["lenk"] = neu[5]
-		a["z"] = int(neu[6])
+		a["z"] = int(neu[6]) & 255
+		a["ziel_hoch"] = (int(neu[6]) >> 8) / 4.0 - 60.0
 	if not a.has("ziel_pos"):
 		return
 	a["v"] = Vector2.from_angle(a["ziel_winkel"]) * a["tempo"]
 	a["ziel_pos"] += a["v"] * delta
 	a["pos"] = a["ziel_pos"] if a["pos"].distance_to(a["ziel_pos"]) > 500.0 else a["pos"].lerp(a["ziel_pos"], 1.0 - exp(-12.0 * delta))
 	a["winkel"] = lerp_angle(a["winkel"], a["ziel_winkel"], 1.0 - exp(-12.0 * delta))
+	a["hoch"] = lerpf(a["hoch"], a["ziel_hoch"], 1.0 - exp(-14.0 * delta))
+	var wo: Vector2i = strecke.finde(a["pos"], a["b"], a["i"])
+	a["b"] = wo.x
+	a["i"] = wo.y
 
 
 func _kamera(s: Dictionary, delta: float, sofort := false) -> void:
@@ -670,19 +721,24 @@ func _kamera(s: Dictionary, delta: float, sofort := false) -> void:
 	# Im Drift schaut die Kamera ein bisschen in die Kurve
 	s["blick"] = lerp_angle(s["blick"], a["winkel"], weich)
 	var r := Vector2.from_angle(s["blick"])
-	var schnell := clampf(a["tempo"] / 640.0, 0.0, 1.5)
+	var schnell := clampf(a["tempo"] / hoechst_klasse, 0.0, 1.5)
 	var hinten := kamera_weg + schnell * 1.1
 	var hoch := kamera_hoch
 	if uhr < -1.0 and tabelle.is_empty():   # vor dem Start einmal um das Auto herum
 		var t := clampf((-uhr - 1.0) / (VORLAUF - 1.0), 0.0, 1.0)
 		r = r.rotated(t * t * 2.6)
 		hoch += t * 2.0
-	var p: Vector3 = welt.ort(a["pos"])
-	k.position = p - Vector3(r.x, 0, r.y) * hinten + Vector3(0, hoch, 0)
+	# Die Höhe folgt weicher, sonst hüpft das Bild auf jeder Kuppe
+	s["hoch"] = lerpf(s.get("hoch", a["hoch"]), maxf(a["hoch"], strecke.bahnen[a["b"]].hoehe[a["i"]] - 1.5), 1.0 if sofort else 1.0 - exp(-7.0 * delta))
+	var p: Vector3 = welt.ort(a["pos"], s["hoch"])
+	var bergab: float = clampf(-a["neig"] * 6.0, -0.5, 1.6)   # bergab etwas höher, damit man sieht, was kommt
+	k.position = p - Vector3(r.x, 0, r.y) * hinten + Vector3(0, hoch + maxf(bergab, 0.0) + maxf(a["neig"], 0.0) * -2.0, 0)
+	var boden_kamera: float = strecke.hoehe_bei(Vector2(k.position.x, k.position.z) / M, a["b"], a["i"]) + 1.3
+	k.position.y = maxf(k.position.y, boden_kamera)
 	s["wackel"] = maxf(s["wackel"] - delta, 0.0)
 	var w: float = s["wackel"] + (0.03 if a["z"] & 1 else 0.0)
 	k.position += Vector3(randf_range(-w, w), randf_range(-w, w), randf_range(-w, w))
-	k.look_at(p + Vector3(r.x, 0, r.y) * 4.5 + Vector3(0, 1.0, 0))
+	k.look_at(p + Vector3(r.x, 0, r.y) * 4.5 + Vector3(0, 1.0 + clampf(a["neig"], -0.3, 0.3) * 5.0, 0))
 	s["fov"] = lerpf(s["fov"], 66.0 + schnell * 9.0 + (12.0 if a["z"] & 1 else 0.0), 1.0 - exp(-5.0 * delta))
 	k.fov = s["fov"] if sichten.size() == 1 else s["fov"] * 1.05
 
@@ -696,7 +752,7 @@ func _motorton(delta: float) -> void:
 		motor.play()
 		reifen.play()
 	var a: Dictionary = autos[ich]
-	var schnell := clampf(absf(a["tempo"]) / 640.0, 0.0, 1.6)
+	var schnell := clampf(absf(a["tempo"]) / hoechst_klasse, 0.0, 1.6)
 	motor.pitch_scale = lerpf(motor.pitch_scale, 0.55 + schnell * 1.15 + (0.2 if a["z"] & 1 else 0.0), 1.0 - exp(-8.0 * delta))
 	motor.volume_db = -19.0 + schnell * 3.0
 	reifen.volume_db = move_toward(reifen.volume_db, -15.0 if a["z"] & (2 | 4) else -60.0, delta * 260.0)
@@ -750,9 +806,10 @@ func _male_sicht(s: Dictionary, r: Rect2) -> void:
 			Maler.text(hud, ecke + Vector2(28, 156), Spiel.zeit_text(maxf(uhr, 0.0)), 24)
 			if k.beste_runde < 999.0:
 				Maler.text(hud, ecke + Vector2(28, 184), "Beste: " + Spiel.zeit_text(k.beste_runde), 20, Color("8fff6a"))
-			Maler.text(hud, ecke + Vector2(28, 210), Bestenliste.rekord_text(liste), 20, Color("ffd21f"))
-			_male_tacho(Vector2(m.x, r.end.y - 34), a, k)
-			if not (hat_touch and sichten.size() == 1):
+			Maler.text(hud, ecke + Vector2(28, 210), Bestenliste.rekord_text(liste) if klasse == StreckeSkript.REKORD_KLASSE else StreckeSkript.KLASSEN[klasse]["name"], 20, Color("ffd21f"))
+			if not k.fertig:
+				_male_tacho(Vector2(m.x, r.end.y - 34), a, k)
+			if not k.fertig and not (hat_touch and sichten.size() == 1):
 				_male_ding_feld(Vector2(r.end.x - 84, r.end.y - 84), 58.0, k.ding, "E" if s["nr"] == ich else "Enter")
 			if k.falsch_herum > 1.0 and not k.fertig:
 				Maler.text(hud, Vector2(m.x, r.size.y * 0.32), "Falsche Richtung!", 56, Color("ff5a4a") if fmod(bild_uhr, 0.4) < 0.2 else Color.WHITE, r.size.x)
@@ -764,9 +821,9 @@ func _male_sicht(s: Dictionary, r: Rect2) -> void:
 		var zahl := int(ceil(-uhr))
 		if zahl > 3:
 			Maler.text(hud, o, strecke.name, 88 if sichten.size() == 1 else 62, Color("ffe45c"), r.size.x)
-			Maler.text(hud, o + Vector2(0, 62), "Rennen %d von %d, %d Runden" % [Spiel.runde_daten["runde"], Spiel.runde_daten["runden"], runden], 34, Color.WHITE, r.size.x)
+			Maler.text(hud, o + Vector2(0, 62), "%s, Rennen %d von %d, %d Runden" % [StreckeSkript.KLASSEN[klasse]["name"], Spiel.runde_daten["runde"], Spiel.runde_daten["runden"], runden], 34, Color.WHITE, r.size.x)
 			var rekord: Dictionary = Bestenliste.rekord(liste)
-			if not rekord.is_empty():
+			if not rekord.is_empty() and klasse == StreckeSkript.REKORD_KLASSE:
 				Maler.text(hud, o + Vector2(0, 112), "Streckenrekord: %s von %s" % [Bestenliste.zeige(rekord["punkte"]), rekord["name"]], 28, Color("ffd21f"), r.size.x)
 		else:   # Ampel
 			hud.draw_style_box(UI.kasten(Color("1c1a24"), 26, Color.WHITE, 4), Rect2(o + Vector2(-170, -70), Vector2(340, 120)))
@@ -787,7 +844,7 @@ func _male_sicht(s: Dictionary, r: Rect2) -> void:
 
 func _male_tacho(m: Vector2, a: Dictionary, k) -> void:
 	var b := 260.0
-	var schnell := clampf(absf(a["tempo"]) / (640.0 * 1.42), 0.0, 1.0)
+	var schnell := clampf(absf(a["tempo"]) / (hoechst_klasse * 1.42), 0.0, 1.0)
 	hud.draw_style_box(UI.kasten(Color(0.1, 0.08, 0.2, 0.65), 14, Color(1, 1, 1, 0.5), 2), Rect2(m - Vector2(b / 2.0, 12), Vector2(b, 24)))
 	hud.draw_rect(Rect2(m - Vector2(b / 2.0 - 5, 7), Vector2((b - 10) * schnell, 14)), Color("ff7a1f") if a["z"] & 1 else Color("5fd0ff"))
 	if k.driftet:   # wie viel Turbo der Drift schon bringt
@@ -805,6 +862,11 @@ func _male_karte(g: Vector2) -> void:
 	for i in range(0, strecke.mitte.size(), 6):
 		linie.append(o + strecke.mitte[i] * f)
 	linie.append(linie[0])
+	for k in range(1, strecke.bahnen.size()):   # die Abzweige
+		var ast := PackedVector2Array()
+		for p in range(0, strecke.bahnen[k].mitte.size(), 4):
+			ast.append(o + strecke.bahnen[k].mitte[p] * f)
+		hud.draw_polyline(ast, Color(0.6, 0.95, 1.0, 0.85), 4.0, true)
 	hud.draw_polyline(linie, Color(1, 1, 1, 0.9), 5.0, true)
 	hud.draw_circle(linie[0], 5, Color("ffe45c"))
 	for nr in autos:
@@ -880,10 +942,13 @@ func _male_ehrung(g: Vector2) -> void:
 		var o := Vector2(fposmod(i * 197.0 + sin(bild_uhr + i) * 30.0, g.x), fposmod(bild_uhr * (90.0 + i * 5.0) + i * 83.0, g.y + 40.0) - 20.0)
 		hud.draw_rect(Rect2(o, Vector2(12, 4.0 + 8.0 * absf(sin(bild_uhr * 5.0 + i)))), AutoSkript.FARBEN[i % 10])
 	var beste: Array = ehrung["reihe"]
-	Maler.text(hud, Vector2(g.x / 2.0, 96), "%s gewinnt den Pokal!" % beste[0]["name"], 66, Color("ffe45c"), g.x)
+	var titel: String = "%s gewinnt den %s!" % [beste[0]["name"], StreckeSkript.POKALE[Spiel.pokal_nr]["name"] if Spiel.pokal_nr >= 0 and not Spiel.ist_online() else "Pokal"]
+	Maler.text(hud, Vector2(g.x / 2.0, 96), titel, Maler.passend(titel, 66, g.x - 120.0), Color("ffe45c"), g.x)
 	var stufen := [[0.0, 210.0], [-250.0, 145.0], [250.0, 100.0]]
 	var unten := g.y / 2.0 + 175.0
 	var mitte := g.x / 2.0 - (190.0 if beste.size() > 3 else 0.0)
+	if ehrung.has("neu"):
+		Maler.text(hud, Vector2(mitte, unten + 48), ehrung["neu"], 40, Color("9dff8a") if fmod(bild_uhr, 0.8) < 0.5 else Color.WHITE, 800)
 	Maler.pokal(hud, Vector2(mitte, unten - 372 + sin(bild_uhr * 3.0) * 6.0), 1.0)
 	for i in mini(beste.size(), 3):
 		var o := Vector2(mitte + stufen[i][0], unten - stufen[i][1])
@@ -908,6 +973,12 @@ func _bei_turnier(art: String, daten: Dictionary) -> void:
 	if art == "ergebnis":
 		tabelle = daten["tabelle"]
 		tabelle_uhr = 0.0
+		_leere_knoepfe()
+		weiter_knopf = null
+		pause_offen = false
+		for i in tabelle.size():
+			if tabelle[i]["nr"] == ich:
+				Spiel.merke_rennen(strecke.nr, klasse, i + 1, tabelle[i]["beste"])
 		Spiel.ton("sieg" if not tabelle.is_empty() and not _sicht_von(tabelle[0]["nr"]).is_empty() else "ziel")
 	elif art == "ehrung":
 		var reihe := []
@@ -917,6 +988,16 @@ func _bei_turnier(art: String, daten: Dictionary) -> void:
 		reihe.sort_custom(func(a, b): return a["punkte"] > b["punkte"])
 		_schliesse_pause()
 		ehrung = {"reihe": reihe}
+		for i in reihe.size():
+			if reihe[i]["nr"] == ich and Spiel.pokal_nr >= 0 and not Spiel.ist_online():
+				var war_zu: Array = range(4).filter(func(p): return not Spiel.pokal_offen(p))
+				var spiegel_zu := not Spiel.klasse_offen(3)
+				Spiel.merke_pokal(Spiel.pokal_nr, klasse, i + 1)
+				for p in war_zu:
+					if Spiel.pokal_offen(p):
+						ehrung["neu"] = "%s freigeschaltet!" % StreckeSkript.POKALE[p]["name"]
+				if spiegel_zu and Spiel.klasse_offen(3):
+					ehrung["neu"] = "Spiegel-Klasse freigeschaltet!"
 		Spiel.ton("sieg")
 		_ehrung_knoepfe()
 		get_tree().create_timer(3.5).timeout.connect(_zeige_rekorde)
@@ -929,6 +1010,29 @@ func _zeige_rekorde() -> void:
 	var wert := func(b): return b["antwort"]["platz"] - (1000 if b["antwort"]["verbessert"] else 0)
 	antworten.sort_custom(func(a, b): return wert.call(a) < wert.call(b))
 	Rekordtafel.oeffne(knoepfe, antworten[0]["antwort"], Spiel.mein_name, antworten[0]["punkte"], antworten[0]["wo"])
+
+
+# Im Ziel? Dann muss niemand auf die Computer warten
+func _pruefe_weiter() -> void:
+	if weiter_knopf != null or Spiel.ist_online() or not tabelle.is_empty() or not ehrung.is_empty() or pause_offen:
+		return
+	for s in sichten:
+		if autos[s["nr"]]["k"] == null or not autos[s["nr"]]["k"].fertig or s["ansage_uhr"] < 0.9:
+			return
+	weiter_knopf = UI.knopf(knoepfe, "Weiter", Rect2(440, 560, 400, 100), Color("ff4f3a"), 48, _nicht_warten)
+
+
+# Wie lange hätten die anderen noch gebraucht? Aus ihrem bisherigen Tempo hochgerechnet
+func _nicht_warten() -> void:
+	var zeiten := {}
+	for nr in autos:
+		var a: Dictionary = autos[nr]
+		if a["gemeldet"]:
+			continue
+		var fehlt: float = strecke.laenge * runden - a["weg"]
+		zeiten[nr] = uhr + maxf(fehlt, 0.0) / clampf(a["weg"] / maxf(uhr, 1.0), 200.0, 900.0)
+		a["gemeldet"] = true
+	Spiel.turnier.beende_rennen(zeiten)
 
 
 func _leere_knoepfe() -> void:
@@ -964,6 +1068,9 @@ func _raum_neu() -> void:
 func _oeffne_pause() -> void:
 	if pause_offen:
 		return
+	if weiter_knopf != null:
+		weiter_knopf.queue_free()
+		weiter_knopf = null
 	pause_offen = true
 	finger.clear()
 	if not Spiel.ist_online():

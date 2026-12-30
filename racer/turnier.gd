@@ -3,28 +3,29 @@ extends RefCounted
 # Das bestimmt nur der "Chef": online der Server, beim Alleine-Spielen das eigene Gerät.
 # Wenn etwas passiert, wird ein Ereignis gemeldet, und die Anzeige reagiert darauf.
 
+const Strecke := preload("res://strecke.gd")
+
 signal ereignis(art: String, daten: Dictionary)
 
 # ================================================================
 #  HIER DARFST DU AUSPROBIEREN!
 # ================================================================
 var runden := 3             # wie viele Rennen
-var fahr_runden := 3        # wie viele Runden pro Rennen
 var platz_punkte := [10, 8, 6, 5, 4, 3, 2, 1, 1, 1]
 var nachlauf := 25.0        # so lange dürfen die anderen noch fahren, wenn jemand im Ziel ist
 var ergebnis_dauer := 9.0
 # ================================================================
 
 const VORLAUF := 4.0        # Countdown vor dem Start
-const LAENGSTENS := 240.0
-const STRECKEN_ZAHL := 3
+const LAENGSTENS := 300.0
 
 var phase := "lobby"        # lobby -> rennen -> ergebnis -> (rennen ...) -> ehrung -> lobby
 var runde := 0
 var uhr := 0.0
 var spieler := {}           # Nummer -> {"name", "farbe", "punkte", "dabei", "fertig", "zeit", "x", "beste"}
-var strecke_wunsch := -1    # -1 = Zufall, sonst die Nummer der ersten Strecke
-var _strecke := 0
+var strecke_wunsch := -1    # -1 = Zufall, sonst die erste Strecke. Danach geht es in Pokal-Reihenfolge weiter
+var klasse := 1             # Tempo-Klasse, siehe KLASSEN in strecke.gd
+var _plan := []             # welche Strecken gefahren werden
 var _erster := -1.0
 var _warten := 0.0
 
@@ -42,7 +43,12 @@ func start() -> void:
 	if not phase in ["lobby", "ehrung"] or spieler.is_empty():
 		return
 	runde = 0
-	_strecke = strecke_wunsch if strecke_wunsch >= 0 else randi() % STRECKEN_ZAHL
+	_plan = Strecke.reihenfolge()
+	if strecke_wunsch >= 0:
+		var ab := _plan.find(strecke_wunsch)
+		_plan = _plan.slice(ab) + _plan.slice(0, ab)
+	else:
+		_plan.shuffle()
 	for s in spieler.values():
 		s["punkte"] = 0
 	_naechste_runde()
@@ -56,7 +62,8 @@ func _naechste_runde() -> void:
 	_warten = 0.0
 	for s in spieler.values():
 		s.merge({"dabei": true, "fertig": false, "zeit": -1.0, "x": -INF, "beste": -1.0}, true)
-	ereignis.emit("runde", {"runde": runde, "runden": runden, "strecke": (_strecke + runde - 1) % STRECKEN_ZAHL, "fahr_runden": fahr_runden, "spieler": liste()})
+	var welche: int = _plan[(runde - 1) % _plan.size()]
+	ereignis.emit("runde", {"runde": runde, "runden": runden, "strecke": welche, "klasse": klasse, "fahr_runden": Strecke.runden_auf(welche), "spieler": liste()})
 
 
 # Was alle über die Spieler wissen dürfen
@@ -80,6 +87,16 @@ func fertig(nr: int, zeit: float, beste: float) -> void:
 	s["beste"] = beste
 	if s["zeit"] > 0.0 and _erster < 0.0:
 		_erster = uhr
+
+
+# Niemand mag mehr warten: sofort auswerten. zeiten = hochgerechnete Zeiten für alle, die noch fahren (Nummer -> Sekunden)
+func beende_rennen(zeiten: Dictionary) -> void:
+	if phase != "rennen":
+		return
+	for nr in zeiten:
+		if spieler.has(nr) and not spieler[nr]["fertig"]:
+			fertig(nr, zeiten[nr], spieler[nr]["beste"])
+	_warten = 9.0
 
 
 func schritt(delta: float) -> void:

@@ -218,13 +218,20 @@
   .wahl button { min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: 1.4rem; background: none; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
   .wahl button[aria-pressed=true] { background: #ffc92f; color: #3d2000; }
   .wahl button:focus-visible, .zu-listen:focus-visible, .los:focus-visible { outline: 4px solid #ffe45c; outline-offset: 2px; }
-  .listen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
+  .listen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); grid-auto-flow: dense; gap: 1rem; }
   .liste { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; border-radius: 1.2rem; background: var(--farbe); }
   .liste ol { list-style: none; padding: 0; flex: 1; }
   .liste li { display: flex; align-items: center; gap: .6rem; min-height: 2.2rem; padding: .1rem .5rem; border-radius: .7rem; }
   .liste li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .liste li b { font-weight: 800; font-variant-numeric: tabular-nums; }
   .liste li.ich { background: #fff; color: #3d1030; }
+  .strecken li { min-height: 1.9rem; gap: .4rem; padding: .1rem .3rem; }
+  .strecken .strecke { flex: none; width: 7.9rem; font-size: .92rem; font-weight: 700; }
+  @media (min-width: 680px) {   /* breit genug: zwei Spalten mit je sechs Strecken */
+    .strecken { grid-column: span 2; }
+    .strecken ol { display: grid; grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 .8rem; }
+  }
+  @media (min-width: 1000px) { .strecken { grid-column: span 3; } }
   .nr { flex: none; width: 1.65rem; height: 1.65rem; border-radius: 50%; display: grid; place-items: center; font-size: .9rem; font-weight: 800; background: rgb(0 0 0 / .25); color: #fff; }
   li:nth-child(1) > .nr { background: #ffc92f; color: #3d2000; }
   li:nth-child(2) > .nr { background: #d3dcee; color: #3d2000; }
@@ -283,10 +290,10 @@
     <small>1 bis 10 Spieler, jeder am eigenen Handy</small>
   </a>
   <a class="spiel" href="/spiele/racer/" style="--farbe:#1f4a8a; --blick:45% 60%">
-    <img src="/racer.jpg" alt="">
+    <img src="/racer.jpg?2" alt="">
     <div class="rekord" data-spiel="racer" hidden></div>
     <h2>Alma &amp; Papa Racer</h2>
-    <p>3D-Autorennen auf drei Strecken, mit Drift und Wasserbällen.</p>
+    <p>Vier Pokale, zwölf Welten: Schanzen, Abzweige und Wasserbälle.</p>
     <small>1 bis 10 Spieler, am Handy oder zu zweit am Computer</small>
   </a>
   <a class="spiel" href="/spiele/maeuse/" style="--farbe:#7a3a12; --blick:40% 45%">
@@ -317,7 +324,7 @@
   <div class="oben">
     <div>
       <h3>Wer ist Spielekisten-Meister?</h3>
-      <p>In jeder Liste gibt es 3 Punkte für Platz 1, 2 für Platz 2 und 1 für Platz 3.</p>
+      <p>In jeder Liste gibt es 3 Punkte für Platz 1, 2 für Platz 2 und 1 für Platz 3. Beim Racer liegt vorne, wer die meisten Streckenrekorde hält.</p>
       <div class="treppe"></div>
     </div>
     <div>
@@ -338,9 +345,8 @@ const SPIELE = [
   ["glibber", "Glibber-Galopp", "glibber", "#a3245c"],
   ["flitzer", "Sternenflitzer", "flitzer", "#2a2478"],
   ["atelier", "Atelier Zwirn: Die besten Nähte", "atelier", "#7a1420"],
-  ["racer-1", "Racer: Wiesenring", "racer", "#1f4a8a"],
-  ["racer-2", "Racer: Sonnenbucht", "racer", "#1f4a8a"],
-  ["racer-3", "Racer: Winternacht", "racer", "#1f4a8a"],
+  ...["Wiesenring", "Sonnenbucht", "Winternacht", "Zuckertal", "Dschungelpfad", "Pharaonenwüste", "Riesenküche", "Geisterwald", "Vulkaninsel", "Korallenriff", "Neonstadt", "Regenbogenbahn"]
+    .map((strecke, i) => ["racer-" + (i + 1), "Racer: " + strecke, "racer", "#1f4a8a"]),
   ["maeuse", "Mäuse-Alarm", "maeuse", "#7a3a12"],
   ["tier", "Familien-Tier: Pflege der Woche", "tier", "#4a3aa0"],
   ["tisch", "Kein Handy bei Tisch!", "tisch", "#1f5a54"],
@@ -374,9 +380,19 @@ function zeigeRekorde(runde) {
   }
 }
 
+// Der Racer hat zwölf Strecken, zählt aber wie ein Spiel: Wer hält die meisten Streckenrekorde? (Gleichstand: mehr zweite, dann dritte Plätze)
+function racerReihe() {
+  const wer = new Map();
+  for (const [spiel, , wo] of SPIELE) if (wo === "racer") liste(spiel, zeit).slice(0, 3).forEach((e, i) => {
+    const k = e.name.toLowerCase(), m = wer.get(k) || { name: e.name, p: 0 };
+    m.p += [10000, 100, 1][i]; wer.set(k, m);
+  });
+  return [...wer.values()].sort((a, b) => b.p - a.p);
+}
+
 function zeigeMeister() {
   const punkte = new Map();
-  for (const [spiel] of SPIELE) liste(spiel, zeit).filter((e, i, l) => l.findIndex(a => a.name.toLowerCase() === e.name.toLowerCase()) === i).slice(0, 3).forEach((e, i) => {
+  for (const l of [...SPIELE.filter(s => s[2] !== "racer").map(s => liste(s[0], zeit)), racerReihe()]) l.filter((e, i, l) => l.findIndex(a => a.name.toLowerCase() === e.name.toLowerCase()) === i).slice(0, 3).forEach((e, i) => {
     const k = e.name.toLowerCase(), m = punkte.get(k) || { name: e.name, p: 0, siege: 0 };
     m.p += 3 - i; m.siege += i === 0; punkte.set(k, m);
   });
@@ -386,8 +402,22 @@ function zeigeMeister() {
   return beste[0];
 }
 
+// Alle Strecken auf einer Karte: wer hält wo den Rekord?
+function racerKarte(farbe) {
+  const ol = bau("ol", "", ...SPIELE.filter(s => s[2] === "racer").map(([spiel, titel]) => {
+    const e = liste(spiel, zeit)[0];
+    return bau("li", e && e.name.toLowerCase() === ich ? "ich" : "", bau("span", "strecke", titel.split(": ")[1]), bau("span", "", e ? e.name : "noch frei"), bau("b", "", e ? wert(spiel, e.punkte) : ""));
+  }));
+  const los = bau("a", "los", "Rekord angreifen");
+  los.href = "/spiele/racer/";
+  const k = bau("div", "liste strecken", bau("h3", "", "Racer: Die Streckenrekorde"), ol, los);
+  k.style.setProperty("--farbe", farbe);
+  return k;
+}
+
 function zeigeListen() {
-  const karten = SPIELE.filter(s => s[0] !== "totenreich" || zeit === "immer").map(([spiel, titel, wo, farbe]) => {
+  const karten = SPIELE.filter(s => (s[0] !== "totenreich" || zeit === "immer") && (s[2] !== "racer" || s[0] === "racer-1")).map(([spiel, titel, wo, farbe]) => {
+    if (wo === "racer") return racerKarte(farbe);
     const l = liste(spiel, zeit).slice(0, 5);
     const ol = bau("ol", "", ...l.map((e, i) =>
       bau("li", e.name.toLowerCase() === ich ? "ich" : "", bau("span", "nr", i + 1), bau("span", "", e.name), bau("b", "", wert(spiel, e.punkte)))));

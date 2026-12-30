@@ -15,7 +15,7 @@ Spiele, die Alma und Papa zusammen mit Godot 4 bauen.
 - **flitzer/**: Sternenflitzer. Seitwärts-Shooter wie früher am Automaten, 1–4 Leute zusammen.
 - **tier/**: Familien-Tier. Ein Tamagotchi für die ganze Familie, das auf dem Server weiterlebt.
 - **atelier/**: Atelier Zwirn. Mode entwerfen in der Dachkammer: Schnitt, Stoff, Verzierungen, Laufsteg und Titelbild.
-- **racer/**: Alma & Papa Racer. 3D-Autorennen auf drei Strecken, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
+- **racer/**: Alma & Papa Racer. 3D-Autorennen mit vier Pokalen und zwölf Welten, alleine, zu zweit an einem Computer oder online mit 1–10 Leuten.
 
 ## Starten
 
@@ -106,14 +106,20 @@ Einrichten: `sudo bash web/setup-anmeldung.sh`. Neues Passwort (meldet alle Ger�
 
 3D-Autorennen. Spielen: https://totenreich.no-net.de/spiele/racer/ (Handy quer halten)
 
-- **Pokal** (alle drei Strecken) oder ein einzelnes Rennen: Wiesenring (unsere allererste Strecke), Sonnenbucht, Winternacht.
+- **Vier Pokale** mit je drei Strecken, von leicht bis knifflig: Sonnen-Pokal (Wiesenring, Zuckertal, Sonnenbucht), Abenteuer-Pokal
+  (Dschungelpfad, Pharaonenwüste, Winternacht), Grusel-Pokal (Riesenküche, Geisterwald, Vulkaninsel), Sternen-Pokal (Korallenriff,
+  Neonstadt, Regenbogenbahn). Die ersten zwei sind offen, die anderen gehen mit einem Platz auf dem Treppchen auf. Oder eine einzelne Strecke.
+- **Vier Klassen:** Gemütlich, Flott (hier zählen die Bestzeiten), Rasant und die Spiegel-Klasse (nach dem Sieg im Sternen-Pokal).
+- **Schanzen** (lange fliegen gibt Turbo), **Abzweige** (zwei Wege, der eine kürzer und kniffliger), Hügel, Matsch, Eis und in jeder Welt eigene Gefahren.
+- **Weiter:** Wer im Ziel ist, muss nicht auf die Computer warten, ihre Zeiten werden hochgerechnet.
+- Der Racer merkt sich auf dem Gerät beste Plätze, Bestzeiten, gefahrene Strecken und gewonnene Pokale.
 - **Handy:** links lenken, Gas gibt das Auto von alleine, roter Knopf bremst, lila Knopf = Überraschung.
 - **Computer:** W, A, S, D und E oder Pfeiltasten und Enter. **Zu zweit an einem Computer** mit geteiltem Bild, auch mit Controllern.
 - **Online:** bis zu zehn Leute mit Raum-Code. Bremsen und lenken = Drift, ein langer Drift schenkt einen Turbo.
 - Die schnellste Runde kommt in die Bestzeiten der Strecke.
 
-Zum Basteln: `strecke.gd` (Strecken als Punkte), `fahrer.gd` (Tempo, Lenkung, Drift), `bot.gd` (Computer-Fahrer), `welt.gd`
-(Landschaften), `auto.gd` (Autos und Farben), `rennen.gd` (Tasten, Überraschungen, Kamera). `bau.gd` ist der 3D-Baukasten.
+Zum Basteln: `strecke.gd` (Strecken als Punkte, Pokale, Klassen), `fahrer.gd` (Tempo, Lenkung, Drift), `bot.gd` (Computer-Fahrer), `welt.gd`
+(Boden, Straße, Licht), `welten.gd` (was in jeder Welt herumsteht), `auto.gd` (Autos und Farben), `rennen.gd` (Tasten, Überraschungen, Kamera). `bau.gd` ist der 3D-Baukasten.
 Server: Port 9086, `wss://…/netz/port9086`. Für weitere Online-Spiele sind 9087 bis 9099 in nginx schon freigeschaltet.
 
 ## Glibber-Galopp

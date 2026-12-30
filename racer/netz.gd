@@ -141,7 +141,7 @@ func _turnier_meldet(art: String, daten: Dictionary, code: String) -> void:
 
 func _raum_an_alle(r: Dictionary) -> void:
 	var t = r["turnier"]
-	var info := {"code": r["code"], "chef": r["chef"], "phase": t.phase, "runden": t.runden, "strecke": t.strecke_wunsch, "spieler": t.liste()}
+	var info := {"code": r["code"], "chef": r["chef"], "phase": t.phase, "runden": t.runden, "strecke": t.strecke_wunsch, "klasse": t.klasse, "spieler": t.liste()}
 	for id in r["leute"]:
 		raum_info.rpc_id(id, info)
 
@@ -243,7 +243,10 @@ func wunsch(was: String, wert: int) -> void:
 				t.runden = clampi(wert, 1, 9)
 		"strecke":
 			if id == r["chef"] and t.phase == "lobby":
-				t.strecke_wunsch = clampi(wert, -1, t.STRECKEN_ZAHL - 1)
+				t.strecke_wunsch = clampi(wert, -1, t.Strecke.STRECKEN.size() - 1)
+		"klasse":
+			if id == r["chef"] and t.phase == "lobby":
+				t.klasse = clampi(wert, 0, 3)
 		"start":
 			if id == r["chef"]:
 				t.start()
