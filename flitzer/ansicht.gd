@@ -3,6 +3,7 @@ extends Node2D
 # Welche Gegner wann kommen, steht in level.gd. Punkte und Leben zählt partie.gd.
 # Jedes Gerät rechnet sein eigenes Schiff und die Kugeln der Gegner selbst aus. So reagiert alles sofort.
 
+const Schiffe := preload("res://schiffe.gd")
 const Maler := preload("res://maler.gd")
 const UI := preload("res://ui.gd")
 const Kino := preload("res://kino.gd")
@@ -49,7 +50,7 @@ var _feuer := 0.0
 var _rakete := 0.0
 var lose := []                   # Begleiter, die nach einem Absturz herumtreiben: [Ort, Uhr]
 
-var schuesse := []               # [Ort, Richtung, Art, Schaden, getroffen, fremd]   Art: 0 Schuss, 1 Laser, 2 Rakete
+var schuesse := []               # [Ort, Richtung, Art, Schaden, getroffen, fremd, Platz]   Art: 0 Schuss, 1 Laser, 2 Rakete
 var kugeln := []                 # [Ort, Richtung, Art]   Art: 0 Kugel, 1 Ring (kann man abschießen)
 var kapseln := []                # [Ort, blau, Uhr]
 var teile := []                  # Funken und Explosionen
@@ -67,7 +68,7 @@ var _wo_uhr := 0.0
 var _schussnr := {}              # Gegner -> wie oft er schon geschossen hat
 var boss_weg := -1.0
 
-var andere := {}                 # Platz -> {"pos", "ziel", "farbe", "name", ...}
+var andere := {}                 # Platz -> {"pos", "ziel", "name", ...}
 var stand := {}
 var leute := 1
 var wackeln := 0.0
@@ -159,13 +160,14 @@ func _nimm_stand(l: Dictionary) -> void:
 	var da := {}
 	for nr in l:
 		var s: Dictionary = l[nr]
+		bilder.setze_schiff(s["platz"], s.get("schiff", 0), s["farbe"])
 		if nr == Spiel.meine_nr():
 			leben = s.get("leben", leben)
 			continue
 		if s.get("dabei", true) and s.get("leben", 1) > 0:
 			da[s["platz"]] = true
 			if not andere.has(s["platz"]):
-				andere[s["platz"]] = {"pos": Vector2(120, 360), "ziel": Vector2(120, 360), "farbe": s["farbe"], "name": s["name"], "zustand": 0, "waffen": 0, "spur": [], "feuer": 0.0, "rakete": 0.0, "neig": 0.0}
+				andere[s["platz"]] = {"pos": Vector2(120, 360), "ziel": Vector2(120, 360), "name": s["name"], "zustand": 0, "waffen": 0, "spur": [], "feuer": 0.0, "rakete": 0.0, "neig": 0.0}
 	for p in andere.keys():
 		if not da.has(p):
 			andere.erase(p)
@@ -422,13 +424,17 @@ func _begleiter_ort(nr: int, von: Vector2, die_spur: Array) -> Vector2:
 
 
 # Schüsse von mir (fremd = false) oder einem Mitspieler (fremd = true, die tun nur so)
-func _feuere(von: Vector2, was: Dictionary, fremd: bool) -> void:
+func _mein_platz() -> int:
+	return stand.get(Spiel.meine_nr(), {}).get("platz", 0)
+
+
+func _feuere(von: Vector2, was: Dictionary, fremd: bool, platz: int) -> void:
 	if was["laser"] > 0:
-		schuesse.append([von + Vector2(70, 5), Vector2(1500, 0), 1, 1.0 if was["laser"] == 1 else 2.0, {}, fremd])
+		schuesse.append([von + Vector2(70, 5), Vector2(1500, 0), 1, 1.0 if was["laser"] == 1 else 2.0, {}, fremd, platz])
 	else:
-		schuesse.append([von + Vector2(58, 5), Vector2(1150, 0), 0, 1.0, null, fremd])
+		schuesse.append([von + Vector2(58, 5), Vector2(1150, 0), 0, 1.0, null, fremd, platz])
 		if was["doppel"] > 0:
-			schuesse.append([von + Vector2(36, -12), Vector2(820, -820), 0, 1.0, null, fremd])
+			schuesse.append([von + Vector2(36, -12), Vector2(820, -820), 0, 1.0, null, fremd, platz])
 
 
 func _schiesse(delta: float) -> void:
@@ -440,7 +446,7 @@ func _schiesse(delta: float) -> void:
 	if _feuer <= 0.0:
 		_feuer = LASERPAUSE if w["laser"] > 0 else FEUERPAUSE
 		for o in orte:
-			_feuere(o, w, false)
+			_feuere(o, w, false, _mein_platz())
 		if w["laser"] > 0:
 			Spiel.ton("laser", 1.0, -16.0)
 	if w["rakete"] > 0 and _rakete <= 0.0:
@@ -968,9 +974,9 @@ func _andere_schiffe(delta: float) -> void:
 			a["feuer"] -= delta
 			if a["feuer"] <= 0.0:
 				a["feuer"] = LASERPAUSE if was["laser"] > 0 else FEUERPAUSE
-				_feuere(a["pos"], was, true)
+				_feuere(a["pos"], was, true, p)
 				for k in was["begleiter"]:
-					_feuere(_begleiter_ort(k, a["pos"], a["spur"]), was, true)
+					_feuere(_begleiter_ort(k, a["pos"], a["spur"]), was, true, p)
 
 
 # =================================================================
@@ -1155,9 +1161,9 @@ func _male_welt() -> void:
 	for p in andere:
 		var a: Dictionary = andere[p]
 		if a["zustand"] & 1:
-			_male_schiff(c, a["pos"], a["neig"], a["farbe"], a.get("was", {"begleiter": 0, "schild": 0}), a["spur"], a["zustand"] & 2 != 0, 0.8)
+			_male_schiff(c, a["pos"], a["neig"], p, a.get("was", {"begleiter": 0, "schild": 0}), a["spur"], a["zustand"] & 2 != 0, 0.8)
 	if lebt and leben > 0:
-		_male_schiff(c, pos, neig, stand.get(Spiel.meine_nr(), {}).get("farbe", Spiel.meine_farbe), w, spur, sicher > 0.0, 1.0)
+		_male_schiff(c, pos, neig, _mein_platz(), w, spur, sicher > 0.0, 1.0)
 	for l in lose:
 		if l[1] < 6.0 or fmod(l[1], 0.2) < 0.1:
 			b.zeige(c, "begleiter", int(bild_uhr * 8.0), l[0])
@@ -1165,7 +1171,7 @@ func _male_welt() -> void:
 		var blass := 0.55 if s[5] else 1.0
 		match s[2]:
 			0:
-				b.zeige(c, "schuss", 0, s[0], s[1].angle(), Vector2.ONE, Color(1, 1, 1, blass))
+				b.zeige(c, "schuss%d" % s[6], 0, s[0], s[1].angle(), Vector2.ONE, Color(1, 1, 1, blass))
 			1:
 				var farbe := Color(0.4, 0.8, 1) if s[3] < 1.5 else Color(1, 0.5, 0.9)
 				b.licht(c, "strahl", s[0], Vector2(2.0, 1.3 if s[3] < 1.5 else 1.9), Color(farbe, blass))
@@ -1193,16 +1199,36 @@ func _male_welt() -> void:
 	c.draw_set_transform(Vector2.ZERO)
 
 
-func _male_schiff(c: Node2D, o: Vector2, n: float, farbe: int, was: Dictionary, die_spur: Array, blinkt_es: bool, hell: float) -> void:
+func _male_schiff(c: Node2D, o: Vector2, n: float, platz: int, was: Dictionary, die_spur: Array, blinkt_es: bool, hell: float) -> void:
 	for i in was["begleiter"]:
 		bilder.zeige(c, "begleiter", int(bild_uhr * 8.0) + i, _begleiter_ort(i, o, die_spur), 0.0, Vector2.ONE, Color(1, 1, 1, hell))
-	bilder.licht(c, "schein", o + Vector2(-62, 0), Vector2(0.62 + 0.14 * sin(bild_uhr * 40.0), 0.2), Color(1, 0.6, 0.2, 0.95 * hell))
-	bilder.licht(c, "schein", o + Vector2(-54, 0), Vector2(0.3, 0.12), Color(1, 1, 0.8, hell))
+	_male_spur(c, o, Schiffe.wie(bilder.schiffe[platz].x)["spur"], hell)
 	if not blinkt_es or fmod(bild_uhr, 0.16) < 0.1:
-		bilder.zeige(c, "schiff%d" % posmod(farbe, 10), clampi(roundi(n) + 1, 0, 2), o, n * 0.12, Vector2.ONE, Color(1, 1, 1, hell))
+		bilder.zeige(c, "schiff%d" % platz, clampi(roundi(n) + 1, 0, 2), o + Vector2(4, -4), n * 0.12, Vector2.ONE, Color(1, 1, 1, hell))
 	if was["schild"] > 0:
 		var stark: int = was["schild"] if o == pos else 3
 		bilder.zeige(c, "schild", int(bild_uhr * 12.0), o + Vector2(6, 0), 0.0, Vector2.ONE, Color(1, 1, 1, 0.4 + 0.12 * stark))
+
+
+# Was hinten aus dem Schiff kommt
+func _male_spur(c: Node2D, o: Vector2, art: String, hell: float) -> void:
+	match art:
+		"dampf":
+			for i in 6:
+				var t := fposmod(bild_uhr * 1.5 + i / 6.0, 1.0)
+				bilder.zeige(c, "rauch", 0, o + Vector2(-52 - t * 66, -3 - t * 10 + sin(i * 2.0) * 5.0), i + t, Vector2.ONE * (0.16 + t * 0.26), Color(0.95, 0.97, 1, 0.75 * (1.0 - t) * hell))
+		"regenbogen":
+			for k in 5:
+				for i in 6:
+					var y := -7.5 + i * 3.0 + sin(bild_uhr * 8.0 - k * 0.9) * k * 1.1
+					bilder.zeige(c, "punkt", 0, o + Vector2(-54 - k * 14, y), 0.0, Vector2(1.1, 0.23), Color(Schiffe.BUNT[i], hell * (1.0 - k * 0.17)))
+		"funken":
+			for i in 8:
+				var t := fposmod(bild_uhr * 1.6 + i / 8.0, 1.0)
+				bilder.licht(c, "blitz", o + Vector2(-50 - t * 70, sin(i * 2.4) * 15.0 * (0.4 + t)), Vector2.ONE * 0.42 * (1.1 - t), Color(Schiffe.BUNT[i % 6].lightened(0.2), (1.0 - t) * hell), t * 4.0 + i)
+		_:
+			bilder.licht(c, "schein", o + Vector2(-62, 0), Vector2(0.62 + 0.14 * sin(bild_uhr * 40.0), 0.2), Color(1, 0.6, 0.2, 0.95 * hell))
+			bilder.licht(c, "schein", o + Vector2(-54, 0), Vector2(0.3, 0.12), Color(1, 1, 0.8, hell))
 
 
 func _male_gegner(c: Node2D, e: Dictionary, o: Vector2) -> void:
@@ -1280,12 +1306,12 @@ func _male_hud() -> void:
 	var ich: Dictionary = stand.get(Spiel.meine_nr(), {})
 	Maler.text(hud, Vector2(28, 52), str(_meine_punkte()), 44, Color("ffe45c"))
 	for i in mini(leben - 1 if lebt else leben, 8):   # Ersatzschiffe
-		_mini_schiff(Vector2(48 + i * 42, 78), ich.get("farbe", 0), 0.36)
+		_mini_schiff(Vector2(48 + i * 42, 78), ich, 0.34)
 	var y := 118.0
 	for nr in stand:   # die anderen
 		if nr != Spiel.meine_nr():
 			var s: Dictionary = stand[nr]
-			_mini_schiff(Vector2(44, y - 6), s["farbe"], 0.3)
+			_mini_schiff(Vector2(44, y - 6), s, 0.3)
 			Maler.text(hud, Vector2(70, y), "%s  %d" % [s["name"], s.get("punkte", 0)] if s.get("leben", 1) > 0 else "%s  wartet" % s["name"], 20, Color(1, 1, 1, 0.9))
 			y += 28.0
 	var n: Dictionary = Bestenliste.naechster(_meine_punkte())
@@ -1312,8 +1338,8 @@ func _male_hud() -> void:
 		Maler.text(hud, Vector2(g.x / 2.0, g.y / 2.0 - 230.0), "Pause" if not Spiel.ist_online() else "Menü", 76, Color("ffe45c"), 700)
 
 
-func _mini_schiff(o: Vector2, farbe: int, s: float) -> void:
-	Maler.schiff(hud, o, s, Maler.FARBEN[posmod(farbe, 10)])
+func _mini_schiff(o: Vector2, wer: Dictionary, s: float) -> void:
+	Schiffe.male(hud, wer.get("schiff", 0), o, s, Maler.FARBEN[posmod(wer.get("farbe", 0), 10)])
 
 
 func _male_boss_balken() -> void:
@@ -1415,7 +1441,7 @@ func _male_ergebnis() -> void:
 			continue
 		var meins: bool = t["nr"] == Spiel.meine_nr()
 		hud.draw_style_box(UI.kasten(Color(Maler.FARBEN[posmod(t["farbe"], 10)].darkened(0.5), 0.95), 18, Color("ffe45c") if meins else Color(1, 1, 1, 0.35), 4 if meins else 2), Rect2(o, Vector2(800, 74)))
-		_mini_schiff(o + Vector2(66, 36), t["farbe"], 0.8)
+		_mini_schiff(o + Vector2(66, 40), t, 0.84)
 		Maler.text(hud, o + Vector2(140, 48), t["name"], 34)
 		Maler.text(hud, o + Vector2(500, 46), "%d abgeschossen" % t["kaputt"], 22, Color(1, 1, 1, 0.8), 230)
 		Maler.text(hud, o + Vector2(700, 51), str(t["punkte"]), 40, Color("ffe45c"), 190)

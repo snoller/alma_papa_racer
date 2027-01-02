@@ -8,6 +8,7 @@ extends Node
 # Wer damit malt, braucht als "material" Bilder.klebstoff().
 
 const Maler := preload("res://maler.gd")
+const Schiffe := preload("res://schiffe.gd")
 
 const BREIT := 2700.0
 
@@ -15,14 +16,16 @@ var fein := 1.5
 var bild: Texture2D
 var plaetze := {}            # Name -> [Rect2 (auf dem Bild), Rect2 ... ] je Bewegungsbild
 var groessen := {}           # Name -> Vector2
+var schiffe := [Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO]   # Platz -> (Schiff, Farbe)
+var _wand: SubViewport
 var _liste := []
 var _hoch := 0.0
 
 
 func _init() -> void:
-	for i in 10:
-		var f: Color = Maler.FARBEN[i]
-		_dazu("schiff%d" % i, 136, 92, 3, func(c, o, n): Maler.schiff(c, o, 1.0, f, n - 1.0))
+	for i in 4:   # für jeden Mitspieler das eigene Schiff und der eigene Schuss, siehe setze_schiff()
+		_dazu("schiff%d" % i, 140, 112, 3, func(c, o, n): Schiffe.male(c, schiffe[i].x, o + Vector2(-4, 4), 1.0, Maler.FARBEN[schiffe[i].y], n - 1.0))
+		_dazu("schuss%d" % i, 48, 28, 1, func(c, o, _n): Schiffe.schuss(c, schiffe[i].x, o))
 	_dazu("begleiter", 64, 52, 4, func(c, o, n): Maler.begleiter(c, o, 1.0, n / 4.0))
 	_dazu("schild", 156, 116, 4, func(c, o, n): Maler.schild(c, o, 1.0, n / 4.0))
 	_dazu("faecher", 72, 72, 4, func(c, o, n): Maler.faecher(c, o, 1.0, n / 4.0))
@@ -57,9 +60,6 @@ func _init() -> void:
 		Maler.bogen(c, o, Vector2(208, 36), 0.04, PI - 0.04, Color(1, 0.86, 0.66, 0.85), 11))
 	_dazu("wal", 220, 110, 1, func(c, o, _n): Maler.walfisch(c, o + Vector2(-14, 0), 0.32, 0.4))
 	# Schüsse und Effekte
-	_dazu("schuss", 44, 20, 1, func(c, o, _n):
-		Maler.weich(c, o, Vector2(21, 9), Color(0.5, 0.9, 1, 0.9))
-		Maler.oval(c, o, Vector2(13, 3.6), Color("e8fcff")))
 	_dazu("rakete", 56, 28, 1, func(c, o, _n):
 		Maler.weich(c, o + Vector2(-16, 0), Vector2(14, 8), Color(1, 0.7, 0.2, 0.95))
 		Maler.form(c, Maler.v([[-10, -5], [8, -5], [17, 0], [8, 5], [-10, 5]], o, 1.0), Color("ffd24a"), 1.8)
@@ -132,7 +132,19 @@ func _ready() -> void:
 			a[2].call(n, plaetze[a[0]][a[1]].get_center(), float(a[1])))
 	w.add_child(n)
 	add_child(w)
+	_wand = w
 	bild = w.get_texture()
+
+
+# Wer auf diesem Platz fliegt, hat dieses Schiff. Nur wenn sich etwas ändert, wird das Bilderbuch neu gemalt
+func setze_schiff(platz: int, schiff: int, farbe: int) -> void:
+	var neu := Vector2i(schiff, posmod(farbe, 10))
+	if platz < 0 or platz > 3 or schiffe[platz] == neu:
+		return
+	schiffe[platz] = neu
+	if _wand != null:
+		_wand.get_child(0).queue_redraw()
+		_wand.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # Die Bilder sind "vormultipliziert": Mit Deckkraft 0 und einer Farbe werden sie zu reinem Licht

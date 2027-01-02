@@ -208,7 +208,7 @@ func hallo(name: String, farbe: int, kennung: String, code: String) -> void:
 	r["leute"][id] = kennung
 	if r["leute"].size() == 1:
 		r["chef"] = id
-	raum_info.rpc_id(id, {"code": r["code"], "chef": r["chef"], "phase": p.phase, "spieler": {}})
+	raum_info.rpc_id(id, {"code": r["code"], "chef": r["chef"], "phase": p.phase, "schwer": p.schwer, "spieler": {}})
 	p.dazu(id, eindeutig, posmod(farbe, 10), r["gemerkt"].get(kennung))
 	print("[Server] Raum %s: jetzt %d Leute" % [r["code"], r["leute"].size()])
 	_raum_an_alle(r)
@@ -267,6 +267,7 @@ func verbinde(code: String) -> void:
 
 func _verbunden() -> void:
 	hallo.rpc_id(1, Spiel.mein_name, Spiel.meine_farbe, Spiel.kennung, _anfrage["code"])
+	wunsch.rpc_id(1, "schiff", Spiel.mein_schiff)
 
 
 func trenne() -> void:

@@ -188,6 +188,8 @@ Shooter im Stil der alten Automaten-Klassiker: Der Weltraumwal hat Bauchweh, dre
 - Kapseln schieben das Licht in der Leiste weiter, „NEHMEN“ löst das leuchtende Extra ein (oder automatisch, im Menü umschaltbar).
 - `level.gd`: welche Gegner wann kommen und wie sie fliegen. Alles hängt nur von der Level-Uhr ab, darum sehen online alle dasselbe.
 - `ansicht.gd`: das eigene Schiff, Schüsse und Kugeln, rechnet jedes Gerät selbst. `partie.gd`: Treffer, Punkte, Leben (online auf dem Server).
+- `schiffe.gd`: zwölf Schiffe mit eigenem Piloten, eigener Spur und eigenem Schuss, alle gleich stark. Ein neues ist eine Zeile und eine Funktion (hinten anhängen, die Nummer wird gespeichert).
+  Ausgesucht wird im Hangar (`hangar.gd`), da parkt jedes auf seinem Planeten.
 - `bilder.gd`: malt beim Start alle Figuren einmal auf ein großes Bild, das spart viel Rechenkraft.
 - Nach Level 3 geht es schwerer von vorne los. Server: Port 9087, `wss://…/netz/port9087` (richtet sich selbst ein).
 

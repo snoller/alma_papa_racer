@@ -2,6 +2,8 @@ extends Node2D
 # STARTBILDSCHIRM, Code-Eingabe und Lobby (der Warteraum vor dem Spiel).
 
 const Maler := preload("res://maler.gd")
+const Schiffe := preload("res://schiffe.gd")
+const Hangar := preload("res://hangar.gd")
 const UI := preload("res://ui.gd")
 const Anleitung := preload("res://anleitung.gd")
 const Bestenseite := preload("res://bestenseite.gd")
@@ -106,7 +108,7 @@ func _zeige_name() -> void:
 	figur.position = Vector2(640, 600)
 	figur.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	figur.set_meta("lebt", true)
-	figur.draw.connect(func(): _male_schiff(figur, Vector2(0, 10 + sin(uhr * 3.0) * 8.0), 2.6, Spiel.meine_farbe))
+	figur.draw.connect(func(): _male_schiff(figur, Vector2(0, 10 + sin(uhr * 3.0) * 8.0), 2.2, Spiel.meine_farbe, Spiel.mein_schiff))
 	inhalt.add_child(figur)
 
 
@@ -148,15 +150,41 @@ func _zeige_start() -> void:
 	karte.size = Vector2(500, 410)
 	karte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inhalt.add_child(karte)
-	UI.knopf(karte, "<", Rect2(24, 90, 92, 110), LILA, 54, _andere_farbe.bind(-1))
-	UI.knopf(karte, ">", Rect2(384, 90, 92, 110), LILA, 54, _andere_farbe.bind(1))
+	UI.knopf(karte, "<", Rect2(24, 90, 92, 110), LILA, 54, _anderes_schiff.bind(-1))
+	UI.knopf(karte, ">", Rect2(384, 90, 92, 110), LILA, 54, _anderes_schiff.bind(1))
 	var figur := Control.new()
 	figur.position = Vector2(250, 215)
 	figur.draw.connect(func():
-		_male_schiff(figur, Vector2(16, -56 + sin(uhr * 2.6) * 8.0), 1.45, Spiel.meine_farbe)
-		Maler.text(figur, Vector2(0, 36), "Dein Schiff", 26, Color("ffe45c"), 300))
+		_male_schiff(figur, Vector2(8, -108 + sin(uhr * 2.6) * 7.0), 1.55, Spiel.meine_farbe, Spiel.mein_schiff)
+		Maler.text(figur, Vector2(0, -22), Schiffe.wie(Spiel.mein_schiff)["name"], 27, Color("ffe45c"), 300)
+		Maler.text(figur, Vector2(0, 3), "antippen: alle Schiffe", 17, Color(1, 1, 1, 0.9), 300))
 	karte.add_child(figur)
 	figur.set_meta("lebt", true)
+	var zum_hangar := Button.new()   # das Schiff selbst ist der Knopf
+	zum_hangar.flat = true
+	zum_hangar.position = Vector2(120, 8)
+	zum_hangar.size = Vector2(260, 214)
+	zum_hangar.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	zum_hangar.pressed.connect(func():
+		Spiel.ton("klick")
+		_zeige_hangar())
+	karte.add_child(zum_hangar)
+	for i in 10:   # die Farben zum Antippen
+		var k := Button.new()
+		k.flat = true
+		k.position = Vector2(20 + i * 46, 228)
+		k.size = Vector2(46, 46)
+		k.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		k.draw.connect(func():
+			if i == Spiel.meine_farbe:
+				k.draw_circle(Vector2(23, 23), 21.0, Color.WHITE)
+			k.draw_circle(Vector2(23, 23), 16.0, Maler.FARBEN[i]))
+		k.set_meta("lebt", true)
+		k.pressed.connect(func():
+			Spiel.meine_farbe = i
+			Spiel.ton("klick", 0.9 + i * 0.03)
+			Spiel.speichere())
+		karte.add_child(k)
 	name_feld = LineEdit.new()
 	name_feld.text = Spiel.mein_name
 	name_feld.max_length = 12
@@ -212,9 +240,26 @@ func _ton_knoepfe(eltern: Node, r: Rect2) -> void:
 	beschrifte.call()
 
 
-func _andere_farbe(schritt: int) -> void:
-	Spiel.meine_farbe = posmod(Spiel.meine_farbe + schritt, 10)
-	Spiel.ton("sprung", randf_range(0.9, 1.2))
+func _anderes_schiff(schritt: int) -> void:
+	Spiel.mein_schiff = posmod(Spiel.mein_schiff + schritt, Schiffe.SCHIFFE.size())
+	Spiel.speichere()
+
+
+# Alle Schiffe auf ihren Planeten, siehe hangar.gd. Geht vom Start und aus der Lobby
+func _zeige_hangar() -> void:
+	_merke_mich()
+	_neue_seite("hangar")
+	var h = Hangar.new()
+	h.gewaehlt.connect(func():
+		Spiel.speichere()
+		Netz.wuensche("schiff", Spiel.mein_schiff)
+		Netz.wuensche("farbe", Spiel.meine_farbe))
+	h.fertig.connect(func():
+		if Netz.raum.is_empty():
+			_zeige_start()
+		else:
+			_zeige_lobby())
+	inhalt.add_child(h)
 
 
 func _merke_mich() -> void:
@@ -250,10 +295,9 @@ func _automatik_knopf(r: Rect2) -> void:
 	beschrifte.call()
 
 
-func _male_schiff(c: CanvasItem, o: Vector2, s: float, farbe: int) -> void:
-	for i in 3:
-		Maler.weich(c, o + Vector2(-58 - i * 13 - sin(uhr * 30.0 + i) * 5, 0) * s, Vector2(30 - i * 5, 11 - i * 2) * s, [Color("ffe08a"), Color("ff9a3a"), Color("ff5a3a")][i])
-	Maler.schiff(c, o, s, Maler.FARBEN[posmod(farbe, 10)], sin(uhr * 2.0) * 0.7)
+func _male_schiff(c: CanvasItem, o: Vector2, s: float, farbe: int, schiff: int) -> void:
+	Schiffe.spur(c, schiff, o, s, uhr)
+	Schiffe.male(c, schiff, o, s, Maler.FARBEN[posmod(farbe, 10)], sin(uhr * 2.0) * 0.7)
 
 
 # ---------- Code eintippen (eigene Zifferntasten, damit keine Handy-Tastatur nötig ist) ----------
@@ -356,7 +400,7 @@ func _zeige_lobby() -> void:
 			var s: Dictionary = r["spieler"][nr]
 			f.draw.connect(func():
 				f.draw_style_box(kasten, Rect2(-140, -120, 280, 260))
-				_male_schiff(f, Vector2(14, sin(uhr * 2.4 + i) * 9.0 - 8), 1.55, s["farbe"])
+				_male_schiff(f, Vector2(14, sin(uhr * 2.4 + i) * 9.0 - 8), 1.55, s["farbe"], s.get("schiff", 0))
 				Maler.text(f, Vector2(0, 106), s["name"] + (" (Chef)" if nr == r["chef"] else ""), 28, Color("ffe45c") if nr == ich else Color.WHITE, 270))
 		else:
 			f.draw.connect(func():
@@ -371,20 +415,14 @@ func _zeige_lobby() -> void:
 		UI.knopf(inhalt, Partie.SCHWER[r["schwer"]]["name"], Rect2(60, 596, 200, 84), [GRUEN, ORANGE, Color("d8384f")][r["schwer"]], 32, func(): Netz.wuensche("schwer", (r["schwer"] + 1) % 3))
 		_automatik_knopf(Rect2(276, 596, 268, 84))
 		UI.knopf(inhalt, "Los geht's!", Rect2(560, 586, 420, 104), PINK, 52, func(): Netz.wuensche("start"))
-		UI.knopf(inhalt, "Farbe", Rect2(1030, 596, 220, 84), GRUEN, 34, _farbe_wuenschen)
+		UI.knopf(inhalt, "Mein Schiff", Rect2(1020, 596, 230, 84), LILA, 32, _zeige_hangar)
 	else:
 		var chef: String = r["spieler"].get(r["chef"], {"name": "der Chef"})["name"]
 		UI.schild(inhalt, "Warte, bis %s startet ..." % chef, Rect2(350, 590, 660, 90), 36)
 		_automatik_knopf(Rect2(60, 596, 280, 84))
-		UI.knopf(inhalt, "Farbe", Rect2(1030, 596, 220, 84), GRUEN, 34, _farbe_wuenschen)
+		UI.knopf(inhalt, "Mein Schiff", Rect2(1020, 596, 230, 84), LILA, 32, _zeige_hangar)
 	if link_uhr > 0.0:
 		UI.schild(inhalt, link_info, Rect2(0, 118, 1280, 50), 30, Color("9dff8a"))
-
-
-func _farbe_wuenschen() -> void:
-	Spiel.meine_farbe = posmod(Netz.raum["spieler"][multiplayer.get_unique_id()]["farbe"] + 1, 10)
-	Spiel.speichere()
-	Netz.wuensche("farbe", Spiel.meine_farbe)
 
 
 # Einladungslink teilen (Teilen-Menü vom Handy) oder in die Zwischenablage kopieren

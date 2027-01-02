@@ -2,6 +2,7 @@ extends Node
 # Dieses Skript ist in JEDER Szene da (ein "Autoload" namens Spiel).
 # Es merkt sich Name, Farbe und Einstellungen, spielt Töne und leitet die Partie beim Alleine-Spielen.
 
+const Schiffe := preload("res://schiffe.gd")
 const PartieSkript := preload("res://partie.gd")
 const SPEICHER := "user://flitzer.cfg"
 
@@ -17,6 +18,7 @@ signal nachricht_da(art: String, daten: Dictionary)
 
 var mein_name := ""
 var meine_farbe := 0
+var mein_schiff := 0         # welches Schiff, siehe schiffe.gd
 var name_fest := false     # hat man sich schon selbst einen Namen gegeben?
 var erklaert := false      # hat auf diesem Gerät schon jemand die Spiel-Erklärung gesehen?
 var kennung := ""          # geheime Nummer dieses Geräts, damit man nach einem Abbruch seine Punkte behält
@@ -47,6 +49,7 @@ func _ready() -> void:
 	if mein_name.is_empty():
 		mein_name = namen_ideen.pick_random()
 	meine_farbe = clampi(c.get_value("ich", "farbe", randi() % 10), 0, 9)
+	mein_schiff = clampi(c.get_value("ich", "schiff", 0), 0, Schiffe.SCHIFFE.size() - 1)
 	kennung = c.get_value("ich", "kennung", "")
 	if kennung.is_empty():
 		kennung = "%08x%08x" % [randi(), randi()]
@@ -81,6 +84,7 @@ func starte_alleine(schwer: int) -> void:
 	partie.sende.connect(func(_an, art, daten): bei_nachricht(art, daten))
 	partie.schwer = schwer
 	partie.dazu(1, mein_name, meine_farbe, null)
+	partie.spieler[1]["schiff"] = mein_schiff
 	pause = false
 	partie.start()
 
@@ -146,6 +150,7 @@ func speichere() -> void:
 	var c := _lade()
 	c.set_value("ich", "name", mein_name)
 	c.set_value("ich", "farbe", meine_farbe)
+	c.set_value("ich", "schiff", mein_schiff)
 	c.set_value("ich", "kennung", kennung)
 	c.set_value("ich", "erklaert", erklaert)
 	c.set_value("ich", "name_fest", name_fest)

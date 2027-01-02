@@ -26,7 +26,7 @@ var uhr := 0.0                   # Level-Uhr
 var schwer := 1
 var level = null
 var level_nr := 0                # zählt immer weiter: 0, 1, 2, dann 3 = wieder Level 1, aber schwerer
-var spieler := {}                # Nummer -> {"name", "farbe", "platz", "dabei", "leben", "punkte", "kaputt", "orte"}
+var spieler := {}                # Nummer -> {"name", "farbe", "schiff", "platz", "dabei", "leben", "punkte", "kaputt", "orte"}
 var schaden := {}                # Gegner -> wie viel er schon abbekommen hat
 var tot := {}                    # Gegner, die weg sind
 var _fertig := -1.0              # läuft, nachdem der Boss besiegt ist
@@ -38,7 +38,7 @@ func dazu(nr: int, name: String, farbe: int, gemerkt) -> void:
 	var plaetze := range(HOECHSTENS)
 	for s in spieler.values():
 		plaetze.erase(s["platz"])
-	spieler[nr] = {"name": name, "farbe": farbe, "platz": plaetze[0], "dabei": false, "leben": 0, "punkte": 0, "kaputt": 0, "orte": PackedFloat32Array([200, 360, 0, 0])}
+	spieler[nr] = {"name": name, "farbe": farbe, "schiff": 0, "platz": plaetze[0], "dabei": false, "leben": 0, "punkte": 0, "kaputt": 0, "orte": PackedFloat32Array([200, 360, 0, 0])}
 	if phase == "spiel":   # mitten im Spiel dazukommen geht
 		_ins_spiel(nr, gemerkt)
 
@@ -62,6 +62,10 @@ func wunsch(nr: int, was: String, wert: int, ist_chef: bool) -> void:
 	match was:
 		"farbe":
 			spieler[nr]["farbe"] = posmod(wert, 10)
+		"schiff":
+			spieler[nr]["schiff"] = clampi(wert, 0, 99)
+			if spieler[nr]["dabei"]:   # mitten im Spiel dazugekommen: gleich allen zeigen
+				_stand()
 		"schwer":
 			if ist_chef and phase == "lobby":
 				schwer = clampi(wert, 0, SCHWER.size() - 1)
@@ -127,7 +131,7 @@ func _stand() -> void:
 	for nr in spieler:
 		var s: Dictionary = spieler[nr]
 		if s["dabei"]:
-			l[nr] = {"punkte": s["punkte"], "leben": s["leben"], "platz": s["platz"], "name": s["name"], "farbe": s["farbe"]}
+			l[nr] = {"punkte": s["punkte"], "leben": s["leben"], "platz": s["platz"], "name": s["name"], "farbe": s["farbe"], "schiff": s["schiff"]}
 	sende.emit(0, "stand", {"spieler": l})
 
 
@@ -203,7 +207,7 @@ func _alle_raus() -> void:
 	for nr in spieler:
 		var s: Dictionary = spieler[nr]
 		if s["dabei"]:
-			tabelle.append({"nr": nr, "name": s["name"], "farbe": s["farbe"], "punkte": s["punkte"], "kaputt": s["kaputt"]})
+			tabelle.append({"nr": nr, "name": s["name"], "farbe": s["farbe"], "schiff": s["schiff"], "punkte": s["punkte"], "kaputt": s["kaputt"]})
 	tabelle.sort_custom(func(a, b): return a["punkte"] > b["punkte"])
 	sende.emit(0, "ergebnis", {"tabelle": tabelle, "level": level_nr, "schwer": schwer})
 
